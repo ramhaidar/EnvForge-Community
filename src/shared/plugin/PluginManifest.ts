@@ -91,6 +91,10 @@ export type FlyEnvPluginCatalogItem = {
   artifact: FlyEnvPluginArtifact
   /** Legacy registry alias accepted for compatibility with the original proposal. */
   package?: FlyEnvPluginArtifact
+  /** SPDX license identifier or short license name. Required by policy for community entries. */
+  license?: string
+  /** Link to full license text. Required by policy to be HTTPS when present. */
+  licenseUrl?: string
   official?: boolean
   source?: string
 }
