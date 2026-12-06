@@ -637,33 +637,38 @@ export class PluginManager {
    * Scan-time guard: require a matching local install record, or migrate a
    * version 1 record with an active license. This prevents an ordinary copy
    * of plugin files from activating without a corresponding local record.
+   *
+   * A record without an install token is only ever migrated through the
+   * official legacy path, and only while an active license is available.
+   * Everywhere else it stays disabled with its files and registry record
+   * untouched; no secret is generated and no token is invented, so a
+   * community-mode scan cannot silently trust pre-token state.
    */
   private async assertScannedPluginAllowed(record: FlyEnvPluginRecord) {
-    const state = this.state.plugins[record.manifest.id]
+    const id = record.manifest.id
+    const state = this.state.plugins[id]
     if (!state?.activeVersion) {
-      throw new Error(`Plugin was not installed through the plugin manager: ${record.manifest.id}`)
+      throw new Error(`Plugin was not installed through the plugin manager: ${id}`)
     }
-    if (!state.installToken && this.legacyState && !(await this.licenseCheck())) {
-      throw new Error(`An active license is required to migrate plugin: ${record.manifest.id}`)
-    }
-    const manifestRaw = await fs.readFile(join(record.rootPath, 'plugin.json'), 'utf8')
-    const token = await this.computeInstallToken(
-      record.manifest.id,
-      record.manifest.version,
-      manifestRaw
-    )
     if (state.installToken) {
+      const manifestRaw = await fs.readFile(join(record.rootPath, 'plugin.json'), 'utf8')
+      const token = await this.computeInstallToken(id, record.manifest.version, manifestRaw)
       if (state.installToken !== token) {
-        throw new Error(`Plugin install record mismatch: ${record.manifest.id}`)
+        throw new Error(`Plugin install record mismatch: ${id}`)
       }
       return
     }
-    if (this.legacyState) {
-      state.installToken = token
+    const licensed = this.legacyState && (await this.licenseCheck().catch(() => false))
+    if (licensed) {
+      const manifestRaw = await fs.readFile(join(record.rootPath, 'plugin.json'), 'utf8')
+      state.installToken = await this.computeInstallToken(id, record.manifest.version, manifestRaw)
       this.stateDirty = true
       return
     }
-    throw new Error(`Plugin install record mismatch: ${record.manifest.id}`)
+    throw new Error(
+      `Plugin \"${id}\" has a legacy install record without an install token. ` +
+        'Reinstall it from a trusted community source, or migrate it with a valid FlyEnv license.'
+    )
   }
 
   /**

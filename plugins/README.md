@@ -229,8 +229,12 @@ where no system encryption is available the secret falls back to plain storage. 
 secret is deliberately not derived from the machine id, which can change. State files
 written before install tokens existed (version 1) are migrated only while an active license
 is available; a missing or unreadable install secret never skips verification. Once all legacy
-records have tokens, the state file is rewritten at the current version. Development mode
-(`FLYENV_PLUGIN_PATH`) bypasses this guard.
+records have tokens, the state file is rewritten at the current version. A version-1 record
+that is not migrated stays disabled: its plugin files and its `plugins.json` entry are left
+untouched, no install secret is generated, and the scan reports that the plugin must be
+reinstalled from a trusted community source or migrated with a valid FlyEnv license. Legacy
+files are never deleted and a missing install secret is never regenerated as a fallback.
+Development mode (`FLYENV_PLUGIN_PATH`) bypasses this guard.
 
 Plugin changes take effect **without restarting FlyEnv**. Install, update, disable, re-enable,
 and uninstall all broadcast the refreshed plugin snapshot to the fork process (whose loader
@@ -246,7 +250,7 @@ The Settings → Plugin Market page opens on the Community tab and keeps Officia
 
 Community registries must use HTTPS in production; loopback HTTP is accepted only in development/test builds. When two sources publish the same plugin id, the market keeps both entries and marks them as conflicting, so the user installs from an explicit source instead of the first catalog winning silently.
 
-Installing and updating entries from the official catalog requires an active FlyEnv license. Without one, official install/update buttons render in warning color with a lock icon and route to the license page, and the main process independently verifies the license (RSA-signed machine id, `@shared/license`) before any official download starts. Community installs do not require a FlyEnv license; they still require an acknowledged source, exact catalog provenance, SHA-256, and license metadata. Plugins with a current install token keep working without a license; version-1 records need an active license for their one-time token migration.
+Installing and updating entries from the official catalog requires an active FlyEnv license. Without one, official install/update buttons render in warning color with a lock icon and route to the license page, and the main process independently verifies the license (RSA-signed machine id, `@shared/license`) before any official download starts. Community installs do not require a FlyEnv license; they still require an acknowledged source, exact catalog provenance, SHA-256, and license metadata. Plugins with a current install token keep working without a license; version-1 records need an active license for their one-time token migration. Without that license a tokenless legacy plugin is never auto-trusted in community mode: reinstalling it from a verified community catalog (registered HTTPS source, exact SHA-256, license metadata) writes a fresh install token, and it then loads without a license.
 
 ## Publishing a catalog plugin
 
