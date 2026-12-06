@@ -12,13 +12,13 @@ test('community Windows build config uses a distinct app identity', async () => 
   assert.deepEqual(communityConfig.publish, [])
 })
 
-test('official Windows build config keeps its identity', async () => {
-  const { default: officialConfig } = await import('../configs/electron-builder.win')
+test('Windows community build entrypoint never selects official product identity', async () => {
+  const { default: communityConfig } = await import('../configs/electron-builder.win.community')
 
-  assert.equal(officialConfig.productName, 'FlyEnv')
-  assert.equal(officialConfig.executableName, 'FlyEnv')
-  assert.equal(officialConfig.appId, 'phpstudy.xpfme.com')
-  assert.equal(officialConfig.directories?.output, 'release')
-  assert.equal(officialConfig.artifactName, 'FlyEnv-Setup-${version}.${ext}')
-  assert.equal(officialConfig.win?.artifactName, 'FlyEnv-Setup-${version}.${ext}')
+  assert.equal(communityConfig.productName, 'EnvForge Community')
+  assert.equal(communityConfig.executableName, 'EnvForge')
+  assert.equal(communityConfig.appId, 'org.envforge.community')
+  assert.equal(communityConfig.directories?.output, 'release-community')
+  assert.notEqual(communityConfig.productName, 'FlyEnv')
+  assert.notEqual(communityConfig.appId, 'phpstudy.xpfme.com')
 })

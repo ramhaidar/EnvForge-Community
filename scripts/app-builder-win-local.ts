@@ -24,6 +24,7 @@ async function packMain() {
 }
 
 async function main() {
+  throw new Error('This fork is community-only. Use yarn build:win:community.')
   if (!isWindows()) {
     throw new Error('build:win can only be used on Windows')
   }

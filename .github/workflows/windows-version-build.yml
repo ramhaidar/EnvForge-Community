@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build-windows:
-    if: github.ref == 'refs/heads/master'
+    if: false # Community fork cannot use the official FlyEnv release workflow.
+
     name: Build Windows Packages (x64)
     runs-on: windows-2022
     # Two release-signing requests may each wait for manual approval.
