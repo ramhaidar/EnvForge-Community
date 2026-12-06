@@ -82,6 +82,10 @@ test('community userData path is set before Launcher and ConfigManager read user
   assert.match(index, /community-data-path/, 'index.ts must use the shared community data path helper')
   assert.match(index, /setPath\('userData'/, 'index.ts must set the community userData path')
   assert.match(index, /setPath\('sessionData'/, 'index.ts must set the community sessionData path')
+  assert.match(index, /setName\('EnvForge Community'\)/, 'community app name must be set before loading Launcher')
+  assert.match(index, /setPath\('logs',\s*path\.join\(communityUserData, 'logs'\)\)/, 'community logs must use the community userData directory')
+  assert.doesNotMatch(index, /import\s+Launcher\s+from\s+['"]\.\/Launcher['"]/, 'Launcher must not be statically imported')
+  assert.match(index, /await\s+import\(['"]\.\/Launcher['"]\)/, 'Launcher must be dynamically imported after paths are configured')
 
   const communitySetPath = index.search(/setPath\('userData'/)
   assert.notEqual(communitySetPath, -1, 'index.ts must set userData before Launcher')
@@ -93,6 +97,10 @@ test('community userData path is set before Launcher and ConfigManager read user
     /resolveUserDataPath\([^\n]*\btrue\)/,
     'community userData must be resolved through resolveUserDataPath(appData, true)'
   )
+
+  const launcherImport = index.search(/await\s+import\(['"]\.\/Launcher['"]\)/)
+  assert.notEqual(launcherImport, -1, 'index.ts must dynamically load Launcher')
+  assert.ok(communitySetPath < launcherImport, 'community paths must be set before Launcher is loaded')
 
   const launcher = index.search(/new Launcher\(\)/)
   assert.notEqual(launcher, -1, 'index.ts must construct Launcher')
