@@ -22,6 +22,7 @@ dist-ssr
 /build/*.p12
 /electron
 /release
+/release-community
 /icon.sh
 app-update.yml
 .idea
