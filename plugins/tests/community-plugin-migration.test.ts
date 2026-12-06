@@ -202,6 +202,7 @@ test('reinstalling from a verified community catalog produces a valid install to
     id: 'community-fixture',
     name: 'Community fixture',
     version: '1.0.0',
+    apiVersion: 1,
     license: 'MIT',
     licenseUrl: 'https://example.com/license',
     artifact: { url: ARTIFACT_URL, sha256: archive.sha256 }
