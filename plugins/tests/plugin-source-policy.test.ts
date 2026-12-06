@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   OFFICIAL_PLUGIN_REGISTRY_URLS,
+  normalizePluginSourceUrl,
   classifyPluginSource,
   canInstallFromPluginSource,
   isCommunityCatalogEntryInstallable,
@@ -36,9 +37,24 @@ test('user-added registry URLs classify as community', () => {
   assert.equal(classifyPluginSource('https://plugins.example.com/registry.json'), 'community')
   assert.equal(classifyPluginSource('https://raw.githubusercontent.com/someone/fork/master/registry.json'), 'community')
   assert.equal(classifyPluginSource('https://oss.macphpstudy.com.evil.example/plugins/registry.json'), 'community')
-  assert.equal(classifyPluginSource('https://raw.githubusercontent.com/xpf0000/FlyEnv/master/plugins/registry.json?ref=main'), 'community')
+  assert.equal(classifyPluginSource('https://raw.githubusercontent.com/xpf0000/FlyEnv/master/plugins/registry.json?ref=main'), 'official')
+  assert.equal(classifyPluginSource('https://raw.githubusercontent.com/xpf0000/FlyEnv/master/plugins/registry.json#mirror'), 'official')
+  assert.equal(classifyPluginSource('https://raw.githubusercontent.com/xpf0000/FlyEnv/master/plugins/other.json'), 'community')
+  assert.equal(classifyPluginSource('https://raw.githubusercontent.com.evil/xpf0000/FlyEnv/master/plugins/registry.json'), 'community')
   assert.equal(classifyPluginSource('https://user:pass@oss.macphpstudy.com/plugins/registry.json'), 'community')
   assert.equal(classifyPluginSource('http://oss.macphpstudy.com/plugins/registry.json'), 'community')
+})
+
+test('exact registered source identity preserves meaningful query and ignores fragments', () => {
+  assert.equal(normalizePluginSourceUrl('https://plugins.example/registry.json?channel=a#one'), 'https://plugins.example/registry.json?channel=a')
+  assert.notEqual(
+    normalizePluginSourceUrl('https://plugins.example/registry.json?channel=a'),
+    normalizePluginSourceUrl('https://plugins.example/registry.json?channel=b')
+  )
+  assert.equal(normalizePluginSourceUrl('https://user:pass@plugins.example/registry.json'), undefined)
+  assert.equal(normalizePluginSourceUrl('file:///plugins/registry.json'), undefined)
+  assert.equal(normalizePluginSourceUrl('http://localhost:80/registry.json'), 'http://localhost/registry.json')
+  assert.equal(normalizePluginSourceUrl('https://PLUGINS.example:443/registry.json'), 'https://plugins.example/registry.json')
 })
 
 test('explicit official override list is honored and does not leak into defaults', () => {

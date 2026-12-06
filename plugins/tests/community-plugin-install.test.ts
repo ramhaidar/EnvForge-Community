@@ -134,12 +134,43 @@ function entry(
     id: 'community-fixture',
     name: 'Community fixture',
     version: '1.0.0',
+    apiVersion: 1,
     license: 'MIT',
     licenseUrl: 'https://example.com/license',
     artifact: { url: ARTIFACT_URL, sha256 },
     ...overrides
   }
 }
+
+test('catalog install only fetches selected registry and rejects official sentinel', async () => {
+  const archive = await pluginArchive()
+  const f = await setup({
+    official: [entry(archive.sha256, {
+      artifact: { url: OFFICIAL_ARTIFACT_URL, sha256: archive.sha256 }
+    })],
+    community: [entry(await pluginArchive().then((a) => a.sha256))],
+    stateSources: [COMMUNITY_REGISTRY],
+    artifactUrls: [ARTIFACT_URL, OFFICIAL_ARTIFACT_URL]
+  })
+  try {
+    await assert.rejects(f.manager.resolveCatalogInstall({
+      id: 'community-fixture', version: '1.0.0', apiVersion: 1,
+      url: ARTIFACT_URL, sha256: f.sha256, source: 'official'
+    }), /source/i)
+    assert.deepEqual(f.calls, [])
+    await f.manager.resolveCatalogInstall({
+      id: 'community-fixture', version: '1.0.0', apiVersion: 1,
+      url: OFFICIAL_ARTIFACT_URL, sha256: f.sha256, source: OFFICIAL_REGISTRY
+    })
+    assert.deepEqual(f.calls, [OFFICIAL_REGISTRY])
+    f.calls.length = 0
+    await f.manager.resolveCatalogInstall({
+      id: 'community-fixture', version: '1.0.0', apiVersion: 1,
+      url: ARTIFACT_URL, sha256: f.sha256, source: COMMUNITY_REGISTRY
+    })
+    assert.deepEqual(f.calls, [COMMUNITY_REGISTRY])
+  } finally { await f.cleanup() }
+})
 
 test('community source installs without an official license when the source is registered', async () => {
   const f = await setup({
@@ -183,7 +214,7 @@ test('official source install is rejected without an official license', async ()
         apiVersion: 1,
         url: OFFICIAL_ARTIFACT_URL,
         sha256: archive.sha256,
-        source: 'official'
+        source: OFFICIAL_REGISTRY
       }),
       /license/i
     )
@@ -213,7 +244,7 @@ test('official source install succeeds when the injected official license check 
       apiVersion: 1,
       url: OFFICIAL_ARTIFACT_URL,
       sha256: archive.sha256,
-      source: 'official'
+      source: OFFICIAL_REGISTRY
     })
     assert.equal(installed.id, 'community-fixture')
     assert.equal(f.licenseCalls.length, 1)
@@ -267,7 +298,7 @@ test('renderer source label cannot reclassify an official registry entry', async
         apiVersion: 1,
         url: OFFICIAL_ARTIFACT_URL,
         sha256: archive.sha256,
-        source: 'community'
+        source: OFFICIAL_REGISTRY
       }),
       /license/i
     )
@@ -439,6 +470,7 @@ test('development registry override from FLYENV_PLUGIN_REGISTRY_URL stays offici
         id: 'community-fixture',
         name: 'Community fixture',
         version: '1.0.0',
+        apiVersion: 1,
         artifact: { url: LOOPBACK_ARTIFACT_URL, sha256: archive.sha256 }
       }
     ],
@@ -453,7 +485,7 @@ test('development registry override from FLYENV_PLUGIN_REGISTRY_URL stays offici
       apiVersion: 1,
       url: LOOPBACK_ARTIFACT_URL,
       sha256: archive.sha256,
-      source: 'official'
+      source: LOOPBACK_REGISTRY
     })
     assert.equal(installed.id, 'community-fixture')
   } finally {

@@ -24,6 +24,7 @@ import {
   assertCommunityCatalogEntryInstallable,
   canInstallFromPluginSource,
   classifyPluginSource,
+  normalizePluginSourceUrl,
   type PluginSourceKind
 } from './PluginSourcePolicy'
 
@@ -255,17 +256,7 @@ export class PluginManager {
   }
 
   private isOfficialRegistry(url: string): boolean {
-    // Exact entries from the explicit allowlist are official even when a
-    // development fixture uses loopback HTTP (the policy itself only accepts
-    // HTTPS origins). Packaged builds never receive a non-HTTPS allowlist.
-    const normalized = url.trim().replace(/\/+$/, '')
-    if (
-      this.officialRegistryUrls().some(
-        (candidate) => candidate.trim().replace(/\/+$/, '') === normalized
-      )
-    ) {
-      return true
-    }
+    if (!this.packagedBuild && this.officialRegistryUrlsOverride?.includes(url)) return true
     return classifyPluginSource(url, this.officialRegistryUrls()) === 'official'
   }
 
@@ -948,9 +939,8 @@ export class PluginManager {
   }
 
   /**
-   * Resolve a renderer install request against catalog entries fetched by the
-   * main process. `input.source` is a lookup hint at most: provenance comes
-   * from the registry that actually served the verified entry.
+   * Resolve a renderer install request against its one selected registry.
+   * Provenance is derived from the main-process official allowlist.
    */
   async resolveCatalogInstall(
     input: PluginCatalogInstallInput
@@ -962,58 +952,42 @@ export class PluginManager {
     if (!sha256 || !/^[a-f0-9]{64}$/i.test(sha256))
       throw new Error('Plugin catalog installs require a SHA-256 checksum')
 
+    if (!input.source || input.source.trim().toLowerCase() === 'official')
+      throw new Error('Plugin install requires a valid selected source URL')
+    this.assertSourceTransport(input.source, 'registry')
+    const selectedIdentity = normalizePluginSourceUrl(input.source)
+    if (!selectedIdentity) throw new Error('Plugin source URL is invalid')
     const officialUrls = this.officialRegistryUrls()
-    if (
-      input.source &&
-      /^https?:\/\//i.test(input.source) &&
-      !this.state.sources.includes(input.source) &&
-      classifyPluginSource(input.source, officialUrls) !== 'official'
-    ) {
-      throw new Error(`Plugin source is not registered: ${input.source}`)
-    }
-
-    const candidates = [...new Set([this.primaryOfficialRegistryUrl(), ...this.state.sources])]
-    const matches: Array<{
-      item: FlyEnvPluginCatalogItem
-      sourceUrl: string
-      sourceKind: PluginSourceKind
-    }> = []
-    for (const sourceUrl of candidates) {
-      this.assertSourceTransport(sourceUrl, 'registry')
-      let catalog: FlyEnvPluginCatalog
-      try {
-        catalog = await this.loadCatalog(sourceUrl)
-      } catch {
-        continue
-      }
-      for (const item of catalog.plugins) {
-        if (item.id !== id) continue
-        matches.push({
-          item,
-          sourceUrl,
-          sourceKind: this.isOfficialRegistry(sourceUrl)
-            ? 'official'
-            : classifyPluginSource(sourceUrl, officialUrls)
-        })
-      }
-    }
-    if (!matches.length) throw new Error(`Plugin catalog entry not found: ${id}`)
-
-    const artifactOf = (item: FlyEnvPluginCatalogItem) => item.artifact ?? item.package
-    const exact = matches.filter(({ item }) => {
-      const artifact = artifactOf(item)
+    const officialUrl = officialUrls.find((candidate) => {
+      const identity = normalizePluginSourceUrl(candidate)
+      if (!identity) return false
+      const selected = new URL(selectedIdentity)
+      const official = new URL(identity)
       return (
-        item.version === input.version &&
-        artifact?.url === input.url &&
-        artifact?.sha256?.toLowerCase() === sha256.toLowerCase()
+        official.protocol === selected.protocol &&
+        official.origin === selected.origin &&
+        official.pathname === selected.pathname
       )
     })
-    if (!exact.length) throw new Error('Plugin install details do not match the catalog entry')
-    if (exact.length > 1) throw new Error(`Plugin install matches multiple catalog sources: ${id}`)
-
-    const { item, sourceUrl, sourceKind } = exact[0]
-    if (sourceKind === 'community') assertCommunityCatalogEntryInstallable(item)
+    const sourceUrl = officialUrl ?? this.state.sources.find((candidate) => {
+      const identity = normalizePluginSourceUrl(candidate)
+      return identity === selectedIdentity
+    })
+    if (!sourceUrl) throw new Error('Plugin source is not registered or allowlisted')
+    const sourceKind: PluginSourceKind = officialUrl ? 'official' : 'community'
+    this.assertSourceTransport(sourceUrl, 'registry')
+    const catalog = await this.loadCatalog(sourceUrl)
+    const item = catalog.plugins.find((candidate) => candidate.id === id)
+    if (!item) throw new Error(`Plugin catalog entry not found: ${id}`)
+    const artifactOf = (candidate: FlyEnvPluginCatalogItem) => candidate.artifact ?? candidate.package
     const artifact = artifactOf(item)
+    if (
+      item.version !== input.version ||
+      artifact?.url !== input.url ||
+      artifact?.sha256?.toLowerCase() !== sha256.toLowerCase() ||
+      (input.apiVersion !== undefined && item.apiVersion !== input.apiVersion)
+    ) throw new Error('Plugin install details do not match the catalog entry')
+    if (sourceKind === 'community') assertCommunityCatalogEntryInstallable(item)
     if (!artifact?.sha256) throw new Error('Plugin catalog installs require a SHA-256 checksum')
     this.assertSourceTransport(artifact.url, 'artifact')
     return {

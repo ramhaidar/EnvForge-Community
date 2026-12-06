@@ -18,7 +18,7 @@ export const OFFICIAL_PLUGIN_REGISTRY_URLS: readonly string[] = [
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i
 
-function normalizeRegistryUrl(registryUrl: string): string | undefined {
+export function normalizePluginSourceUrl(registryUrl: string): string | undefined {
   if (typeof registryUrl !== 'string') return undefined
   let parsed: URL
   try {
@@ -26,20 +26,27 @@ function normalizeRegistryUrl(registryUrl: string): string | undefined {
   } catch {
     return undefined
   }
-  if (parsed.protocol !== 'https:') return undefined
-  if (parsed.username || parsed.password) return undefined
-  const pathname = parsed.pathname.replace(/\/+$/, '')
-  return `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
+  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password)
+    return undefined
+  const pathname = parsed.pathname.replace(/\/+$/, '') || '/'
+  const search = parsed.search
+  // URL normalizes host casing and default ports. The fragment is never sent to
+  // a registry and therefore is not part of its selected identity.
+  return `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}${search}`
 }
 
 export function classifyPluginSource(
   registryUrl: string,
   officialRegistryUrls: readonly string[] = OFFICIAL_PLUGIN_REGISTRY_URLS
 ): PluginSourceKind {
-  const normalized = normalizeRegistryUrl(registryUrl)
+  const normalized = normalizePluginSourceUrl(registryUrl)
   if (!normalized) return 'community'
+  const parsed = new URL(normalized)
   for (const officialUrl of officialRegistryUrls) {
-    if (normalizeRegistryUrl(officialUrl) === normalized) return 'official'
+    const official = normalizePluginSourceUrl(officialUrl)
+    if (!official) continue
+    const officialParsed = new URL(official)
+    if (officialParsed.origin === parsed.origin && officialParsed.pathname === parsed.pathname) return 'official'
   }
   return 'community'
 }

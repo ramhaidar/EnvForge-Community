@@ -169,7 +169,7 @@ class PluginMarketControllerState {
         apiVersion: item.apiVersion,
         url: item.artifact.url,
         sha256: item.artifact.sha256,
-        source: item.official ? 'official' : item.source
+        source: item.source
       })
       await this.refresh({ fresh: true })
       await this.applyHotReload()
