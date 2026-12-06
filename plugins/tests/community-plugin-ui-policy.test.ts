@@ -101,6 +101,12 @@ test('catalog item key includes source identity', () => {
   assert.equal(pluginCatalogItemKey(first), 'https://a.example/registry.json::sample-plugin')
 })
 
+test('license action revalidates URLs immediately before opening externally', () => {
+  const view = read('src/render/components/Setup/Plugins/index.vue')
+  assert.match(view, /const openLicense[\s\S]*?new URL\(url\)[\s\S]*?shell\.openExternal\(validatedUrl\)/)
+  assert.match(view, /show an error|ElMessage\.error/)
+})
+
 test('plugin market defaults to the community catalog and gates only official entries', () => {
   const view = read('src/render/components/Setup/Plugins/index.vue')
   const controller = read('src/render/components/Setup/Plugins/controller.ts')

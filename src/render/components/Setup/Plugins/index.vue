@@ -555,10 +555,20 @@
   }
 
   const openLicense = (url?: string) => {
-    if (!url) return
-    shell.openExternal(url).catch((error) => {
-      console.warn('[Plugin] failed to open license URL', error)
-    })
+    try {
+      if (!url) return
+      const parsed = new URL(url)
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('Invalid license URL')
+      }
+      const validatedUrl = parsed.href
+      shell.openExternal(validatedUrl).catch((error) => {
+        console.warn('[Plugin] failed to open license URL', error)
+        ElMessage.error('Unable to open this license link.')
+      })
+    } catch {
+      ElMessage.error('This license link is invalid and cannot be opened.')
+    }
   }
 
   const toggle = async (item: PluginCatalogItem, enabled: boolean) => {

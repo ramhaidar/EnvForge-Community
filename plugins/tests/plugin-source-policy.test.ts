@@ -106,11 +106,16 @@ test('community catalog entry without a valid SHA-256 is not installable', () =>
   )
 })
 
-test('community catalog entry license URL must be HTTPS when present', () => {
-  assert.equal(
-    isCommunityCatalogEntryInstallable(communityEntry({ licenseUrl: 'http://example.com/license' })),
-    false
-  )
+test('community catalog entry allows absent license URL and rejects invalid URLs', () => {
+  assert.equal(isCommunityCatalogEntryInstallable(communityEntry({ licenseUrl: undefined })), true)
+  for (const licenseUrl of [
+    'http://example.com/license',
+    'not a URL',
+    'https://user:password@example.com/license'
+  ]) {
+    assert.equal(isCommunityCatalogEntryInstallable(communityEntry({ licenseUrl })), false, licenseUrl)
+  }
+  assert.equal(isCommunityCatalogEntryInstallable(communityEntry({ licenseUrl: 'https://example.com/license' })), true)
 })
 
 test('legacy official catalog without license fields remains parseable', () => {

@@ -18,6 +18,20 @@ export const OFFICIAL_PLUGIN_REGISTRY_URLS: readonly string[] = [
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i
 
+export function validatePluginLicenseUrl(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new Error('Plugin license URL must be HTTPS')
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error('Plugin license URL must be HTTPS')
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !parsed.hostname)
+    throw new Error('Plugin license URL must be HTTPS')
+  return parsed.href
+}
+
 export function normalizePluginSourceUrl(registryUrl: string): string | undefined {
   if (typeof registryUrl !== 'string') return undefined
   let parsed: URL
@@ -73,18 +87,9 @@ function communityEntryIssues(item: FlyEnvPluginCatalogItem): string[] {
     issues.push('Community plugin registry entry is missing license metadata')
   }
   if (item.licenseUrl !== undefined) {
-    let licenseUrl: URL | undefined
     try {
-      licenseUrl = new URL(item.licenseUrl)
+      validatePluginLicenseUrl(item.licenseUrl)
     } catch {
-      licenseUrl = undefined
-    }
-    if (
-      !licenseUrl ||
-      licenseUrl.protocol !== 'https:' ||
-      licenseUrl.username ||
-      licenseUrl.password
-    ) {
       issues.push('Community plugin registry license URL must be HTTPS')
     }
   }

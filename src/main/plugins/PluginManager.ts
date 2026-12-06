@@ -170,32 +170,69 @@ function callbackPromise<T>(fn: (callback: (error: Error | null, result?: T) => 
   )
 }
 
-const proxiedFetch: typeof fetch = async (input, init) => {
-  const url =
-    typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-  const response = await axios({
-    method: 'get',
-    url,
-    proxy: getAxiosProxy(),
-    responseType: 'stream',
-    validateStatus: () => true,
-    signal: init?.signal ?? undefined
-  })
-  const rawHeaders: Record<string, unknown> =
-    typeof response.headers?.toJSON === 'function'
-      ? (response.headers.toJSON() as Record<string, unknown>)
-      : (response.headers as unknown as Record<string, unknown>)
-  const headers = new Headers()
-  for (const [key, value] of Object.entries(rawHeaders ?? {})) {
-    if (value === undefined || value === null) continue
-    headers.set(key, Array.isArray(value) ? value.join(', ') : String(value))
+const MAX_PLUGIN_REDIRECTS = 5
+
+function validateFetchUrl(value: string, allowLoopbackHttp: boolean) {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error('Plugin redirect URL is invalid')
   }
-  return new Response(Readable.toWeb(response.data as Readable) as unknown as BodyInit, {
-    status: response.status,
-    statusText: response.statusText,
-    headers
-  })
+  if (url.username || url.password) throw new Error('Plugin redirect URL must not contain credentials')
+  if (url.protocol === 'https:') return url
+  if (allowLoopbackHttp && url.protocol === 'http:' && isLoopbackHostname(url.hostname)) return url
+  throw new Error('Plugin redirect must use HTTPS')
 }
+
+export function createProxiedPluginFetch(
+  packagedBuild = detectPackagedBuild(),
+  request: typeof axios = axios
+): typeof fetch {
+  return async (input, init) => {
+    let url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const signal = init?.signal
+    const seen = new Set<string>()
+    for (let redirects = 0; ; redirects += 1) {
+      if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
+      const parsed = validateFetchUrl(url, !packagedBuild)
+      if (seen.has(parsed.href)) throw new Error('Plugin redirect loop detected')
+      seen.add(parsed.href)
+      const response = await request({
+        method: 'get', url: parsed.href, proxy: getAxiosProxy(), responseType: 'stream',
+        validateStatus: () => true, maxRedirects: 0, signal: signal ?? undefined
+      })
+      const location = response.headers?.location
+      if (response.status >= 300 && response.status < 400 && location) {
+        const stream = response.data as Readable
+        stream.destroy()
+        if (redirects >= MAX_PLUGIN_REDIRECTS) throw new Error('Plugin redirect limit exceeded')
+        let next: URL
+        try {
+          next = new URL(String(location), parsed)
+        } catch {
+          throw new Error('Plugin redirect URL is invalid')
+        }
+        url = validateFetchUrl(next.href, !packagedBuild).href
+        continue
+      }
+      const rawHeaders: Record<string, unknown> =
+        typeof response.headers?.toJSON === 'function'
+          ? (response.headers.toJSON() as Record<string, unknown>)
+          : (response.headers as unknown as Record<string, unknown>)
+      const headers = new Headers()
+      for (const [key, value] of Object.entries(rawHeaders ?? {})) {
+        if (value === undefined || value === null) continue
+        headers.set(key, Array.isArray(value) ? value.join(', ') : String(value))
+      }
+      return new Response(Readable.toWeb(response.data as Readable) as unknown as BodyInit, {
+        status: response.status, statusText: response.statusText, headers
+      })
+    }
+  }
+}
+
+const proxiedFetch = createProxiedPluginFetch()
 
 export class PluginManager {
   private plugins = new Map<string, FlyEnvPluginRecord>()
@@ -265,21 +302,10 @@ export class PluginManager {
    * HTTP fixtures while running from an unpackaged development/test build.
    */
   private assertSourceTransport(url: string, kind: 'registry' | 'artifact') {
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-    } catch {
-      throw new Error(`Plugin ${kind} URL is invalid`)
-    }
-    if (parsed.username || parsed.password) {
-      throw new Error(`Plugin ${kind} URL must not contain credentials`)
-    }
+    const parsed = validateFetchUrl(url, !this.packagedBuild)
     if (parsed.protocol === 'https:') return
-    if (parsed.protocol === 'http:' && !this.packagedBuild && isLoopbackHostname(parsed.hostname))
-      return
-    throw new Error(
-      kind === 'registry' ? 'Plugin sources must use HTTPS' : 'Plugin artifact URLs must use HTTPS'
-    )
+    if (parsed.protocol === 'http:' && !this.packagedBuild && isLoopbackHostname(parsed.hostname)) return
+    throw new Error(kind === 'registry' ? 'Plugin sources must use HTTPS' : 'Plugin artifact URLs must use HTTPS')
   }
 
   get pluginsRoot() {
