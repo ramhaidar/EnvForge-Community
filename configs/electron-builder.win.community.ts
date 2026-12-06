@@ -13,6 +13,8 @@ const config: Configuration = {
     output: 'release-community'
   },
   artifactName,
+  // Reuse bundled node-pty prebuilds; rebuilding requires unavailable Spectre libraries.
+  npmRebuild: false,
   win: {
     ...productionConfig.win,
     artifactName,
