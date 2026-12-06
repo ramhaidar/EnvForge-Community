@@ -6,7 +6,6 @@ import { AppStore } from '@/store/app'
 import { MessageError } from '@/util/Element'
 import { reactive } from 'vue'
 import localForage from 'localforage'
-import { shell } from '@/util/NodeFn'
 
 type GitHubUser = {
   uuid: string
@@ -59,12 +58,19 @@ export const SetupStore = defineStore('setup', {
               this.githubLicense = reactive(res.githubLicense)
             }
           })
-          .finally(() => this.githubUserRefresh())
-        let time = Number(localStorage.getItem('flyenv-init-time') ?? '0')
-        if (!time || isNaN(time)) {
-          time = Math.round(new Date().getTime() / 1000)
-          localStorage.setItem('flyenv-init-time', `${time}`)
-        }
+          .finally(() => resolve())
+      })
+    },
+    /**
+     * Optional official-license check. Only runs when the user opens the
+     * official-license page or chooses the official plugin catalog.
+     */
+    loadOfficialLicenseState() {
+      if (this.fetching) {
+        return Promise.resolve()
+      }
+      this.fetching = true
+      return new Promise<void>((resolve) => {
         IPC.send('app-fork:app', 'licensesInit').then((key: string, res?: any) => {
           if (res?.code !== 200) {
             IPC.off(key)
@@ -82,42 +88,9 @@ export const SetupStore = defineStore('setup', {
               this.isActive = data.isActive
               this.activeCode = data.activeCode
             }
-
-            if (!this.isActive) {
-              const currentTime = Math.round(new Date().getTime() / 1000)
-              const maxTime = 7 * 24 * 60 * 60
-              if (currentTime - time > maxTime) {
-                const today = new Date().toDateString()
-                const lastAlert = localStorage.getItem('flyenv-license-alert-date')
-                if (lastAlert !== today) {
-                  localStorage.setItem('flyenv-license-alert-date', today)
-                  const days = Math.floor((currentTime - time) / (24 * 60 * 60))
-                  const store = AppStore()
-                  const isZh = store.config.setup.lang?.startsWith('zh')
-                  const url = isZh
-                    ? 'https://flyenv.com/zh/guide/about-license.html'
-                    : 'https://flyenv.com/guide/about-license.html'
-                  setTimeout(() => {
-                    ElMessageBox.alert(
-                      I18nT('licenses.trialExpiredTips', { days }),
-                      I18nT('licenses.trialExpiredTitle'),
-                      {
-                        confirmButtonText: I18nT('base.confirm'),
-                        type: 'warning',
-                        showClose: false,
-                        closeOnClickModal: false,
-                        closeOnPressEscape: false
-                      }
-                    )
-                      .then(() => {
-                        shell.openExternal(url)
-                      })
-                      .catch(() => {})
-                  }, 3000)
-                }
-              }
-            }
           }
+          this.fetching = false
+          this.githubUserRefresh()
           resolve()
         })
       })

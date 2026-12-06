@@ -1,5 +1,6 @@
 {
   "description": "The FlyEnv license supports the ongoing development and maintenance of the project. It is not intended to block core local development — core runtimes and environment management features will always remain accessible. A license removes the evaluation limits of premium tools and helps keep FlyEnv maintained across macOS, Windows, and Linux.",
+  "communityNoLicenseNotice": "Local development and community plugin sources do not require a FlyEnv license. A license is optional and applies only to the official plugin catalog and other premium extras.",
   "restrictions": {
     "title": "FlyEnv remains functional without a license, but the following evaluation limits apply:",
     "items": {

@@ -2,6 +2,12 @@
   <div class="h-full overflow-hidden">
     <el-scrollbar>
       <div class="p-3 flex flex-col gap-4">
+        <el-alert
+          type="success"
+          :closable="false"
+          show-icon
+          :title="I18nT('licenses.communityNoLicenseNotice')"
+        />
         <el-card>
           <template #header>
             <span>{{ I18nT('licenses.currentLicenseState') }}</span>
@@ -217,11 +223,14 @@
   </div>
 </template>
 <script lang="ts" setup>
+  import { onMounted } from 'vue'
   import { SetupStore } from '@/components/Setup/store'
   import { I18nT } from '@lang/index'
   import { shell } from '@/util/NodeFn'
 
   const store = SetupStore()
+  // Official license state is optional: refresh it only when this page is opened.
+  onMounted(() => store.loadOfficialLicenseState())
 
   const toUrl = (url: string) => {
     shell.openExternal(url)

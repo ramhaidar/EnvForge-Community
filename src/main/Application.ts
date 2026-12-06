@@ -4,7 +4,6 @@ import {
 } from '@shared/PerformanceDiagnostics'
 import { EventEmitter } from 'events'
 import { app, BrowserWindow, globalShortcut, safeStorage, session } from 'electron'
-import is from 'electron-is'
 import WindowManager from './ui/WindowManager'
 import MenuManager from './ui/MenuManager'
 import TrayManager from './ui/TrayManager'
@@ -255,10 +254,6 @@ export default class Application extends EventEmitter {
     this.initForkManager()
     if (process.env.FLYENV_PLUGIN_SMOKE === '1') {
       void this.runPluginRuntimeSmoke()
-    }
-
-    if (!is.dev()) {
-      this.ipcHandler.handleCommand('app-fork:app', 'App-Start', 'start', app.getVersion())
     }
 
     console.log('Application inited !!!')

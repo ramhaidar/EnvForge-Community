@@ -1,5 +1,6 @@
 {
   "description": "许可证用于支持 FlyEnv 的持续开发与维护。其目的并非阻止核心的本地开发功能——核心运行时和环境管理功能将始终可用。许可证可解除高级功能的试用限制，并帮助 FlyEnv 在 macOS、Windows 和 Linux 平台上得到长期维护。",
+  "communityNoLicenseNotice": "本地开发和社区插件源不需要 FlyEnv 许可证。许可证是可选项，仅适用于官方插件市场和部分高级扩展功能。",
   "restrictions": {
     "title": "未激活许可证时 FlyEnv 仍可正常使用，但试用版有以下限制:",
     "items": {

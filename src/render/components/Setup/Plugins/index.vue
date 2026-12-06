@@ -26,7 +26,7 @@
                   ? '!bg-[var(--el-color-primary)] !text-white shadow-[0_2px_6px_var(--flyenv-light-primary-shadow)]'
                   : 'text-[var(--el-text-color-primary)] opacity-60 hover:bg-[var(--el-color-primary-light-9)] hover:opacity-90'
               "
-              @click="tab = t.value"
+              @click="selectTab(t.value)"
               >{{ t.label }}</button
             >
           </div>
@@ -131,7 +131,7 @@
                       size="small"
                       :type="actionButtonType(item)"
                       :disabled="item.compatible === false"
-                      :icon="licensed ? undefined : Lock"
+                      :icon="licensed || item.official !== true ? undefined : Lock"
                       :loading="!!PluginMarket.busyById[item.id]"
                       @click="install(item)"
                       >{{ actionLabel(item) }}</el-button
@@ -362,7 +362,7 @@
                       size="small"
                       :type="actionButtonType(item)"
                       :disabled="item.compatible === false"
-                      :icon="licensed ? undefined : Lock"
+                      :icon="licensed || item.official !== true ? undefined : Lock"
                       :loading="!!PluginMarket.busyById[item.id]"
                       @click="install(item)"
                       >{{ actionLabel(item) }}</el-button
@@ -433,13 +433,18 @@
     PluginMarket.refresh().catch((error) => ElMessage.error(error?.message ?? String(error)))
 
   const actionButtonType = (item: PluginCatalogItem) => {
-    if (!licensed.value) return 'warning'
+    if (!licensed.value && item.official === true) return 'warning'
     return PluginMarket.actionFor(item) === 'update' ? 'warning' : 'primary'
+  }
+
+  const selectTab = (value: string) => {
+    tab.value = value
+    if (value === 'official') setupStore.loadOfficialLicenseState()
   }
 
   const install = async (item: PluginCatalogItem) => {
     try {
-      if (!licensed.value) {
+      if (!licensed.value && item.official === true) {
         await ElMessageBox.confirm(
           I18nT('setup.pluginsLicenseRequiredTips'),
           I18nT('setup.pluginsLicenseRequiredTitle'),
@@ -532,5 +537,8 @@
       .then(() => window.FlyEnvNodeAPI.ipcSendToMain('application:relaunch', 'plugin-relaunch'))
       .catch(() => {})
 
-  onMounted(refresh)
+  onMounted(() => {
+    refresh()
+    if (tab.value === 'official') setupStore.loadOfficialLicenseState()
+  })
 </script>
