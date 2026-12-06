@@ -1,4 +1,5 @@
 import { reactiveBind } from '@/util/Index'
+import { isCommunityLocalFeatureEnabled } from '@shared/community-edition-policy'
 import { StartupGroup } from './StartupGroup'
 import type {
   StartupGroupConfigData,
@@ -82,8 +83,8 @@ export class StartupGroupStore {
     return config
   }
 
-  isCreationLocked(isLicenseActive: boolean) {
-    return !isLicenseActive && this.groups.length >= 1
+  isCreationLocked() {
+    return !isCommunityLocalFeatureEnabled('startup-groups')
   }
 
   async add(draft: StartupGroupDraft) {
