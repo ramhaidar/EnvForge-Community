@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { resolve, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { isMacOS, isWindows } from '@shared/utils'
+import { isCommunityBuild, resolveRuntimeDataRoot } from '@shared/community-data-path'
 import is from 'electron-is'
 
 /**
@@ -21,45 +22,48 @@ const getMacOSRunPath = (): string => {
 /**
  * 获取 Windows 便携版路径
  */
-const getWindowsPortablePath = (): string => {
+const getWindowsPortablePath = (community: boolean): string => {
   const baseDir = process.env.PORTABLE_EXECUTABLE_DIR!
-  const oldPath = join(baseDir, 'PhpWebStudy-Data')
-  const newPath = join(baseDir, 'FlyEnv-Data')
+  const legacyPath = join(baseDir, 'PhpWebStudy-Data')
 
-  return existsSync(oldPath) ? oldPath : newPath
+  // Community builds must never reuse the official legacy data folder.
+  if (!community && existsSync(legacyPath)) {
+    return legacyPath
+  }
+  return resolveRuntimeDataRoot(baseDir, community)
 }
 
 /**
  * 获取 Windows 安装版路径
  */
-const getWindowsInstalledPath = (): string => {
+const getWindowsInstalledPath = (community: boolean): string => {
   const exePath = app.getPath('exe')
-  const oldPath = resolve(exePath, '../../PhpWebStudy-Data').split('\\').join('/')
-  const oldPath1 = resolve(oldPath, '../../PhpWebStudy-Data').split('\\').join('/')
-  const newPath = resolve(exePath, '../../FlyEnv-Data').split('\\').join('/')
+  const legacyPath = resolve(exePath, '../../PhpWebStudy-Data').split('\\').join('/')
+  const legacyPath1 = resolve(legacyPath, '../../PhpWebStudy-Data').split('\\').join('/')
 
-  if (existsSync(oldPath) && oldPath.includes('PhpWebStudy-Data')) {
-    return oldPath
+  // Community builds must never reuse the official legacy data folder.
+  if (!community && existsSync(legacyPath) && legacyPath.includes('PhpWebStudy-Data')) {
+    return legacyPath
   }
-  if (existsSync(oldPath1) && oldPath1.includes('PhpWebStudy-Data')) {
-    return oldPath1
+  if (!community && existsSync(legacyPath1) && legacyPath1.includes('PhpWebStudy-Data')) {
+    return legacyPath1
   }
-  return newPath
+  return resolveRuntimeDataRoot(resolve(exePath, '../..'), community).split('\\').join('/')
 }
 
 /**
  * 获取 Windows 运行路径
  */
-const getWindowsRunPath = (): string => {
+const getWindowsRunPath = (community: boolean): string => {
   if (is.dev()) {
     return resolve(__static, '../../../data')
   }
 
   if (process.env?.PORTABLE_EXECUTABLE_DIR) {
-    return getWindowsPortablePath()
+    return getWindowsPortablePath(community)
   }
 
-  return getWindowsInstalledPath()
+  return getWindowsInstalledPath(community)
 }
 
 /**
@@ -69,12 +73,13 @@ export const DetermineRunPath = (): string => {
   if (process.env.FLYENV_DATA_ROOT) {
     return resolve(process.env.FLYENV_DATA_ROOT)
   }
+  const community = isCommunityBuild(app.getPath('exe'))
   let runpath = ''
 
   if (isMacOS()) {
     runpath = getMacOSRunPath()
   } else if (isWindows()) {
-    runpath = getWindowsRunPath()
+    runpath = getWindowsRunPath(community)
   } else {
     runpath = resolve(app.getPath('userData'), '../FlyEnv')
   }

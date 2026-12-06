@@ -4,10 +4,18 @@ import Launcher from './Launcher'
 import { existsSync } from 'node:fs'
 import is from 'electron-is'
 import { isLinux } from '@shared/utils'
+import { isCommunityBuild, resolveUserDataPath } from '@shared/community-data-path'
 import { getElectronResourcePath } from './utils/AppRuntimePath'
 
+const community = isCommunityBuild(app.getPath('exe'))
+
 if (is.production() && !isLinux()) {
-  if (process.env?.PORTABLE_EXECUTABLE_DIR) {
+  if (community) {
+    // Community builds never read, copy, or migrate official FlyEnv/PhpWebStudy data.
+    const communityUserData = resolveUserDataPath(app.getPath('appData'), true)
+    app.setPath('userData', communityUserData)
+    app.setPath('sessionData', communityUserData)
+  } else if (process.env?.PORTABLE_EXECUTABLE_DIR) {
     const portableDataPath = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'FlyEnv-Data')
     app.setPath('userData', portableDataPath)
     app.setPath('sessionData', portableDataPath)

@@ -1,0 +1,144 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const root = join(import.meta.dirname, '..')
+const read = (relPath: string) => readFileSync(join(root, relPath), 'utf8')
+
+const WINDOWS_APPDATA = 'C:\\Users\\tester\\AppData\\Roaming'
+const RUNTIME_BASE = 'D:\\Program Files\\FlyEnv'
+
+const loadHelper = () => import('../src/shared/community-data-path')
+
+const extractBlock = (source: string, marker: string) => {
+  const start = source.indexOf(marker)
+  assert.notEqual(start, -1, `expected to find ${marker} in source`)
+  const open = source.indexOf('{', start)
+  assert.notEqual(open, -1, `expected a block after ${marker}`)
+  let depth = 0
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}') {
+      depth--
+      if (depth === 0) return source.slice(open, i + 1)
+    }
+  }
+  throw new Error(`unbalanced block after ${marker}`)
+}
+
+test('community data path differs from official FlyEnv data path', async () => {
+  const mod = await loadHelper()
+
+  const community = mod.resolveUserDataPath(WINDOWS_APPDATA, true)
+  const official = mod.resolveUserDataPath(WINDOWS_APPDATA, false)
+
+  assert.notEqual(community, official)
+  assert.equal(official, join(WINDOWS_APPDATA, mod.OFFICIAL_USER_DATA_DIR))
+  assert.equal(community, join(WINDOWS_APPDATA, mod.COMMUNITY_USER_DATA_DIR))
+  assert.match(community, /EnvForge-Community$/)
+  assert.doesNotMatch(community, /FlyEnv/)
+  assert.equal(mod.userDataDirectoryName(true), 'EnvForge-Community')
+})
+
+test('community data path is stable for the same Windows app-data root', async () => {
+  const mod = await loadHelper()
+
+  const first = mod.resolveUserDataPath(WINDOWS_APPDATA, true)
+  const second = mod.resolveUserDataPath(WINDOWS_APPDATA, true)
+
+  assert.equal(first, second)
+  assert.equal(first, mod.resolveUserDataPath(WINDOWS_APPDATA, true))
+  // No version or timestamp segment: upgrades must keep the same directory.
+  assert.doesNotMatch(first, /\d+\.\d+\.\d+/)
+  assert.equal(first.split(/[\\/]/).length, WINDOWS_APPDATA.split('\\').length + 1)
+})
+
+test('community runtime data root differs from official FlyEnv-Data root', async () => {
+  const mod = await loadHelper()
+
+  const community = mod.resolveRuntimeDataRoot(RUNTIME_BASE, true)
+  const official = mod.resolveRuntimeDataRoot(RUNTIME_BASE, false)
+
+  assert.notEqual(community, official)
+  assert.equal(official, join(RUNTIME_BASE, 'FlyEnv-Data'))
+  assert.equal(community, join(RUNTIME_BASE, 'EnvForge-Community-Data'))
+  assert.equal(mod.runtimeDataDirectoryName(true), 'EnvForge-Community-Data')
+  assert.equal(mod.runtimeDataDirectoryName(false), 'FlyEnv-Data')
+})
+
+test('community build is detected from the community executable, not the sharing official one', async () => {
+  const mod = await loadHelper()
+
+  assert.equal(mod.isCommunityBuild('C:\\Program Files\\EnvForge\\EnvForge.exe'), true)
+  assert.equal(mod.isCommunityBuild('C:\\Program Files\\FlyEnv\\FlyEnv.exe'), false)
+  assert.equal(mod.isCommunityBuild('C:\\Program Files\\FlyEnv\\EnvForge.exe'), true)
+  assert.equal(mod.isCommunityBuild('/opt/envforge/EnvForge'), true)
+})
+
+test('community userData path is set before Launcher and ConfigManager read userData', () => {
+  const index = read('src/main/index.ts')
+
+  assert.match(index, /community-data-path/, 'index.ts must use the shared community data path helper')
+  assert.match(index, /setPath\('userData'/, 'index.ts must set the community userData path')
+  assert.match(index, /setPath\('sessionData'/, 'index.ts must set the community sessionData path')
+
+  const communitySetPath = index.search(/setPath\('userData'/)
+  assert.notEqual(communitySetPath, -1, 'index.ts must set userData before Launcher')
+
+  const head = index.slice(Math.max(0, communitySetPath - 400), communitySetPath)
+  assert.match(head, /isCommunityBuild\(/, 'the first userData assignment must be guarded by isCommunityBuild')
+  assert.match(
+    head,
+    /resolveUserDataPath\([^\n]*\btrue\)/,
+    'community userData must be resolved through resolveUserDataPath(appData, true)'
+  )
+
+  const launcher = index.search(/new Launcher\(\)/)
+  assert.notEqual(launcher, -1, 'index.ts must construct Launcher')
+  assert.ok(
+    communitySetPath < launcher,
+    'community userData must be set before new Launcher() (and therefore before ConfigManager)'
+  )
+
+  // ConfigManager reads app.getPath('userData') from Application, which only exists once Launcher is constructed.
+  const application = read('src/main/Application.ts')
+  assert.match(application, /new ConfigManager\(\)/)
+})
+
+test('community startup does not migrate official FlyEnv or PhpWebStudy data', () => {
+  const index = read('src/main/index.ts')
+
+  const communitySetPath = index.search(/setPath\('userData'/)
+  const legacy = index.search(/'PhpWebStudy'/)
+  assert.notEqual(legacy, -1, 'official legacy PhpWebStudy handling must remain for official builds')
+  assert.ok(
+    communitySetPath < legacy,
+    'the community branch must run before any official PhpWebStudy migration path'
+  )
+
+  assert.doesNotMatch(index, /copyFile|cpSync|copySync|fs\.cp\b/, 'startup must not copy official data')
+  assert.doesNotMatch(index, /user\.json|plugins\.json/, 'startup must not copy official config files')
+
+  const communityBlock = extractBlock(index, 'if (community)')
+  assert.doesNotMatch(
+    communityBlock,
+    /FlyEnv-Data|EnvForge-Community-Data/,
+    'runtime data is resolved in RunPath, not in the userData branch'
+  )
+  assert.doesNotMatch(communityBlock, /user\.json|plugins\.json/, 'no official config migration')
+})
+
+test('RunPath uses the community runtime folder instead of the hardcoded FlyEnv-Data', () => {
+  const runPath = read('src/main/utils/RunPath.ts')
+
+  assert.match(runPath, /community-data-path/, 'RunPath must import the community data path helper')
+  assert.match(runPath, /runtimeDataDirectoryName|resolveRuntimeDataRoot|COMMUNITY_RUNTIME_DATA_DIR/)
+  assert.doesNotMatch(
+    runPath,
+    /'FlyEnv-Data'/,
+    'RunPath must not hardcode the official FlyEnv-Data folder'
+  )
+  assert.match(runPath, /FLYENV_DATA_ROOT/, 'FLYENV_DATA_ROOT override must be preserved')
+  assert.match(runPath, /if\s*\(!community/, 'legacy PhpWebStudy-Data detection must be skipped for community builds')
+})
