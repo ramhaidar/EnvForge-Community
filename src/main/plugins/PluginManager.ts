@@ -13,10 +13,18 @@ import {
   validatePluginCatalog,
   validatePluginManifest,
   type FlyEnvPluginCatalog,
+  type FlyEnvPluginCatalogItem,
   type FlyEnvPluginI18nText,
   type FlyEnvPluginManifest
 } from '@shared/plugin/PluginManifest'
 import { verifyLicenseCode } from '@shared/license'
+import {
+  OFFICIAL_PLUGIN_REGISTRY_URLS,
+  assertCommunityCatalogEntryInstallable,
+  canInstallFromPluginSource,
+  classifyPluginSource,
+  type PluginSourceKind
+} from './PluginSourcePolicy'
 
 const PLUGIN_STATE_VERSION = 2
 
@@ -36,6 +44,7 @@ type PluginState = {
   enabled: boolean
   activeVersion?: string
   source?: string
+  sourceUrl?: string
   pendingDelete?: string[]
   installToken?: string
 }
@@ -86,6 +95,47 @@ export type PluginManagerOptions = {
   recoverPluginRuntime?: (moduleId: string) => Promise<void>
   licenseCheck?: () => Promise<boolean>
   secretProtect?: PluginSecretProtection | (() => PluginSecretProtection | undefined)
+  /** Explicit official registry allowlist for tests. Replaces the fixed default list. */
+  officialRegistryUrls?: readonly string[]
+  /** Override packaged-build detection; packaged builds reject direct URL installs. */
+  isPackaged?: boolean
+}
+
+export type PluginCatalogInstallInput = {
+  id?: string
+  version?: string
+  apiVersion?: number
+  url: string
+  sha256?: string
+  source?: string
+}
+
+export type ResolvedPluginCatalogInstall = {
+  id: string
+  version: string
+  apiVersion?: number
+  url: string
+  sha256: string
+  sourceUrl: string
+  sourceKind: PluginSourceKind
+}
+
+function detectPackagedBuild(): boolean {
+  try {
+    const electron = require('electron') as { app?: { isPackaged?: boolean } }
+    return electron?.app?.isPackaged === true
+  } catch {
+    return false
+  }
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname === '[::1]'
+  )
 }
 
 export type PluginDiagnostic = {
@@ -156,6 +206,8 @@ export class PluginManager {
   private readonly recoverPluginRuntime?: PluginManagerOptions['recoverPluginRuntime']
   private readonly licenseCheck: () => Promise<boolean>
   private readonly secretProtect?: PluginManagerOptions['secretProtect']
+  private readonly officialRegistryUrlsOverride?: readonly string[]
+  private readonly packagedBuild: boolean
   private readonly operations = new Map<string, Promise<unknown>>()
   private operationTail: Promise<void> = Promise.resolve()
   private stateLoaded = false
@@ -179,6 +231,63 @@ export class PluginManager {
     this.recoverPluginRuntime = options.recoverPluginRuntime
     this.licenseCheck = options.licenseCheck ?? (() => verifyLicenseCode(global.Server.Licenses))
     this.secretProtect = options.secretProtect
+    this.officialRegistryUrlsOverride = options.officialRegistryUrls
+    this.packagedBuild = options.isPackaged ?? detectPackagedBuild()
+  }
+
+  private officialRegistryUrls(): readonly string[] {
+    if (this.officialRegistryUrlsOverride) return this.officialRegistryUrlsOverride
+    const urls = [...OFFICIAL_PLUGIN_REGISTRY_URLS]
+    const override = process.env.FLYENV_PLUGIN_REGISTRY_URL?.trim()
+    // The runtime smoke runner points this at a loopback fixture. It may only
+    // replace official status in a non-packaged build; a packaged app never
+    // lets an environment variable reclassify a community registry.
+    if (!this.packagedBuild && override && !urls.includes(override)) urls.unshift(override)
+    return urls
+  }
+
+  private primaryOfficialRegistryUrl(): string {
+    if (this.officialRegistryUrlsOverride?.length) return this.officialRegistryUrlsOverride[0]
+    const override = process.env.FLYENV_PLUGIN_REGISTRY_URL?.trim()
+    if (!this.packagedBuild && override) return override
+    return OFFICIAL_PLUGIN_REGISTRY_URLS[0]
+  }
+
+  private isOfficialRegistry(url: string): boolean {
+    // Exact entries from the explicit allowlist are official even when a
+    // development fixture uses loopback HTTP (the policy itself only accepts
+    // HTTPS origins). Packaged builds never receive a non-HTTPS allowlist.
+    const normalized = url.trim().replace(/\/+$/, '')
+    if (
+      this.officialRegistryUrls().some(
+        (candidate) => candidate.trim().replace(/\/+$/, '') === normalized
+      )
+    ) {
+      return true
+    }
+    return classifyPluginSource(url, this.officialRegistryUrls()) === 'official'
+  }
+
+  /**
+   * Registry and artifact transport policy: HTTPS everywhere, except loopback
+   * HTTP fixtures while running from an unpackaged development/test build.
+   */
+  private assertSourceTransport(url: string, kind: 'registry' | 'artifact') {
+    let parsed: URL
+    try {
+      parsed = new URL(url)
+    } catch {
+      throw new Error(`Plugin ${kind} URL is invalid`)
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error(`Plugin ${kind} URL must not contain credentials`)
+    }
+    if (parsed.protocol === 'https:') return
+    if (parsed.protocol === 'http:' && !this.packagedBuild && isLoopbackHostname(parsed.hostname))
+      return
+    throw new Error(
+      kind === 'registry' ? 'Plugin sources must use HTTPS' : 'Plugin artifact URLs must use HTTPS'
+    )
   }
 
   get pluginsRoot() {
@@ -752,11 +861,11 @@ export class PluginManager {
 
   async listSources() {
     await this.ensureStateLoaded()
-    return this.state.sources.map((url) => ({ url, official: false }))
+    return this.state.sources.map((url) => ({ url, official: this.isOfficialRegistry(url) }))
   }
 
   async addSource(url: string) {
-    this.assertSourceUrl(url)
+    this.assertSourceTransport(url, 'registry')
     return this.runSerialized(`source:add:${url}`, async () => {
       await this.ensureStateLoaded()
       if (!this.state.sources.includes(url)) this.state.sources.push(url)
@@ -774,19 +883,25 @@ export class PluginManager {
     })
   }
 
+  private async loadCatalog(sourceUrl: string): Promise<FlyEnvPluginCatalog> {
+    const response = await this.fetchImpl(sourceUrl, { signal: AbortSignal.timeout(60_000) })
+    if (!response.ok) throw new Error(`Registry request failed: ${response.status}`)
+    return validatePluginCatalog(await response.json())
+  }
+
   async listCatalog() {
     const catalogs: Array<{ catalog: FlyEnvPluginCatalog; source: string; official: boolean }> = []
-    const officialUrl =
-      process.env.FLYENV_PLUGIN_REGISTRY_URL ?? 'https://oss.macphpstudy.com/plugins/registry.json'
-    const sources = [officialUrl, ...(await this.listSources()).map((item) => item.url)]
+    const sources = [
+      this.primaryOfficialRegistryUrl(),
+      ...(await this.listSources()).map((item) => item.url)
+    ]
     for (const source of sources) {
       try {
-        const response = await this.fetchImpl(source, { signal: AbortSignal.timeout(60_000) })
-        if (!response.ok) throw new Error(`Registry request failed: ${response.status}`)
+        this.assertSourceTransport(source, 'registry')
         catalogs.push({
-          catalog: validatePluginCatalog(await response.json()),
+          catalog: await this.loadCatalog(source),
           source,
-          official: source === officialUrl
+          official: this.isOfficialRegistry(source)
         })
       } catch (error) {
         console.warn('[PluginManager] registry unavailable', source, error)
@@ -815,40 +930,137 @@ export class PluginManager {
     )
   }
 
-  install(input: {
-    id?: string
-    version?: string
-    apiVersion?: number
-    url: string
-    sha256?: string
-    source?: string
-  }) {
+  install(input: PluginCatalogInstallInput) {
     return this.runSerialized(input.id ?? input.url, () => this.installInternal(input))
   }
 
-  private async installInternal(input: {
-    apiVersion?: number
-    id?: string
-    version?: string
-    url: string
-    sha256?: string
-    source?: string
-  }) {
-    if (!isPluginApiSupported(input.apiVersion))
-      throw new Error('Update FlyEnv to install this plugin')
-    this.assertSourceUrl(input.url)
-    if (!(await this.licenseCheck())) {
-      throw new Error('An active license is required to install or update plugins')
-    }
-    if (input.source && !input.sha256) {
+  /**
+   * Resolve a renderer install request against catalog entries fetched by the
+   * main process. `input.source` is a lookup hint at most: provenance comes
+   * from the registry that actually served the verified entry.
+   */
+  async resolveCatalogInstall(
+    input: PluginCatalogInstallInput
+  ): Promise<ResolvedPluginCatalogInstall> {
+    await this.ensureStateLoaded()
+    const id = input.id?.trim()
+    if (!id) throw new Error('Plugin catalog installs require a plugin id')
+    const sha256 = input.sha256?.trim()
+    if (!sha256 || !/^[a-f0-9]{64}$/i.test(sha256))
       throw new Error('Plugin catalog installs require a SHA-256 checksum')
+
+    const officialUrls = this.officialRegistryUrls()
+    if (
+      input.source &&
+      /^https?:\/\//i.test(input.source) &&
+      !this.state.sources.includes(input.source) &&
+      classifyPluginSource(input.source, officialUrls) !== 'official'
+    ) {
+      throw new Error(`Plugin source is not registered: ${input.source}`)
     }
+
+    const candidates = [...new Set([this.primaryOfficialRegistryUrl(), ...this.state.sources])]
+    const matches: Array<{
+      item: FlyEnvPluginCatalogItem
+      sourceUrl: string
+      sourceKind: PluginSourceKind
+    }> = []
+    for (const sourceUrl of candidates) {
+      this.assertSourceTransport(sourceUrl, 'registry')
+      let catalog: FlyEnvPluginCatalog
+      try {
+        catalog = await this.loadCatalog(sourceUrl)
+      } catch {
+        continue
+      }
+      for (const item of catalog.plugins) {
+        if (item.id !== id) continue
+        matches.push({
+          item,
+          sourceUrl,
+          sourceKind: this.isOfficialRegistry(sourceUrl)
+            ? 'official'
+            : classifyPluginSource(sourceUrl, officialUrls)
+        })
+      }
+    }
+    if (!matches.length) throw new Error(`Plugin catalog entry not found: ${id}`)
+
+    const artifactOf = (item: FlyEnvPluginCatalogItem) => item.artifact ?? item.package
+    const exact = matches.filter(({ item }) => {
+      const artifact = artifactOf(item)
+      return (
+        item.version === input.version &&
+        artifact?.url === input.url &&
+        artifact?.sha256?.toLowerCase() === sha256.toLowerCase()
+      )
+    })
+    if (!exact.length) throw new Error('Plugin install details do not match the catalog entry')
+    if (exact.length > 1) throw new Error(`Plugin install matches multiple catalog sources: ${id}`)
+
+    const { item, sourceUrl, sourceKind } = exact[0]
+    if (sourceKind === 'community') assertCommunityCatalogEntryInstallable(item)
+    const artifact = artifactOf(item)
+    if (!artifact?.sha256) throw new Error('Plugin catalog installs require a SHA-256 checksum')
+    this.assertSourceTransport(artifact.url, 'artifact')
+    return {
+      id: item.id,
+      version: item.version,
+      apiVersion: item.apiVersion,
+      url: artifact.url,
+      sha256: artifact.sha256,
+      sourceUrl,
+      sourceKind
+    }
+  }
+
+  private async installInternal(input: PluginCatalogInstallInput) {
+    let install: {
+      id?: string
+      version?: string
+      apiVersion?: number
+      url: string
+      sha256?: string
+      source?: string
+      sourceUrl?: string
+      catalogSourceKind?: PluginSourceKind
+    }
+    if (input.source) {
+      const resolved = await this.resolveCatalogInstall(input)
+      const hasValidOfficialLicense =
+        resolved.sourceKind === 'official' ? await this.licenseCheck() : false
+      if (!canInstallFromPluginSource(resolved.sourceKind, hasValidOfficialLicense)) {
+        throw new Error('An active license is required to install or update plugins')
+      }
+      install = {
+        id: resolved.id,
+        version: resolved.version,
+        apiVersion: resolved.apiVersion,
+        url: resolved.url,
+        sha256: resolved.sha256,
+        source: resolved.sourceKind === 'official' ? 'official' : resolved.sourceUrl,
+        sourceUrl: resolved.sourceUrl,
+        catalogSourceKind: resolved.sourceKind
+      }
+    } else {
+      if (this.packagedBuild)
+        throw new Error('Direct plugin URL installs are not allowed in packaged builds')
+      this.assertSourceUrl(input.url)
+      if (!(await this.licenseCheck())) {
+        throw new Error('An active license is required to install or update plugins')
+      }
+      install = { ...input }
+    }
+    if (!isPluginApiSupported(install.apiVersion))
+      throw new Error('Update FlyEnv to install this plugin')
+    if (install.catalogSourceKind && !install.sha256)
+      throw new Error('Plugin catalog installs require a SHA-256 checksum')
     await this.ensureStateLoaded()
     await fs.mkdir(this.pluginsRoot, { recursive: true })
     const temporary = join(tmpdir(), `flyenv-plugin-${randomUUID()}.flyenv-plugin`)
     const extraction = join(this.pluginsRoot, `.staging-${randomUUID()}`)
     try {
-      const response = await this.fetchImpl(input.url, { signal: AbortSignal.timeout(120_000) })
+      const response = await this.fetchImpl(install.url, { signal: AbortSignal.timeout(120_000) })
       if (!response.ok) {
         await response.body?.cancel().catch(() => {})
         throw new Error(`Plugin download failed: ${response.status}`)
@@ -889,7 +1101,7 @@ export class PluginManager {
         await reader.cancel().catch(() => {})
         await archive.close()
       }
-      if (input.sha256 && digest.digest('hex').toLowerCase() !== input.sha256.toLowerCase()) {
+      if (install.sha256 && digest.digest('hex').toLowerCase() !== install.sha256.toLowerCase()) {
         throw new Error('Plugin checksum verification failed')
       }
       const files = await callbackPromise<Array<{ name?: string; size?: string }>>((callback) =>
@@ -935,9 +1147,9 @@ export class PluginManager {
       const manifestRaw = await fs.readFile(join(packageRoot, 'plugin.json'), 'utf8')
       const manifest = validatePluginManifest(JSON.parse(manifestRaw))
       this.assertManifestCompatibility(manifest)
-      if (input.id && input.id !== manifest.id)
+      if (install.id && install.id !== manifest.id)
         throw new Error('Plugin id does not match the registry entry')
-      if (input.version && input.version !== manifest.version)
+      if (install.version && install.version !== manifest.version)
         throw new Error('Plugin version does not match the registry entry')
       await this.validatePackageRoot(packageRoot, manifest)
       this.assertToolNamesAvailable(manifest)
@@ -965,7 +1177,8 @@ export class PluginManager {
         this.state.plugins[manifest.id] = {
           enabled: previousState?.enabled !== false,
           activeVersion: manifest.version,
-          source: input.source ?? previousState?.source,
+          source: install.source ?? previousState?.source,
+          sourceUrl: install.sourceUrl ?? previousState?.sourceUrl,
           pendingDelete: previousState?.pendingDelete,
           installToken: await this.computeInstallToken(manifest.id, manifest.version, manifestRaw)
         }
@@ -1020,6 +1233,30 @@ export class PluginManager {
 
   update(id: string) {
     return this.runSerialized(id, async () => {
+      await this.ensureStateLoaded()
+      const record = this.state.plugins[id]
+      // Never silently switch provenance: when an installed plugin records its
+      // source, the update must come from that same registry (or fail closed).
+      if (record?.sourceUrl) {
+        this.assertSourceTransport(record.sourceUrl, 'registry')
+        const catalog = await this.loadCatalog(record.sourceUrl).catch((error) => {
+          throw new Error(
+            `No update information found for plugin: ${id} from ${record.sourceUrl} (${error instanceof Error ? error.message : String(error)})`
+          )
+        })
+        const item = catalog.plugins.find((candidate) => candidate.id === id)
+        if (!item) throw new Error(`No update information found for plugin: ${id}`)
+        const artifact = item.artifact ?? item.package
+        if (!artifact?.sha256) throw new Error('Plugin catalog installs require a SHA-256 checksum')
+        return this.installInternal({
+          id: item.id,
+          version: item.version,
+          apiVersion: item.apiVersion,
+          url: artifact.url,
+          sha256: artifact.sha256,
+          source: record.sourceUrl
+        })
+      }
       const item = (await this.listCatalog()).find((candidate) => candidate.id === id)
       if (!item) throw new Error(`No update information found for plugin: ${id}`)
       return this.installInternal({
