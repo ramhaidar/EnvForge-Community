@@ -733,6 +733,12 @@ export default class IPCHandler extends EventEmitter {
           data: this.deps.mcpRuntime?.plugins?.diagnostics(String(args[0] ?? '')) ?? []
         })
         break
+      case 'app-plugin:diagnostics':
+        this.sendToMainWindow(command, key, {
+          code: 0,
+          data: this.deps.pluginManager?.getSafeDiagnostics() ?? []
+        })
+        break
       case 'mcp:start':
         this.handleMcpStart(command, key)
         break

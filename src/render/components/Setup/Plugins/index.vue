@@ -51,6 +51,21 @@
         class="!rounded-lg"
       />
       <el-alert
+        v-if="PluginMarket.legacyDiagnostics.length && !PluginMarket.legacyDiagnosticsDismissed"
+        type="warning"
+        :closable="true"
+        show-icon
+        class="!rounded-lg"
+        @close="PluginMarket.dismissLegacyDiagnostics()"
+      >
+        <template #title>
+          <span class="font-semibold">Legacy plugins need reinstall</span>
+        </template>
+        <div v-for="item in PluginMarket.legacyDiagnostics" :key="item.pluginId" class="text-xs">
+          {{ item.pluginId }} — {{ item.reason }}. Reinstall it from the catalog below.
+        </div>
+      </el-alert>
+      <el-alert
         v-if="PluginMarket.restartRequired"
         :title="I18nT('setup.pluginsRestartTip')"
         type="info"

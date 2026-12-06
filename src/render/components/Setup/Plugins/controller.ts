@@ -39,6 +39,7 @@ export function pluginDescription(item: { description?: FlyEnvPluginI18nText }):
 }
 
 export type PluginSource = { url: string; official: boolean }
+export type LegacyPluginDiagnostic = { pluginId: string; reason: string }
 
 export function comparePluginVersions(left: string, right: string) {
   const parse = (value: string) => {
@@ -63,6 +64,8 @@ class PluginMarketControllerState {
   installed: PluginCatalogItem[] = []
   sources: PluginSource[] = []
   conflicts: PluginCatalogConflict[] = []
+  legacyDiagnostics: LegacyPluginDiagnostic[] = []
+  legacyDiagnosticsDismissed = false
   error = ''
   restartRequired = false
   acknowledgedSources = new Set<string>()
@@ -116,15 +119,17 @@ class PluginMarketControllerState {
       this.loading = true
       this.error = ''
       try {
-        const [catalog, installed, sources] = await Promise.all([
+        const [catalog, installed, sources, legacyDiagnostics] = await Promise.all([
           this.request<PluginCatalogItem[]>('application:plugin-market-list'),
           this.request<PluginCatalogItem[]>('application:plugin-installed'),
-          this.request<PluginSource[]>('application:plugin-sources')
+          this.request<PluginSource[]>('application:plugin-sources'),
+          this.request<LegacyPluginDiagnostic[]>('app-plugin:diagnostics')
         ])
         if (seq !== this.refreshSeq) return this.catalog
         this.catalog = catalog ?? []
         this.installed = installed ?? []
         this.sources = sources ?? []
+        this.legacyDiagnostics = legacyDiagnostics ?? []
         this.conflicts = findPluginCatalogConflicts(this.catalog)
         return this.catalog
       } catch (error) {
@@ -144,6 +149,10 @@ class PluginMarketControllerState {
       return task
     }
     return this.shared('refresh', run)
+  }
+
+  dismissLegacyDiagnostics() {
+    this.legacyDiagnosticsDismissed = true
   }
 
   actionFor(item: PluginCatalogItem) {

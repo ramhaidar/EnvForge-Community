@@ -443,6 +443,15 @@ export class PluginManager {
     return [...this.diagnostics]
   }
 
+  getSafeDiagnostics(): Array<{ pluginId: string; reason: string }> {
+    return this.diagnostics.map(({ id, message }) => ({
+      pluginId: id ?? 'unknown-plugin',
+      reason: /reinstall/i.test(message)
+        ? 'This legacy plugin needs to be reinstalled from the Plugin Market.'
+        : 'This plugin could not be loaded safely.'
+    }))
+  }
+
   get hasLoadError() {
     return !!this.stateError
   }
@@ -755,7 +764,11 @@ export class PluginManager {
 
   private recordDiagnostic(pluginPath: string, error: unknown, id?: string) {
     const message = error instanceof Error ? error.message : String(error)
-    this.diagnostics.push({ id, path: pluginPath, message })
+    const stateId = Object.keys(this.state.plugins).find((pluginId) => {
+      const pluginRoot = join(this.pluginsRoot, pluginId)
+      return pluginPath === pluginRoot || pluginPath.startsWith(`${pluginRoot}/`) || pluginPath.startsWith(`${pluginRoot}\\`)
+    })
+    this.diagnostics.push({ id: id ?? stateId, path: pluginPath, message })
     console.warn('[PluginManager] ignore invalid plugin', pluginPath, message)
   }
 
@@ -1270,7 +1283,11 @@ export class PluginManager {
           source: record.sourceUrl
         })
       }
-      const item = (await this.listCatalog()).find((candidate) => candidate.id === id)
+      const matches = (await this.listCatalog()).filter((candidate) => candidate.id === id)
+      if (matches.length > 1) {
+        throw new Error(`Multiple plugin sources publish ${id}; choose a source explicitly before updating`)
+      }
+      const item = matches[0]
       if (!item) throw new Error(`No update information found for plugin: ${id}`)
       return this.installInternal({
         id: item.id,
