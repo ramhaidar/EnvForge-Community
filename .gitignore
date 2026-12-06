@@ -38,3 +38,5 @@ src/helper-go/rsrc_windows_amd64.syso
 src/helper-go/rsrc_windows_386.syso
 .tmp_video_tools
 /tmp
+package.ps1
+FlyEnv-*.zip
