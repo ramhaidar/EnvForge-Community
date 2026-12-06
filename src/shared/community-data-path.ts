@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path'
+import { basename, join, resolve, win32 } from 'node:path'
 
 /**
  * Community distribution data isolation.
@@ -24,7 +24,7 @@ export function isCommunityBuild(
   executablePath: string,
   env: NodeJS.ProcessEnv = process.env
 ): boolean {
-  if (env[COMMUNITY_BUILD_ENV] === '1') {
+  if (env[COMMUNITY_BUILD_ENV] === '1' && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
     return true
   }
   const name = basename(executablePath).replace(/\.(exe|app|bin)$/i, '')
@@ -51,4 +51,34 @@ export function resolveUserDataPath(appDataRoot: string, community: boolean): st
  */
 export function resolveRuntimeDataRoot(baseDir: string, community: boolean): string {
   return join(baseDir, runtimeDataDirectoryName(community))
+}
+
+export interface RuntimeRootOptions {
+  baseDir: string
+  community: boolean
+  packaged: boolean
+  env?: NodeJS.ProcessEnv
+}
+
+export function resolveRuntimeRoot({ baseDir, community, packaged, env = process.env }: RuntimeRootOptions): string {
+  const pathApi = baseDir.includes('\\') ? win32 : undefined
+  const normalize = (value: string) => pathApi ? pathApi.resolve(value) : resolve(value)
+  const officialRoot = normalize(join(baseDir, OFFICIAL_RUNTIME_DATA_DIR))
+  const communityOverride = env.ENVFORGE_COMMUNITY_DATA_ROOT
+  let selected: string
+
+  if (community) {
+    selected = packaged && communityOverride
+      ? normalize(communityOverride)
+      : normalize(resolveRuntimeDataRoot(baseDir, true))
+    if (packaged && communityOverride && selected.toLowerCase() === officialRoot.toLowerCase()) {
+      throw new Error('Community runtime data root must not resolve to the official runtime root.')
+    }
+    return selected
+  }
+
+  if (env.FLYENV_DATA_ROOT && (!packaged || env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
+    return normalize(env.FLYENV_DATA_ROOT)
+  }
+  return normalize(resolveRuntimeDataRoot(baseDir, false))
 }

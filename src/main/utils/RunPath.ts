@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { resolve, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { isMacOS, isWindows } from '@shared/utils'
-import { isCommunityBuild, resolveRuntimeDataRoot } from '@shared/community-data-path'
+import { isCommunityBuild, resolveRuntimeRoot } from '@shared/community-data-path'
 import is from 'electron-is'
 
 /**
@@ -30,7 +30,7 @@ const getWindowsPortablePath = (community: boolean): string => {
   if (!community && existsSync(legacyPath)) {
     return legacyPath
   }
-  return resolveRuntimeDataRoot(baseDir, community)
+  return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })
 }
 
 /**
@@ -48,7 +48,7 @@ const getWindowsInstalledPath = (community: boolean): string => {
   if (!community && existsSync(legacyPath1) && legacyPath1.includes('PhpWebStudy-Data')) {
     return legacyPath1
   }
-  return resolveRuntimeDataRoot(resolve(exePath, '../..'), community).split('\\').join('/')
+  return resolveRuntimeRoot({ baseDir: resolve(exePath, '../..'), community, packaged: app.isPackaged }).split('\\').join('/')
 }
 
 /**
@@ -70,10 +70,16 @@ const getWindowsRunPath = (community: boolean): string => {
  * 确定运行路径
  */
 export const DetermineRunPath = (): string => {
-  if (process.env.FLYENV_DATA_ROOT) {
-    return resolve(process.env.FLYENV_DATA_ROOT)
-  }
   const community = isCommunityBuild(app.getPath('exe'))
+  if (!isMacOS() && !isWindows()) {
+    const baseDir = resolve(app.getPath('userData'), '../FlyEnv')
+    return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })
+  }
+  if (is.dev()) return getWindowsRunPath(community)
+  const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? resolve(app.getPath('exe'), '../..')
+  if (community || process.env.FLYENV_DATA_ROOT) {
+    return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })
+  }
   let runpath = ''
 
   if (isMacOS()) {

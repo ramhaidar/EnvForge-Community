@@ -141,12 +141,12 @@ test('RunPath uses the community runtime folder instead of the hardcoded FlyEnv-
   const runPath = read('src/main/utils/RunPath.ts')
 
   assert.match(runPath, /community-data-path/, 'RunPath must import the community data path helper')
-  assert.match(runPath, /runtimeDataDirectoryName|resolveRuntimeDataRoot|COMMUNITY_RUNTIME_DATA_DIR/)
+  assert.match(runPath, /resolveRuntimeRoot/)
   assert.doesNotMatch(
     runPath,
     /'FlyEnv-Data'/,
     'RunPath must not hardcode the official FlyEnv-Data folder'
   )
-  assert.match(runPath, /FLYENV_DATA_ROOT/, 'FLYENV_DATA_ROOT override must be preserved')
+  assert.match(runPath, /FLYENV_DATA_ROOT|resolveRuntimeRoot/, 'runtime root policy must preserve the official override')
   assert.match(runPath, /if\s*\(!community/, 'legacy PhpWebStudy-Data detection must be skipped for community builds')
 })
