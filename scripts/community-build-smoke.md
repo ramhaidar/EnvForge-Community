@@ -1,5 +1,14 @@
 # Community build smoke verification
 
+## Clean helper build (2026-12-06)
+
+- Host: Windows 11 Pro 25H2 build 26200.6584 x64; working directory `D:\GitHub\FlyEnv`.
+- Removed `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` before `yarn build:win:community`; build generated it from source. Command completed exit 0 (background job `bg-1`, runtime 1m45s).
+- Go helper: `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`, 3,774,976 bytes.
+- Packaged application: `release-community/win-unpacked/EnvForge.exe`, 210,969,088 bytes.
+- Installer: `release-community/EnvForge-Community-Setup-4.21.1.exe`, 155,103,467 bytes.
+- Build output: `Unsigned Windows community build completed in 94 s.`
+
 - Date/time: 2026-12-06, 13:55 UTC.
 - Host: Windows 11 Pro, version 25H2, build 26200.6584, x64. `[System.Environment]::OSVersion`: `Platform=Win32NT`, `Version=10.0.26200.0`, `VersionString=Microsoft Windows NT 10.0.26200.0`; `$env:PROCESSOR_ARCHITECTURE=AMD64`.
 - Working directory: `D:\GitHub\FlyEnv`.

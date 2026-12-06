@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
+import { delimiter } from 'node:path'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -17,6 +18,23 @@ const smokeRoot = await mkdtemp(path.join(tmpdir(), 'flyenv-plugin-runtime-smoke
 const resultPath = path.join(smokeRoot, 'result.json')
 const dataRoot = path.join(smokeRoot, 'data')
 let runner: ReturnType<typeof spawn> | undefined
+
+function packageManagerCommand() {
+  const envPath = process.env.npm_execpath ?? process.env.YARN_CLI_PATH
+  if (process.platform === 'win32') {
+    const pathDirs = (process.env.PATH ?? '').split(delimiter)
+    const yarnCmd = pathDirs.map((dir) => path.join(dir, 'yarn.cmd'))
+      .concat(envPath && path.extname(envPath).toLowerCase() === '.cmd' ? [envPath] : [])
+      .find((file) => {
+        try { return require('node:fs').existsSync(file) } catch { return false }
+      })
+    if (yarnCmd) return { command: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `""${yarnCmd}" build-dev-runner"`], complete: true }
+  }
+  if (envPath && path.isAbsolute(envPath) && path.extname(envPath).toLowerCase() === '.js') {
+    return { command: process.execPath, args: [envPath, 'build-dev-runner'], complete: true }
+  }
+  return { command: process.env.npm_config_user_agent?.startsWith('yarn/') ? 'yarn' : 'corepack', args: ['yarn', 'build-dev-runner'] }
+}
 
 const pack = (source: string, target: string) =>
   new Promise<void>((resolve, reject) =>
@@ -146,7 +164,12 @@ try {
   })
   const port = (server.address() as any).port
   await new Promise<void>((resolve, reject) => {
-    const build = spawn('yarn', ['build-dev-runner'], { cwd: root, stdio: 'inherit' })
+    const manager = packageManagerCommand()
+    const build = spawn(manager.command, manager.complete ? manager.args : [...manager.args, 'build-dev-runner'], {
+      cwd: root,
+      stdio: 'inherit',
+      windowsVerbatimArguments: process.platform === 'win32' && (manager.command === (process.env.ComSpec ?? 'cmd.exe') || manager.command === 'corepack')
+    })
     build.once('error', reject)
     build.once('exit', (code) =>
       code === 0 ? resolve() : reject(new Error(`build-dev-runner exited ${code}`))

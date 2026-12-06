@@ -2,6 +2,7 @@ import { build as viteBuild } from 'vite'
 import { build as esbuild } from 'esbuild'
 import { Arch, build as electronBuild, Platform } from 'electron-builder'
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import viteConfig from '../configs/vite.config'
@@ -26,6 +27,11 @@ async function packMain() {
 async function main() {
   if (!isWindows()) {
     throw new Error('build:win:community can only be used on Windows')
+  }
+
+  const helperPath = path.resolve(__dirname, '../src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe')
+  if (process.arch === 'x64' && !existsSync(helperPath)) {
+    throw new Error(`Windows x64 Go helper is missing: ${helperPath}. Run yarn build:win:community from the repository root to generate it.`)
   }
 
   const buildStart = Date.now()

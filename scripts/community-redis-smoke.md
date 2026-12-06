@@ -1,5 +1,9 @@
 # Community native Redis smoke verification
 
+## Current Task 7 module integration status (2026-12-06)
+
+Required packaged app Redis module checks (`initConfig`, module start/readiness/loopback, normal module stop and clean process/log verification) were **NOT RUN** in this Task 7 run. Docker is unavailable. The direct-binary `Stop-Process` smoke below remains process-level evidence only and is not a pass for module lifecycle integration.
+
 - Date: 2026-12-06.
 - Docker: `Get-Command docker -ErrorAction SilentlyContinue` returned no command; Docker CLI unavailable in this PowerShell session.
 - Redis executable: `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (present).

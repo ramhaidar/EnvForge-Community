@@ -70,7 +70,8 @@
     "test:community-data-isolation": "tsx --test scripts/community-data-isolation-test.ts",
     "test:community-updater-isolation": "tsx --test scripts/community-updater-isolation-test.ts",
     "test:community-runtime-root": "tsx --test scripts/community-runtime-root-test.ts",
-    "test:community-build-entrypoint": "tsx --test scripts/community-build-entrypoint-test.ts"
+    "test:community-build-entrypoint": "tsx --test scripts/community-build-entrypoint-test.ts",
+    "test:community-helper-build": "tsx --test scripts/community-helper-build-test.ts"
   },
   "type": "module",
   "main": "./dist/electron/main.mjs",
