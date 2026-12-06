@@ -54,6 +54,7 @@
     "plugin:runtime-smoke": "tsx scripts/plugin-runtime-smoke.ts",
     "test:hermes-providers": "tsx scripts/hermes-providers-test.ts",
     "test:community-edition-policy": "tsx --test scripts/community-edition-policy-test.ts",
+    "test:community-fork-entitlements": "tsx --test scripts/community-fork-entitlements-test.ts",
     "test:community-renderer-entitlements": "tsx --test scripts/community-renderer-entitlements-test.ts"
   },
   "type": "module",
