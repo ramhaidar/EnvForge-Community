@@ -13,6 +13,7 @@ import {
   type WindowsElevationMethod
 } from '@shared/WindowsHelperState'
 import { MODULE_ONBOARDING_VERSION } from '@shared/ModuleOnboarding'
+import { shouldCheckForUpdates } from '@shared/build-edition'
 
 export interface AppHost {
   id: number
@@ -280,7 +281,7 @@ export const AppStore = defineStore('app', {
           showTour: config?.showTour ?? true
         })
         this.INIT_HTTP_SERVE(config.httpServe ?? [])
-        if (this.config.setup?.autoCheck) {
+        if (shouldCheckForUpdates(this.config.setup?.autoCheck) && this.config.setup?.autoCheck) {
           this.checkUpdate(true)
         }
         resolve(true)
@@ -319,6 +320,7 @@ export const AppStore = defineStore('app', {
       }
     },
     checkUpdate(isAutoCheck?: boolean) {
+      if (!shouldCheckForUpdates(isAutoCheck)) return
       IPC.send('app-fork:app', 'checkAppVersionUpdate').then((key: string, res: any) => {
         IPC.off(key)
         console.log('checkUpdate res: ', res)

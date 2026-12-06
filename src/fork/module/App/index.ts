@@ -11,6 +11,7 @@ import type { SoftInstalled } from '@shared/app'
 import { isDEB } from '../../util/Linux'
 import { GitHubAccountService } from './GitHubAccount'
 import { getLicensePublicKey } from '@shared/license'
+import { shouldCheckForUpdates } from '@shared/build-edition'
 
 class App extends Base {
   private readonly githubAccount = new GitHubAccountService()
@@ -227,6 +228,10 @@ class App extends Base {
 
   checkAppVersionUpdate() {
     return new ForkPromise(async (resolve, reject) => {
+      if (!shouldCheckForUpdates()) {
+        resolve({ disabled: true, message: 'Community updates are published separately.' })
+        return
+      }
       let file = 'latest.yml'
       const a = arch()
       if (isMacOS()) {

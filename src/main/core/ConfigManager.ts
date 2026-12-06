@@ -234,7 +234,7 @@ export default class ConfigManager {
       this.config.set('appFix.nginxEnablePhp', false)
     }
     if (!this.config.has('setup.autoCheck')) {
-      this.config.set('setup.autoCheck', true)
+      this.config.set('setup.autoCheck', false)
     }
     if (!this.config.has('setup.windowsElevationMethod')) {
       this.config.set('setup.windowsElevationMethod', DEFAULT_WINDOWS_ELEVATION_METHOD)
