@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "plugins": [
+    {
+      "apiVersion": 1,
+      "id": "example-community-plugin",
+      "name": "Example Community Plugin",
+      "version": "1.0.0",
+      "description": {
+        "en": "Example entry showing the required community registry metadata.",
+        "zh": "示例条目，展示社区注册表所需的元数据。"
+      },
+      "author": "Example Author",
+      "homepage": "https://plugins.example.com/example-community-plugin",
+      "license": "MIT",
+      "licenseUrl": "https://plugins.example.com/example-community-plugin/LICENSE",
+      "platforms": ["macOS", "Windows", "Linux"],
+      "artifact": {
+        "url": "https://plugins.example.com/example-community-plugin-1.0.0.flyenv-plugin",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  ]
+}

@@ -3,22 +3,29 @@ import { reactiveBind } from '@/util/Index'
 import { syncRendererPluginModules } from '@/core/AppModules'
 import { AppI18n } from '@lang/index'
 import {
+  assertCommunityRegistryUrl,
+  findPluginCatalogConflicts,
   isPluginApiSupported,
+  pluginCatalogItemKey,
+  requiresCommunityPluginAcknowledgement,
   resolvePluginI18nText,
-  type FlyEnvPluginI18nText
+  resolvePluginInstallRoute,
+  type FlyEnvPluginCatalogItem,
+  type FlyEnvPluginI18nText,
+  type PluginCatalogConflict,
+  type PluginInstallRoute
 } from '@shared/plugin/PluginManifest'
 
-export type PluginCatalogItem = {
-  apiVersion?: number
+export {
+  pluginCatalogItemKey,
+  requiresCommunityPluginAcknowledgement,
+  resolvePluginInstallRoute,
+  type PluginCatalogConflict,
+  type PluginInstallRoute
+}
+
+export type PluginCatalogItem = FlyEnvPluginCatalogItem & {
   compatible?: boolean
-  id: string
-  name: string
-  version: string
-  description?: FlyEnvPluginI18nText
-  author?: string
-  artifact: { url: string; sha256?: string }
-  official?: boolean
-  source?: string
   installed?: string | null
   enabled?: boolean
 }
@@ -55,6 +62,7 @@ class PluginMarketControllerState {
   catalog: PluginCatalogItem[] = []
   installed: PluginCatalogItem[] = []
   sources: PluginSource[] = []
+  conflicts: PluginCatalogConflict[] = []
   error = ''
   restartRequired = false
   acknowledgedSources = new Set<string>()
@@ -117,6 +125,7 @@ class PluginMarketControllerState {
         this.catalog = catalog ?? []
         this.installed = installed ?? []
         this.sources = sources ?? []
+        this.conflicts = findPluginCatalogConflicts(this.catalog)
         return this.catalog
       } catch (error) {
         if (seq === this.refreshSeq) {
@@ -142,10 +151,6 @@ class PluginMarketControllerState {
     return comparePluginVersions(item.version, item.installed) > 0 ? 'update' : 'reinstall'
   }
 
-  isThirdParty(item: PluginCatalogItem) {
-    return item.official !== true
-  }
-
   async acknowledgeThirdParty(source?: string) {
     if (source) this.acknowledgedSources.add(source)
   }
@@ -153,11 +158,7 @@ class PluginMarketControllerState {
   async install(item: PluginCatalogItem, acknowledged = false) {
     if (!isPluginApiSupported(item.apiVersion))
       throw new Error('Update FlyEnv to install this plugin')
-    if (
-      this.isThirdParty(item) &&
-      !acknowledged &&
-      !this.acknowledgedSources.has(item.source ?? '')
-    ) {
+    if (!acknowledged && requiresCommunityPluginAcknowledgement(item, this.acknowledgedSources)) {
       throw new Error('Third-party plugin acknowledgement is required')
     }
     if (item.source) await this.acknowledgeThirdParty(item.source)
@@ -198,9 +199,15 @@ class PluginMarketControllerState {
     })
   }
 
-  addSource(url: string) {
-    return this.shared(`source:add:${url}`, async () => {
-      const result = await this.request<PluginSource[]>('application:plugin-source-add', url)
+  addSource(url: string, options?: { allowLoopbackHttp?: boolean }) {
+    // Production community registries are HTTPS-only; loopback HTTP fixtures
+    // stay usable in development/test builds.
+    const registryUrl = assertCommunityRegistryUrl(url, options)
+    return this.shared(`source:add:${registryUrl}`, async () => {
+      const result = await this.request<PluginSource[]>(
+        'application:plugin-source-add',
+        registryUrl
+      )
       this.sources = result ?? []
       await this.refresh({ fresh: true })
       return result

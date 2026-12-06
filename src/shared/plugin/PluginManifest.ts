@@ -97,6 +97,8 @@ export type FlyEnvPluginCatalogItem = {
   licenseUrl?: string
   official?: boolean
   source?: string
+  /** Set by the main process when the same id is published by more than one source. */
+  conflict?: boolean
 }
 
 export type FlyEnvPluginCatalog = {
@@ -234,4 +236,78 @@ export function validatePluginCatalog(value: unknown): FlyEnvPluginCatalog {
   }
   catalog.plugins = validated
   return catalog
+}
+
+export type PluginInstallRoute = 'official-install' | 'official-license' | 'community-install'
+
+/** Only trusted official catalog entries can be license-gated. */
+export function resolvePluginInstallRoute(
+  item: Pick<FlyEnvPluginCatalogItem, 'official'>,
+  hasOfficialLicense: boolean
+): PluginInstallRoute {
+  if (item.official !== true) return 'community-install'
+  return hasOfficialLicense ? 'official-install' : 'official-license'
+}
+
+/** Stable renderer key; the same id in two sources must stay two entries. */
+export function pluginCatalogItemKey(item: Pick<FlyEnvPluginCatalogItem, 'id' | 'source'>): string {
+  return `${item.source ?? ''}::${item.id}`
+}
+
+export function requiresCommunityPluginAcknowledgement(
+  item: Pick<FlyEnvPluginCatalogItem, 'official' | 'source'>,
+  acknowledgedSources: ReadonlySet<string> | readonly string[]
+): boolean {
+  if (item.official === true) return false
+  const acknowledged =
+    acknowledgedSources instanceof Set ? acknowledgedSources : new Set(acknowledgedSources)
+  return !acknowledged.has(item.source ?? '')
+}
+
+export type PluginCatalogConflict = { id: string; sources: string[] }
+
+/** Deterministic list of ids published by more than one source. */
+export function findPluginCatalogConflicts(
+  items: readonly Pick<FlyEnvPluginCatalogItem, 'id' | 'source'>[]
+): PluginCatalogConflict[] {
+  const sourcesById = new Map<string, Set<string>>()
+  for (const item of items) {
+    const sources = sourcesById.get(item.id) ?? new Set<string>()
+    sources.add(item.source ?? '')
+    sourcesById.set(item.id, sources)
+  }
+  return [...sourcesById.entries()]
+    .filter(([, sources]) => sources.size > 1)
+    .map(([id, sources]) => ({
+      id,
+      sources: [...sources].sort((left, right) => left.localeCompare(right))
+    }))
+    .sort((left, right) => left.id.localeCompare(right.id))
+}
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * Community registries must be HTTPS. Loopback HTTP is allowed only when the
+ * caller explicitly opts in (development/test fixtures).
+ */
+export function assertCommunityRegistryUrl(
+  url: string,
+  options?: { allowLoopbackHttp?: boolean }
+): string {
+  const value = `${url ?? ''}`.trim()
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error('Community plugin registry URLs must use HTTPS')
+  }
+  const loopbackHttp =
+    parsed.protocol === 'http:' &&
+    options?.allowLoopbackHttp === true &&
+    LOOPBACK_HOSTS.has(parsed.hostname)
+  if (parsed.protocol !== 'https:' && !loopbackHttp) {
+    throw new Error('Community plugin registry URLs must use HTTPS')
+  }
+  return value
 }

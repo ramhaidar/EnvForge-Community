@@ -242,14 +242,11 @@ back to the restart prompt. One caveat: an already-imported plugin JS bundle can
 from the JS realm, so removed plugins leave their code resident in memory until the next
 restart — behavior is fully reset, only the memory lingers.
 
-The Settings → Plugin Market page reads the official registry and lets users add third-party registry JSON URLs. A registry can contain either `{ "plugins": [...] }` or one plugin object; each item needs an `artifact.url` (or `url`/`downloadUrl`) and an exact SHA-256 checksum. Catalog installs without a checksum are rejected. Third-party registries are explicitly acknowledged before their plugins can be installed because a plugin can execute native Renderer and Fork code.
+The Settings → Plugin Market page opens on the Community tab and keeps Official, Installed, and Sources tabs. The Official tab reads the official registry; the Community tab lists plugins from registry JSON URLs added on the Sources tab. A registry can contain either `{ "plugins": [...] }` or one plugin object; each item needs an `artifact.url` (or `url`/`downloadUrl`) and an exact SHA-256 checksum. Catalog installs without a checksum are rejected, and every community entry must declare `license` metadata (a `licenseUrl`, when present, must be HTTPS). The market shows the license, its URL, and the registry URL for each community entry, and asks for an explicit acknowledgement before the first install from a source because a plugin can execute native Renderer and Fork code. `plugins/community-registry.schema.example.json` documents the accepted shape.
 
-Installing and updating plugins requires an active FlyEnv license. Without one, the
-install/update buttons render in warning color with a lock icon and route to the license
-page, and the main process independently verifies the license (RSA-signed machine id,
-`@shared/license`) before any download starts. Plugins with a current install token keep
-working without a license; version-1 records need an active license for their one-time
-token migration.
+Community registries must use HTTPS in production; loopback HTTP is accepted only in development/test builds. When two sources publish the same plugin id, the market keeps both entries and marks them as conflicting, so the user installs from an explicit source instead of the first catalog winning silently.
+
+Installing and updating entries from the official catalog requires an active FlyEnv license. Without one, official install/update buttons render in warning color with a lock icon and route to the license page, and the main process independently verifies the license (RSA-signed machine id, `@shared/license`) before any official download starts. Community installs do not require a FlyEnv license; they still require an acknowledged source, exact catalog provenance, SHA-256, and license metadata. Plugins with a current install token keep working without a license; version-1 records need an active license for their one-time token migration.
 
 ## Publishing a catalog plugin
 

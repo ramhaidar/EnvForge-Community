@@ -9,6 +9,7 @@ import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv
 import { getAxiosProxy } from '../../fork/util/Axios'
 import {
   FLYENV_PLUGIN_ARCHITECTURES,
+  findPluginCatalogConflicts,
   isPluginApiSupported,
   validatePluginCatalog,
   validatePluginManifest,
@@ -909,25 +910,32 @@ export class PluginManager {
     }
     const installed = new Map(this.listInstalled().map((item) => [item.id, item]))
     const platform = this.currentPlatform()
-    const seen = new Set<string>()
-    return catalogs.flatMap(({ catalog, source, official }) =>
-      catalog.plugins.flatMap((item) => {
-        if (item.platforms?.length && !item.platforms.includes(platform)) return []
-        if (seen.has(item.id)) return []
-        seen.add(item.id)
-        const current = installed.get(item.id)
-        return [
-          {
-            ...item,
-            compatible: isPluginApiSupported(item.apiVersion),
-            source,
-            official,
-            installed: current?.version ?? null,
-            enabled: current?.enabled ?? false
-          }
-        ]
-      })
-    )
+    const entries = catalogs
+      .flatMap(({ catalog, source, official }) =>
+        catalog.plugins.flatMap((item) => {
+          if (item.platforms?.length && !item.platforms.includes(platform)) return []
+          const current = installed.get(item.id)
+          return [
+            {
+              ...item,
+              compatible: isPluginApiSupported(item.apiVersion),
+              source,
+              official,
+              installed: current?.version ?? null,
+              enabled: current?.enabled ?? false
+            }
+          ]
+        })
+      )
+      // Deterministic order so the UI and conflict flags never depend on
+      // registry response order.
+      .sort(
+        (left, right) => left.id.localeCompare(right.id) || left.source.localeCompare(right.source)
+      )
+    // A duplicated id is a real conflict: keep every source and flag it
+    // instead of letting the first catalog silently win.
+    const conflicting = new Set(findPluginCatalogConflicts(entries).map((item) => item.id))
+    return entries.map((entry) => ({ ...entry, conflict: conflicting.has(entry.id) }))
   }
 
   install(input: PluginCatalogInstallInput) {

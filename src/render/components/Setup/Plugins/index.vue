@@ -59,8 +59,137 @@
         class="!rounded-lg"
       />
 
+      <!-- Community catalog (default) -->
+      <template v-if="tab === 'community'">
+        <el-alert
+          :title="I18nT('setup.pluginsThirdPartyWarning')"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="!rounded-lg"
+        />
+        <el-alert
+          v-if="PluginMarket.conflicts.length > 0"
+          type="error"
+          :closable="false"
+          show-icon
+          class="!rounded-lg"
+        >
+          <template #title>
+            <span
+              v-for="conflict in PluginMarket.conflicts"
+              :key="conflict.id"
+              class="block text-xs font-normal"
+            >
+              {{ conflict.id }} — {{ conflict.sources.join(' · ') }}
+            </span>
+          </template>
+        </el-alert>
+        <div
+          class="min-h-0 flex-1 rounded-lg border border-[var(--flyenv-light-border)] bg-[var(--flyenv-light-surface)] p-4 shadow-[0_2px_10px_var(--flyenv-light-shadow)] dark:border-white/10 dark:bg-[var(--main-panel-bg-color)] dark:shadow-none"
+        >
+          <el-scrollbar class="h-full" view-style="height: 100%">
+            <div class="h-full pr-2">
+              <div
+                v-if="!PluginMarket.loading && community.length === 0"
+                class="flex h-full flex-col items-center justify-center px-4 py-16 text-center"
+              >
+                <div
+                  class="w-[88px] h-[88px] rounded-lg flex items-center justify-center text-[var(--el-color-primary)] bg-[var(--el-color-primary-light-9)] shadow-[0_8px_24px_var(--flyenv-light-shadow-strong)] dark:shadow-none"
+                >
+                  <Link class="w-10 h-10" />
+                </div>
+                <div class="mt-5 text-base font-semibold">{{
+                  I18nT('setup.pluginsNoThirdPartyCatalog')
+                }}</div>
+                <div class="mt-1.5 text-[13px] opacity-50">{{
+                  I18nT('setup.pluginsThirdPartyDesc')
+                }}</div>
+                <el-button
+                  :icon="RefreshRight"
+                  :loading="PluginMarket.loading"
+                  class="mt-5"
+                  @click="refresh"
+                  >{{ I18nT('setup.pluginsCheckAgain') }}</el-button
+                >
+              </div>
+              <div v-else class="space-y-3">
+                <div
+                  v-for="item in community"
+                  :key="pluginCatalogItemKey(item)"
+                  class="flex items-start gap-4 rounded-lg border border-[var(--flyenv-light-border-light)] bg-[var(--flyenv-light-surface)] p-5 shadow-[0_1px_3px_var(--flyenv-light-shadow)] transition hover:border-[var(--el-color-primary-light-5)] hover:shadow-[0_6px_18px_var(--flyenv-light-shadow-strong)] dark:border-white/5 dark:bg-[var(--main-panel-bg-color)] dark:shadow-none dark:hover:border-[var(--el-color-primary-light-3)] dark:hover:shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+                >
+                  <div
+                    class="w-12 h-12 rounded-lg flex-shrink-0 flex items-center justify-center text-white text-xl font-bold select-none shadow-[0_2px_6px_rgba(0,0,0,0.15)]"
+                    :style="{ background: avatarGradient(item.id) }"
+                  >
+                    {{ avatarLetter(item.name) }}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-semibold text-[15px]">{{ item.name }}</span>
+                      <span
+                        class="px-2 py-px rounded-full text-[11px] text-[var(--el-color-primary)] bg-[var(--el-color-primary-light-9)]"
+                        >v{{ item.version }}</span
+                      >
+                      <el-tag size="small" type="warning" effect="light" round>Third-party</el-tag>
+                      <el-tag v-if="item.conflict" size="small" type="danger" effect="light" round
+                        >Conflict</el-tag
+                      >
+                    </div>
+                    <div class="text-xs opacity-50 mt-1">
+                      {{ item.author || 'FlyEnv' }}
+                      <template v-if="item.license"> · {{ item.license }}</template>
+                    </div>
+                    <p class="mt-2 text-[13px] leading-relaxed opacity-60 line-clamp-2">
+                      {{ pluginDescription(item) || item.id }}
+                    </p>
+                    <div
+                      class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs opacity-40"
+                    >
+                      <span class="inline-flex items-center gap-1.5 min-w-0">
+                        <Link class="w-3 h-3 shrink-0" />
+                        <span class="truncate">{{ item.source }}</span>
+                      </span>
+                      <button
+                        v-if="item.licenseUrl"
+                        type="button"
+                        class="cursor-pointer border-0 bg-transparent p-0 text-xs underline opacity-80"
+                        @click="openLicense(item.licenseUrl)"
+                        >{{ item.licenseUrl }}</button
+                      >
+                    </div>
+                  </div>
+                  <div
+                    class="flex-shrink-0 self-stretch flex flex-col items-end justify-between gap-2"
+                  >
+                    <span
+                      v-if="item.installed"
+                      class="inline-flex items-center gap-1.5 text-xs text-green-500"
+                    >
+                      <span
+                        class="w-[7px] h-[7px] rounded-full inline-block bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.6)]"
+                      ></span>
+                      {{ I18nT('common.state.installed') }}
+                    </span>
+                    <el-button
+                      size="small"
+                      :type="actionButtonType(item)"
+                      :disabled="item.compatible === false"
+                      :loading="!!PluginMarket.busyById[item.id]"
+                      @click="install(item)"
+                      >{{ actionLabel(item) }}</el-button
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-scrollbar>
+        </div>
+      </template>
+
       <!-- Official catalog -->
-      <template v-if="tab === 'official'">
+      <template v-else-if="tab === 'official'">
         <div
           class="min-h-0 flex-1 rounded-lg border border-[var(--flyenv-light-border)] bg-[var(--flyenv-light-surface)] p-4 shadow-[0_2px_10px_var(--flyenv-light-shadow)] dark:border-white/10 dark:bg-[var(--main-panel-bg-color)] dark:shadow-none"
         >
@@ -312,70 +441,6 @@
               </div>
               <el-empty v-else :image-size="80" :description="I18nT('setup.pluginsNoSources')" />
             </div>
-
-            <div>
-              <div class="text-base font-semibold">{{ I18nT('setup.pluginsThirdParty') }}</div>
-              <div class="mt-0.5 text-xs opacity-50">{{
-                I18nT('setup.pluginsThirdPartyDesc')
-              }}</div>
-              <div v-if="thirdParty.length > 0" class="mt-3 space-y-3">
-                <div
-                  v-for="item in thirdParty"
-                  :key="item.id"
-                  class="flex items-start gap-4 rounded-lg border border-[var(--flyenv-light-border-light)] bg-[var(--flyenv-light-surface)] p-5 shadow-[0_1px_3px_var(--flyenv-light-shadow)] transition hover:border-[var(--el-color-primary-light-5)] hover:shadow-[0_6px_18px_var(--flyenv-light-shadow-strong)] dark:border-white/5 dark:bg-[var(--main-panel-bg-color)] dark:shadow-none dark:hover:border-[var(--el-color-primary-light-3)] dark:hover:shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
-                >
-                  <div
-                    class="w-12 h-12 rounded-lg flex-shrink-0 flex items-center justify-center text-white text-xl font-bold select-none shadow-[0_2px_6px_rgba(0,0,0,0.15)]"
-                    :style="{ background: avatarGradient(item.id) }"
-                  >
-                    {{ avatarLetter(item.name) }}
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-semibold text-[15px]">{{ item.name }}</span>
-                      <el-tag size="small" type="warning" effect="light" round>Third-party</el-tag>
-                    </div>
-                    <div class="text-xs opacity-50 mt-1">
-                      {{ item.author || 'FlyEnv' }} · v{{ item.version }}
-                    </div>
-                    <p class="mt-2 text-[13px] leading-relaxed opacity-60 line-clamp-2">
-                      {{ pluginDescription(item) || item.id }}
-                    </p>
-                    <div class="flex items-center gap-1.5 text-xs opacity-40 mt-1.5">
-                      <Link class="w-3 h-3 shrink-0" />
-                      <span class="truncate">{{ item.source }}</span>
-                    </div>
-                  </div>
-                  <div
-                    class="flex-shrink-0 self-stretch flex flex-col items-end justify-between gap-2"
-                  >
-                    <span
-                      v-if="item.installed"
-                      class="inline-flex items-center gap-1.5 text-xs text-green-500"
-                    >
-                      <span
-                        class="w-[7px] h-[7px] rounded-full inline-block bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.6)]"
-                      ></span>
-                      {{ I18nT('common.state.installed') }}
-                    </span>
-                    <el-button
-                      size="small"
-                      :type="actionButtonType(item)"
-                      :disabled="item.compatible === false"
-                      :icon="licensed || item.official !== true ? undefined : Lock"
-                      :loading="!!PluginMarket.busyById[item.id]"
-                      @click="install(item)"
-                      >{{ actionLabel(item) }}</el-button
-                    >
-                  </div>
-                </div>
-              </div>
-              <el-empty
-                v-else
-                :image-size="80"
-                :description="I18nT('setup.pluginsNoThirdPartyCatalog')"
-              />
-            </div>
           </div>
         </el-scrollbar>
       </template>
@@ -388,22 +453,31 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { Box, Delete, Link, Lock, RefreshRight } from '@element-plus/icons-vue'
   import { I18nT } from '@lang/index'
-  import { PluginMarket, pluginDescription, type PluginCatalogItem } from './controller'
+  import { shell } from '@/util/NodeFn'
+  import {
+    PluginMarket,
+    pluginCatalogItemKey,
+    pluginDescription,
+    requiresCommunityPluginAcknowledgement,
+    resolvePluginInstallRoute,
+    type PluginCatalogItem
+  } from './controller'
   import { SetupStore } from '../store'
 
   const setupStore = SetupStore()
   const licensed = computed(() => setupStore.isActive)
 
-  const tab = ref('official')
+  const tab = ref('community')
   const sourceInput = ref('')
   const sourceBusy = ref(false)
   const official = computed(() => PluginMarket.catalog.filter((item) => item.official === true))
-  const thirdParty = computed(() => PluginMarket.catalog.filter((item) => item.official !== true))
+  const community = computed(() => PluginMarket.catalog.filter((item) => item.official !== true))
 
   const tabs = computed(() => [
+    { value: 'community', label: I18nT('setup.pluginsThirdParty') },
     { value: 'official', label: I18nT('setup.pluginsOfficial') },
     { value: 'installed', label: I18nT('setup.pluginsInstalled') },
-    { value: 'sources', label: I18nT('setup.pluginsThirdParty') }
+    { value: 'sources', label: I18nT('setup.pluginsSourcesTitle') }
   ])
 
   const avatarGradients = [
@@ -444,7 +518,7 @@
 
   const install = async (item: PluginCatalogItem) => {
     try {
-      if (!licensed.value && item.official === true) {
+      if (resolvePluginInstallRoute(item, licensed.value) === 'official-license') {
         await ElMessageBox.confirm(
           I18nT('setup.pluginsLicenseRequiredTips'),
           I18nT('setup.pluginsLicenseRequiredTitle'),
@@ -460,10 +534,7 @@
           .catch(() => {})
         return
       }
-      if (
-        PluginMarket.isThirdParty(item) &&
-        !PluginMarket.acknowledgedSources.has(item.source ?? '')
-      ) {
+      if (requiresCommunityPluginAcknowledgement(item, PluginMarket.acknowledgedSources)) {
         await ElMessageBox.confirm(
           I18nT('setup.pluginsThirdPartyInstallConfirm'),
           I18nT('setup.pluginsTitle'),
@@ -473,13 +544,21 @@
             type: 'warning'
           }
         )
+        await PluginMarket.acknowledgeThirdParty(item.source)
       }
-      await PluginMarket.install(item, true)
+      await PluginMarket.install(item)
       // Hot reload already applied the change; only offer a restart as fallback.
       if (PluginMarket.restartRequired) await askRestart()
     } catch (error: any) {
       if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.message ?? String(error))
     }
+  }
+
+  const openLicense = (url?: string) => {
+    if (!url) return
+    shell.openExternal(url).catch((error) => {
+      console.warn('[Plugin] failed to open license URL', error)
+    })
   }
 
   const toggle = async (item: PluginCatalogItem, enabled: boolean) => {
@@ -508,7 +587,7 @@
     if (!url) return
     sourceBusy.value = true
     try {
-      await PluginMarket.addSource(url)
+      await PluginMarket.addSource(url, { allowLoopbackHttp: import.meta.env.DEV })
       sourceInput.value = ''
     } catch (error: any) {
       ElMessage.error(error?.message ?? String(error))
