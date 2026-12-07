@@ -5,15 +5,14 @@
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Local Electron preflight resolved `D:\GitHub\FlyEnv\node_modules\electron\index.js` (`v39.8.10`) and `node_modules\electron\dist\electron.exe`.
 - `corepack yarn plugin:runtime-smoke`: exit 0 in 29.87s. All 23 checkpoints passed (`install`, `relaunch`, `renderer-route`, `fork-version-scan`, `start-stop`, `version-list`, `update`, `hot-fork-update`, `disable`, `hot-disable`, `poison-brew-module`, `re-enable`, `hot-reenable`, `hot-reenable-version-list`, `hot-reenable-installed-list`, `uninstall`, `hot-uninstall`, `pending-cleanup`, `runtime-data-preserved`, `dedicated-write`, `dedicated-update`, `dedicated-disable-reenable`, `dedicated-uninstall-data-preserved`) with authoritative atomic JSON `storagePaths` verified in both `install` and `verify` phases.
-- `corepack yarn build:win:community`: exit 0 in 182.13s (`Unsigned Windows community build completed in 174 s`, building both `nsis` and `portable` x64 targets; separate `build:win:community:nsis` and `build:win:community:portable` scripts also available).
+- `corepack yarn build:win:community`: exit 0 in 192.03s (`Unsigned Windows community build completed in 185 s`, building both `nsis` and `portable` x64 targets; separate `build:win:community:nsis` and `build:win:community:portable` scripts also available).
 - Final artifact sizes & SHA-256 (`Get-FileHash -Algorithm SHA256`):
-  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `259D1C90FB6EF60D27605D69B76DE5C2FA8D634D103FF6813C9D1A5C2AC52047`
-  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `3E8F0D6B1E603505653C3751C4AC0E3788C9C09A04475228C2859EAC0B78F07F`
-  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,448,364 bytes, `C2F686D4255C08639948BF1E03C8C25DC98477AD56FC16930031CD0CB17B8D61`
-  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,142,589 bytes, `1D22BEA547766F374EEB8E9B70B6ECA825366247F6F15C034CA59BC07A51115C`
-- Portable `PORTABLE_EXECUTABLE_DIR` precedence & Redis 7.4.0 relocation verification:
-  - Launched `EnvForge-Community-Portable-4.21.1.exe` with `ENVFORGE_COMMUNITY_DATA_ROOT` set: `PORTABLE_A_MAIN_EXISTS=True`, `OVERRIDE_DIR_CREATED=False`.
-  - Redis 7.4.0 started with canonical absolute config path (`envforge-app-redis-7.conf` in `locA`), `PING` -> `PONG`, `SET envforge_reloc_key "portable-ok"`, `SAVE`, relocated `locA` -> `locB`, reconciled `redis-7.conf` (`reconcileRelocatedRedisConfig`), started in `locB`, `PING` -> `PONG`, `GET envforge_reloc_key` -> `portable-ok`.
+  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `613DA1A9C4D58DCF89FB033F81809F5E67DE6E1E60EB990AD3863521ED7AE3DC`
+  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `EA0784CF99C961D119652EE4BE2E6F9545CDDD110F6239AA5D4EABBAED2AB561`
+  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,448,744 bytes, `B7992823328BCDB19144B04FA35C8BD53D20AAFE59A90E57A6914F1E7EEE6DBE`
+  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,142,969 bytes, `7AF1968F68208F93CB4520125CD4C2C8B5F0C9BA976F45245964C2F0ACB5C585`
+- Live Windows Redis module test (`corepack yarn tsx scripts/redis-module-live-smoke.ts`, exit 0):
+  - `{"ok":true,"port":50197,"pid":"14328","ping":"PONG","exited":true}` (initialized `redis-7.conf` + `redis-7.managed.json`, started via `Redis.startService`, verified `PING` -> `PONG`, stopped via `Redis.stopService`, confirmed process exit).
 
 ## Historical: Clean helper build (2026-12-06)
 
