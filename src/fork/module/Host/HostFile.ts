@@ -423,7 +423,14 @@ export const fetchHostList = async (): Promise<Array<AppHost>> => {
     } catch (e: any) {
       return unreadable(bytes, `host.json is not valid JSON (${e?.message ?? e}).`)
     }
-    const hosts = normalizeHostList(parsed)
+    let hosts: Array<AppHost>
+    try {
+      hosts = normalizeHostList(parsed)
+    } catch (e: any) {
+      // A schema failure is an unreadable file, not an empty site list: preserve the
+      // original bytes and raise the recovery marker before anything may overwrite them.
+      return unreadable(bytes, `The site list failed validation: ${e?.message ?? e}`)
+    }
     await preserveOriginal(bytes)
     await writeHosts(hosts)
     return hosts
@@ -448,7 +455,13 @@ export const fetchHostList = async (): Promise<Array<AppHost>> => {
     if (checksum(parsed.hosts) !== parsed.sha256) {
       return unreadable(bytes, 'host.json failed its integrity check.')
     }
-    return normalizeHostList(parsed.hosts)
+    try {
+      return normalizeHostList(parsed.hosts)
+    } catch (e: any) {
+      // Same rule as the plain-array branch: an unreadable record set is preserved and
+      // flagged, so a later save cannot replace data the user may still need.
+      return unreadable(bytes, `The site list failed validation: ${e?.message ?? e}`)
+    }
   }
 
   // Legacy encrypted store: decode with the public half, then treat it as untrusted input.
@@ -486,10 +499,41 @@ export const fetchHostList = async (): Promise<Array<AppHost>> => {
   return hosts
 }
 
+/**
+ * A rollback may only restore a site list this session actually read. `undefined` means the
+ * read failed, so writing it back would replace an unreadable store with an empty one.
+ */
+export const isRestorableHostList = (
+  snapshot: Array<AppHost> | undefined | null
+): snapshot is Array<AppHost> => Array.isArray(snapshot)
+
+/**
+ * The only sanctioned rollback. Callers pass whatever they captured before the mutation;
+ * when the capture never happened the argument is `undefined` and nothing is written.
+ * Returns whether the store was actually restored.
+ */
+export const restoreHostList = async (
+  snapshot: Array<AppHost> | undefined | null
+): Promise<boolean> => {
+  if (!isRestorableHostList(snapshot)) {
+    return false
+  }
+  await saveHostList(snapshot)
+  return true
+}
+
 export const saveHostList = async (
   list: any,
   options: SaveHostListOptions = {}
 ): Promise<void> => {
+  // Refuse a non-array outright. Coercing it to an empty list would silently erase every
+  // site, which is far worse than failing the call that made the mistake.
+  if (!Array.isArray(list)) {
+    throw new HostStoreError(
+      'HOST_STORE_SCHEMA',
+      `Refusing to save a site list that is not an array (got ${list === null ? 'null' : typeof list}).`
+    )
+  }
   if (existsSync(markerFilePath())) {
     let recoveryFile: string | undefined
     try {
@@ -505,7 +549,7 @@ export const saveHostList = async (
       )
     }
   }
-  const records = normalizeHostList(Array.isArray(list) ? list : [])
+  const records = normalizeHostList(list)
   await writeHosts(records)
   if (options.recoverUnreadable && existsSync(markerFilePath())) {
     await unlink(markerFilePath())
