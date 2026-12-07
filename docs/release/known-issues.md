@@ -40,3 +40,11 @@ certificate, or hardware that this review did not have.
 Include the artifact name, version, whether you installed or used the portable exe,
 the module, the exact steps, and the log excerpt. See
 [docs/guide/troubleshooting.md](../guide/troubleshooting.md).
+
+## Added 2026-12-08
+
+| ID | Issue | Status |
+| --- | --- | --- |
+| K14 | `QuietUninstallString` (`… /currentuser /S`) still opens the uninstall wizard; it must be driven interactively. Any future automated uninstall check has to account for this. | OPEN — behaviour observed on the seventh build; not changed by this review |
+| K15 | Starting a managed Redis while another process owns the configured port fails and reports it only in the Log tab. The UI offers no prompt to pick a free port. | OPEN — honest failure, no guidance |
+| K16 | The site-store recovery message used to name `host.back.json`, a file the store no longer writes. | FIXED — all 34 locales now name `host.recovery-*.json`, and a test pins the message to the real file name |

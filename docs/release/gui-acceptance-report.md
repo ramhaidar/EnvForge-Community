@@ -39,8 +39,8 @@ They stay NOT RUN; none may be inferred from the passes above.
 | Installing a runtime or service version (PHP, Nginx, MySQL, Redis, …) | requires downloading vendor binaries; no download was performed in this session |
 | Starting/stopping a managed service and confirming it serves traffic | depends on an installed version |
 | Native Redis lifecycle end to end | same |
-| Packaged Sharp image compression | needs an image job through the UI |
-| Packaged `node-pty` terminal interaction | needs an interactive shell session in the app |
+| Packaged Sharp image compression through the UI | the add-files control calls `dialog.showOpenDialog` without a parent; in two attempts the accessibility layer reported an unlabeled modal and no picker rendered, so no image could be added. The packaged sharp module itself was exercised instead, see sweep 3 |
+| Packaged `node-pty` terminal interaction through the UI | no terminal session was driven in the app; the packaged node-pty was exercised instead, see sweep 3 |
 | Plugin install from a community registry, including checksum rejection | needs a live registry and a crafted archive |
 | Official plugin catalogue authorisation path | needs a legitimate FlyEnv licence; testing it without one would be a licence-bypass test |
 | Language switch across all 34 locales in the UI | only `en` was observed |
@@ -97,7 +97,60 @@ the per-locale message. A mutation that removes the write makes the suite fail.
 | Check | Why |
 | --- | --- |
 | Redis start/stop cycle | covered only by the earlier sweep; not repeated on this build |
-| Sharp compression and `node-pty` in the packaged UI | same |
 | Plugin install/remove from a community registry | needs a live registry and a crafted archive |
+| Feedback export | not attempted on this build; covered by the earlier sweep |
+| Tray icon review | only the window title-bar icon and the packaged `32x32@1x/2x` assets were seen |
 | Per-service relocation for anything except Redis | see `portable-relocation.md` |
-| Installer install/upgrade/uninstall | no sandbox or VM; BLOCKED |
+| Installer upgrade over an existing installation | not executed; install, launch and uninstall are recorded below |
+
+## Sweep 2 — rebuilt candidate (2026-12-08)
+
+Artifacts under test: the seventh build, `EnvForge-Community-Setup-4.21.1.exe`
+`00bb91f9…b4d2` and `EnvForge-Community-Portable-4.21.1.exe` `90b08dcc…e77b5`.
+The eighth and ninth builds (`c7c41803…0449` / `26942c84…724a`) differ only in the recovery-message
+wording fixed under G3; that fix is pinned by a test but was not re-observed in the GUI. Every
+row below was observed in this session on this build; images were inspected on screen
+but not written to `docs/release/evidence/`, so the evidence cited is the observed text
+and the file-system state.
+
+| # | Step | Observed | Verdict |
+| --- | --- | --- | --- |
+| S1 | Silent NSIS install into an isolated directory | `EnvForge-Community-Setup-4.21.1.exe /S /D=D:\tmp\envforge-accept\app` exited 0 and laid down `EnvForge.exe`, `Uninstall EnvForge.exe`, the Electron licences and the Electron runtime DLLs | PASS |
+| S2 | Launch the installed app | window titled `EnvForge Community`; `file:///…/app/resources/app.asar/dist/render/index.html#/startup-group` | PASS |
+| S3 | First-run stacks dialog | "Choose your technology stacks" with PHP, Node.js, Java, Python, Go, .NET, Ruby, Rust, plus "Show all modules" and "Apply and start" | PASS |
+| S4 | Show all modules, then apply | sidebar renders every group (Console, Site, AI Coding, AI, Container Runtime, Network Tunnel, Web Server, Language & Runtime, Database Server, Cache & Message Queue, Service Governance, Email, DNS, FTP, Search, Object Storage, Other, Settings) | PASS |
+| S5 | Uninstall entry written by the installer | HKCU `…\Uninstall\66f3bdf0-…`: `DisplayName EnvForge Community 4.21.1`, `DisplayVersion 4.21.1`, publisher `EnvForge Community contributors`, `UninstallString … /currentuser`, `QuietUninstallString … /currentuser /S` | PASS |
+| S6 | Redis module: start on the default port | the app found the machine's pre-existing Redis 7.4.0 (`D:\laragonzo`); its start attempt reached the log `Failed listening on port 6379 (tcp), aborting` because another Redis already owned 6379 — the failure was reported in the Log tab instead of being hidden | PASS as error surfacing; the environment was occupied |
+| S7 | Redis: relocate to a free port | Configuration tab holds `port 6379`; changed to `6390`, saved ("Save File Ctrl + s" → `Success` toast). The config file lives at `D:\tmp\envforge-accept\EnvForge-Community-Data\server\redis\envforge-app-redis-7.conf`, with `pidfile`, `logfile` and `dir` all under the same isolated data root | PASS |
+| S8 | Redis: start, PING, stop | after Start, `6390` was `LISTENING` (pid 5272) and `redis-cli -p 6390 ping` returned `PONG`; after Stop the port closed and `redis-cli` reported "No connection could be made" | PASS |
+| S9 | Uninstall | the wizard's "Next >" ran the uninstall; afterwards the install directory, the HKCU uninstall key and the Start Menu shortcut were all gone | PASS |
+| S10 | Portable exe with a seeded unreadable site store | seeded `EnvForge-Community-Data\server\host.json` = `[{"id":1,"name":"legacy.local","port":"eighty"}]` (SHA-256 `ff7ca313…72a28`), launched the portable exe, opened Site | UI: "The site failed to load, the original site data has been backed up to host.back.json…" — the pre-fix wording, see G3; `host.json` kept the identical SHA-256; two recovery copies `host.recovery-2026-12-07T23-02-13-325Z-c041175d.json` and `…-566Z-bb12816f.json`, each holding the exact original bytes; marker `host.json.recovery-required` present | PASS in the packaged build |
+| S11 | Portable data isolation | that run wrote `EnvForge-Community-Data\` beside the executable (`server\`, `apache\`, `cache\`, `mariadb\`, `memcached\`, `mongodb\`, …) and used it for the Redis config, log and pidfile | PASS |
+| S12 | Upgrade over an existing installation | not attempted in this session | NOT RUN |
+
+## Sweep 3 — ninth build, tools UI and packaged native modules (2026-12-08)
+
+Artifact under test: the portable ninth build, `26942c84…724a`, run from
+`D:\tmp\envforge-t4` with a disposable data root.
+
+| # | Step | Observed | Verdict |
+| --- | --- | --- | --- |
+| T1 | Portable launch and first-run stacks dialog | window `EnvForge Community`; the stacks dialog offered the eight stacks plus "Show all modules" and "Apply and start" | PASS |
+| T2 | Tools panel from the floating button | the TOOLS panel opened with the catalogue (Code Playground, JSON Parse, QR Code Generator, Timestamp Conversion, …) and the Development group list | PASS |
+| T3 | Image Compression page | opened with Batch Processing, Basic Configuration, Compression Configuration and Image Effects tabs; "Save Location" accepted `D:\tmp\envforge-t4\out` through the folder picker | PASS |
+| T4 | Add an image through the UI | the add-files control calls `dialog.showOpenDialog` without a parent window; two attempts left the accessibility layer reporting an unlabeled modal and no picker was rendered, so no image could be added | NOT RUN — limitation recorded, not a pass |
+| T5 | Sharp inside the packaged runtime | `release-community/win-unpacked/EnvForge.exe` run with `ELECTRON_RUN_AS_NODE=1`: `106,456`-byte PNG → `1,021`-byte 160×100 JPEG; `sharp 0.35.5`, `vips 8.18.7`; runtime Electron `39.8.10`, Node `22.22.1`; module resolved from `app.asar` | PASS |
+| T6 | node-pty inside the packaged runtime | same runtime spawned `cmd.exe`; received `pty-ok` then `Microsoft Windows [Version 10.0.26200.6584]`; exit code 0 | PASS |
+| T7 | Packaged icon assets | `dist/electron/static/32x32@1x.png`, `32x32@2x.png`, `32x32_active@1x.png` and the `envforge/` variants are inside `app.asar`; the window title bar renders the EnvForge icon | PASS for the app icon; tray review NOT RUN |
+
+The two runtime probes prove the shipped native binaries load and work under the packaged
+Electron ABI, which is what a packaged-artifact check needs to rule out. They are not a
+substitute for driving the same features through the UI, and the report says so.
+
+### Defects and observations from sweep 2
+
+| ID | Observation | Status |
+| --- | --- | --- |
+| G3 | The build under test still named `host.back.json` in the recovery message, a file the store no longer writes; the real copies are `host.recovery-<stamp>-<nonce>.json`. | FIXED — `hostParseErr` in all 34 locales now names `host.recovery-*.json`, and `test:community-host-store` asserts the message matches the file the store actually creates |
+| G4 | `QuietUninstallString … /currentuser /S` did not run quietly: invoking it opened the uninstall wizard, which then completed normally once "Next >" was pressed. | OPEN — recorded, not caused by this review's changes; a silent uninstall is required for K4 automation |
+| G5 | Starting Redis while another process owns the configured port fails with a log-tab message. The message is honest, but the UI gives no prompt to change the port. | OPEN — existing behaviour, recorded |

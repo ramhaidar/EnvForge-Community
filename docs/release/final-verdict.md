@@ -1,6 +1,14 @@
 # Final Verdict — EnvForge Community Public Release Readiness
 
-Date: 2026-12-07. Verdict: **BLOCKED — not release-ready.**
+Date: 2026-12-08. Engineering verdict: **complete for the scoped defects.**
+Release verdict: **BLOCKED — not release-ready**, for legal and environmental reasons
+listed below, not for open engineering work.
+
+The two words must not be conflated: the code, packaging and automation work asked for
+in this cycle is finished, while the release itself still cannot be published because
+third-party rights (K1, K2), a clean environment (K4, K5) and the protected environment
+(K7) are outside what this repository can settle. The trademark question (K6) is also
+still open.
 
 Publication, tagging, committing, and pushing were not performed. This document
 authorises none of them.
@@ -10,7 +18,7 @@ authorises none of them.
 | Area | Outcome |
 | --- | --- |
 | Baseline and audit | `docs/release/release-baseline.md`, `docs/release/release-readiness-audit.md` (A1–A17) |
-| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 57 rows — 43 PASS, 4 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
+| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 66 rows — 52 PASS, 4 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
 | Security review | `docs/release/security-review.md` — six areas, a verdict per claim, three rows deliberately left NOT VERIFIED |
 | Branding | original vector identity, 16–512 raster ladder, 7-frame ICO, NSIS graphics, tray and About wiring; `docs/legal/branding-assets.md` |
 | Locale branding | all 34 shipped locales audited; `setup.windowsPrivilege.elevated` leak fixed across 30 locales; the 48 remaining `flyenv.com` links are labelled upstream documentation |
@@ -20,22 +28,25 @@ authorises none of them.
 | Portable behaviour | two concurrent portable instances isolated; scrubbed-environment launch passed; `docs/release/portable-relocation.md`, `docs/release/isolation-proxy-report.md` |
 | Persistence | `docs/release/upgrade-persistence-report.md` — path matrix and store separation verified; upgrade/uninstall NOT RUN |
 | Packaged GUI | `docs/release/gui-acceptance-report.md` — launch, branding, onboarding, site migration, About, Auto Update, feedback export |
-| Release candidate | rebuilt six times; `docs/release/release-candidate.md` carries the hashes of the final pair |
+| Release candidate | rebuilt nine times; `docs/release/release-candidate.md` carries the hashes of the final pair |
 | Security remediation | embedded RSA key pair removed from the site-list store; unused `node-rsa` excluded from the package; upstream feedback submission disabled and replaced by a local export |
 
 ## Verification actually run at the end of this review
 
 | Command | Result |
 | --- | --- |
-| `yarn test:community` | 131 tests, 131 pass, 0 fail |
+| `yarn test:community` | 150 tests, 150 pass, 0 fail |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
-| `yarn test:community-workflows` | 17 tests, 17 pass, 0 fail |
-| `yarn test:community-release-artifacts` | 14 tests, 14 pass, 0 fail |
-| `tsx --test scripts/community-host-store-test.ts` | 19 tests, 19 pass, 0 fail |
+| `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
+| `yarn test:community-release-artifacts` | 15 tests, 15 pass, 0 fail |
+| `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
-| `yarn build:win:community` | exit 0, 161 s, unsigned; no `app-update.yml`; notices in `resources/legal/`; no PEM header in `app.asar`; 0 `node-rsa` entries |
-| `yarn validate:release-artifacts` | pass — metadata, notices, no updater config, no key material, `SHA256SUMS.txt` written |
-| Packaged UI (portable) | launched, migrated a legacy site list, exported a feedback report to Downloads with an honest message |
+| `test:redis-process-ownership`, `test:redis-config-relocation` | 2 and 5 tests, all pass |
+| `tsc --noEmit` | 50 pre-existing errors project-wide, none in a file touched by this cycle |
+| `actionlint` v1.7.7 over both workflows | 0 errors; shellcheck and pyflakes rules disabled (binaries absent) and therefore not exercised |
+| `yarn build:win:community` | exit 0, 144 s community stage, unsigned; no `app-update.yml`; notices in `resources/legal/` |
+| `yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, no updater config, no key material, `SHA256SUMS.txt` written |
+| Packaged UI (portable and installed) | installed and launched from an isolated directory, Redis start/PING/stop on a relocated port, portable data root in use, unreadable site store preserved with recovery copies and marker, clean uninstall |
 
 No assertion was weakened to reach these results. Where a test could not be satisfied the
 code was fixed (`plugins/ntp-server/render/aside.vue`, the tray icon path, the missing
@@ -46,7 +57,7 @@ test was updated because its subject no longer exists (the deleted upstream work
 
 | ID | Finding | Remediation |
 | --- | --- | --- |
-| A13 | RSA private key embedded in the site-list code, and the library used to obfuscate with it | key pair and `node-rsa` use removed from `HostFile.ts`; `host.json` is versioned plain JSON with a SHA-256 check; unreadable files are preserved with a recovery copy; 19 regression tests; `node-rsa` excluded from the package; validator rejects the key header |
+| A13 | RSA private key embedded in the site-list code, and the library used to obfuscate with it | key pair and `node-rsa` use removed from `HostFile.ts`; `host.json` is versioned plain JSON with a SHA-256 check; unreadable files are preserved with a recovery copy; 27 regression tests; `node-rsa` excluded from the package; validator rejects the key header |
 | A11 | Feedback posted to the upstream API | community builds write a report to the Downloads folder, show the path and reveal the file; the message never claims a submission; the main-process handler rejects submission; 7 tests pin it |
 | A12/A6 | Foreign update feed and missing project notices in packaged resources | `afterPack` deletes `resources/app-update.yml`; `extraResources` maps the notices into `resources/legal/`; the validator enforces both |
 | A14 | Executable publisher attributed to the upstream author | community metadata set; upstream copyright retained in the metadata, `LICENSE` and `THIRD_PARTY_NOTICES.md` |
@@ -57,7 +68,7 @@ test was updated because its subject no longer exists (the deleted upstream work
 | ID | Blocking question | Why engineering cannot close it |
 | --- | --- | --- |
 | K1 | Is the project MIT or BSD-3-Clause? `LICENSE` and `package.json` disagree. | Only the copyright holder can settle a licence. The owner chose to leave this BLOCKED, and this review will not silently replace the upstream licence. |
-| K2 | Accept or clear the redistribution gaps: LGPL libvips corresponding source, plugins without declared licences, the Go helper cascade? | Requires a legal decision or additional licences. Owner approval cannot waive a third-party right. |
+| K2 | Clear the remaining redistribution gaps. Libvips is narrowed: the corresponding source is now identified and verified byte-for-byte, so only publishing it beside the release remains — a packaging step this repository can perform. Plugins are not redistributed in binary form. The Go helper still inherits K1. | Requires a licence decision (K1) or a grant this fork cannot give itself; owner approval cannot waive a third-party right. |
 | K4 | Clean-machine install/upgrade/uninstall | No Windows Sandbox or VM available on this host. |
 | K5 | Official FlyEnv and EnvForge side by side | No legitimate FlyEnv installation available; a cracked binary is not an option. |
 | K6 | Trademark clearance for the "EnvForge" name | Needs a trademark search or legal opinion. |
@@ -69,12 +80,14 @@ Windows may show a SmartScreen prompt without overstating it.
 
 ## Not run — must not be read as passed
 
-- Installer install, upgrade over an existing install, and uninstall.
+- Upgrade over an existing installation (install, launch and uninstall were executed on
+  the final build).
 - Per-service portable relocation for every service except Redis.
-- Packaged Redis lifecycle, Sharp compression and `node-pty` interaction on the final
-  build (covered by earlier evidence only).
-- Plugin install from a live registry, hostile-archive traversal, secret logging, foreign
-  update file.
+- The GUI path for Sharp compression and `node-pty` (the tool's add-image control renders
+  no picker); both modules were exercised inside the packaged runtime instead, matrix 4.7.
+  Plugin install/remove, feedback export and the tray icon review were not executed.
+- A plugin install from a live registry, hostile-archive traversal, secret logging, a
+  foreign update file.
 - Any GitHub Actions execution; the workflows were validated structurally only, and the
   protected environment does not exist yet.
 - All-locale UI switching (only `en` observed).
@@ -84,8 +97,9 @@ Windows may show a SmartScreen prompt without overstating it.
 ## What would move the verdict to ready
 
 1. Owner answers the six blocking items in the table above.
-2. K1 and K2 resolved in the repository (licence text, notices, plugin licences).
-3. Installer install/upgrade/uninstall executed on a machine that can be reset.
+2. K1 resolved in the repository, and the verified libvips corresponding source shipped
+   or offered with the release.
+3. Upgrade over an existing install executed on a machine that can be reset.
 4. Clean-machine installation executed in Windows Sandbox or a VM.
 5. The workflow dry run executed on a private remote, with the gated publish path proven
    using a throwaway version.

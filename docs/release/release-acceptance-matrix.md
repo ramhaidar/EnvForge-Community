@@ -35,13 +35,15 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 131/131, 55/55, exit 0 | run logs | PASS |
+| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 150/150, 55/55, exit 0 (recount after the T1–T3 additions) | run logs | PASS |
 | 3.1-b | Windows regression sweep | 27 commands | all exit 0 | `tmp/release/sweep-final.log` | PASS |
 | 3.1-c | Pre-existing failures classified | triage of four non-zero exits | 3 real defects fixed, 1 invocation misuse | audit A2–A4 | PASS |
 | 3.2 | Security posture review | 6 areas × claim/evidence table | every row carries a verdict; 3 rows remain NOT VERIFIED (hostile-archive fuzz, secret logging, foreign update file) | `docs/release/security-review.md` | PASS |
-| 3.3-a | Site list migration implemented and tested | `test:community-host-store` (19 tests) + fixtures | pass | `scripts/community-host-store-test.ts` | PASS |
+| 3.3-a | Site list migration implemented and tested | `test:community-host-store` (27 tests) + fixtures | pass | `scripts/community-host-store-test.ts` | PASS |
 | 3.3-b | Legacy site list migrates in the packaged app | seeded a legacy `host.json` into a portable instance, launched it, inspected the file system | `host.json` rewritten to version 2 with both records and a valid checksum; one recovery copy `host.recovery-2026-12-07T21-56-21-901Z-49f06cbd.json` (1537 B) beside it | `docs/release/host-store-migration.md` | PASS |
-| 3.3-c | Unreadable site data is never reported as an empty list | forced corruption cases | 4 corruption cases return `HOST_STORE_CORRUPT` with a recovery path; the saver refuses to write while the marker exists | host-store test | PASS |
+| 3.3-c | Unreadable site data is never reported as an empty list | forced corruption cases | corruption returns `HOST_STORE_CORRUPT` with a recovery path; the saver refuses to write while the marker exists; the five service callers that used to swallow the error now propagate it (FrankenPHP, Caddy, Apache, Nginx, Host/Task) | host-store test | PASS |
+| 3.3-d | A schema failure preserves the original bytes | `test:community-host-store`, plain-array and v2 envelopes with invalid records | both paths write no change, write a `host.recovery-*.json` copy of the exact bytes, raise the recovery marker and refuse later saves | `scripts/community-host-store-test.ts` | PASS |
+| 3.3-e | A failed read cannot roll back an uninitialized snapshot | `restoreHostList(snapshot)` is the only rollback path; Tomcat calls it with whatever it captured | unit test on the guard (fails if the guard becomes `snapshot ?? []`, mutation checked) plus a test that drives `Tomcat.saveSite` against an unreadable store and asserts the bytes did not change | `scripts/community-host-store-test.ts` | PASS |
 | 3.4 | Automatic updater unavailable in community builds | `test:community-updater-isolation` + packaged run | setting renders the "no update service" text; `resources/app-update.yml` absent | test + `validate:release-artifacts` | PASS |
 | 3.5 | No RSA private key in source or artifacts | source scan + packaged-tree grep | 0 hits for the key body and each recorded fragment hash | `docs/release/release-candidate.md` | PASS |
 
@@ -50,10 +52,12 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 4.1 | Packaged portable executable launches and is branded | launched from `D:\tmp\envforge-rc`, screen capture | window title, taskbar icon, sidebar and About page all show EnvForge Community | `docs/release/gui-acceptance-report.md` | PASS |
+| 4.1-b | NSIS installer installs, launches and uninstalls on an isolated install | silent install `/S /D=D:\tmp\envforge-accept\app`, launch, uninstall through the wizard | installer exit 0; app window opens; HKCU uninstall entry carries `EnvForge Community 4.21.1`, publisher `EnvForge Community contributors`, `/currentuser` uninstall string; uninstall removed the directory, the registry key and the Start Menu shortcut. Upgrade over an existing install NOT RUN. `QuietUninstallString` did not suppress the wizard | `docs/release/gui-acceptance-report.md` | PASS |
 | 4.2 | Data stays beside the executable | two concurrent portable instances in different folders | each created its own `EnvForge-Community-Data`; no `%APPDATA%` writes; no cross-reads | `docs/release/portable-relocation.md` | PASS |
 | 4.3 | Site page renders migrated data | packaged UI after 3.3-b | row `http://legacy-alpha.test` with PHP 8.3; the Node record is hidden by the page's "PHP Projects" filter, which is existing behaviour | screenshot + file inspection | PASS |
 | 4.4 | Feedback export writes a local report and never claims submission | packaged UI, twice | the first attempt exposed a real defect (native save-dialog path answered "Fail" and wrote nothing); after the rework the report is written to Downloads, the path is shown, no submission is claimed | `docs/release/gui-acceptance-report.md` | PASS |
-| 4.5 | Full module sweep (Redis lifecycle, Sharp, node-pty, plugin install/remove) | packaged GUI | covered by the earlier sweep only; not repeated against this build | historical `gui-acceptance-report.md` | NOT RUN |
+| 4.5 | Full module sweep (Redis lifecycle, Sharp, node-pty, plugin install/remove) | packaged GUI on the rebuilt candidate | executed: portable launch and data root, onboarding, module navigation to Redis, Redis start/PING/stop on a free port, host-store recovery, Tools panel and the Image Compression page. NOT executed through the GUI: plugin install/remove, feedback export, tray icon review. Sharp and node-pty were exercised inside the packaged runtime instead, see 4.7 | `docs/release/gui-acceptance-report.md` | NOT RUN |
+| 4.7 | Packaged native modules work in the shipped runtime | ninth-build `win-unpacked` run as `ELECTRON_RUN_AS_NODE`, modules resolved from `app.asar` | Sharp: 106,456-byte PNG → 1,021-byte 160×100 JPEG, `vips 8.18.7`, `sharp 0.35.5`. node-pty: spawned `cmd.exe`, received `pty-ok` and `Microsoft Windows [Version 10.0.26200.6584]`, exit 0. Runtime Electron 39.8.10 / Node 22.22.1 | `docs/release/gui-acceptance-report.md` sweep 3 | PASS |
 | 4.6 | Per-service relocation for Nginx/Apache/Caddy/FrankenPHP/PHP/MySQL/MariaDB/PostgreSQL/MongoDB | packaged GUI, relocated instance | Redis verified previously; the other services were not executed | `docs/release/portable-relocation.md` | NOT RUN |
 
 ## Phase 5 — Licensing and distribution
@@ -66,7 +70,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | 5.4 | Notices shipped inside both artifacts | packaged tree + `validate:release-artifacts` | `resources/legal/` carries `LICENSE`, `THIRD_PARTY_NOTICES.md`, `license-inventory.md`, LGPL-2.1 and the `@img` Apache-2.0 text; the validator fails if any is missing or empty | packaged tree, validator output | PASS |
 | 5.5 | SBOM produced | `yarn sbom` → SPDX 2.3 | 513 packages + project package; namespace marked as a placeholder | `docs/release/sbom.spdx.json` | PASS |
 | 5.6 | SBOM scope stated honestly | scope document vs generated file | npm runtime deps described; Go helper, native libvips entries, runtime downloads and plugins explicitly excluded with reasons | `docs/release/sbom-scope.md` | PASS |
-| 5.7 | libvips compliance route recorded | upstream tag check + linking model | dynamic-linking route satisfied; corresponding source BLOCKED (no verifiable `v8.18.7` tag, 404 re-checked) | `docs/release/libvips-compliance.md` | BLOCKED |
+| 5.7 | libvips compliance route recorded | upstream tag check, bundle recipe, byte comparison of the shipped DLL against the upstream release artifact | dynamic-linking route satisfied; corresponding source identified and verified — the shipped `libvips-42.dll` is byte-identical to `build-win64-mxe` `v8.18.7`; publishing it (or a written offer) with the release is the remaining step | `docs/release/libvips-compliance.md` | BLOCKED |
 | 5.8 | Trademark statement accurate | README + About review | no clearance claimed; regenerated mark; upstream marks disclaimed | `README.md`, `docs/legal/branding-assets.md` | PASS |
 
 ## Phase 6 — Public repository
@@ -82,8 +86,13 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 7.1 | No upstream feeds, credentials, or identity in workflows | workflow inspection + structural test | inherited workflows deleted; no `xpf0000`, `phpstudy`, SignPath or `FlyEnv-Setup` | `.github/workflows/`, A7 | PASS |
-| 7.2 | Community CI workflow (structure) | `test:community-workflows` (17 tests) | read-only, no secrets, notices verified, pinned actions | `docs/release/workflow-dry-run.md` | PASS |
-| 7.3 | Gated release workflow (structure) | same test suite | manual-only, `APPROVED` + `legal_clearance`, protected environment, source-commit identity, artifact validation | `docs/release/workflow-dry-run.md` | PASS |
+| 7.2 | Community CI workflow (structure) | `test:community-workflows` (28 tests, 150-test community total) | read-only, no secrets, notices verified, pinned actions, frozen-lockfile install | `docs/release/workflow-dry-run.md` | PASS |
+| 7.3 | Gated release workflow (structure) | same test suite | manual-only, `APPROVED` + `legal_clearance`, protected environment, source-commit identity, artifact validation, remote-tag re-check before publication | `docs/release/workflow-dry-run.md` | PASS |
+| 7.10 | Requested version must equal `package.json.version` | `scripts/release-version-preflight.mjs` wired as the first build step; structural test asserts it runs before `yarn install` | strict `X.Y.Z`, equality with `package.json`, malformed and missing inputs rejected, absolute path independent of cwd | `test:community-workflows` | PASS |
+| 7.11 | Upload admission fails closed | `scripts/release-upload-admission.mjs`; separate `visibility` step maps `gh api` output to private/public/unknown | unknown mode or uninterpretable visibility exits 1; binaries upload only for a private repo, or for publish with legal clearance and `APPROVED`; `validate` never uploads | `test:community-workflows`, `actionlint` | PASS |
+| 7.14 | The acceptance totals cannot drift from the rows or the verdict | new test recounts every matrix row by status and compares the totals block and the verdict's quoted figures | it fails when the verdict and the matrix disagree (mutation checked) | `scripts/community-workflows-test.ts` | PASS |
+| 7.13 | Every step that expands a shell variable declares bash | new structural test in `test:community-workflows` | it fails when the declaration is removed from the version-preflight step (mutation checked); before the fix that step ran under pwsh, where `"${REQUESTED_VERSION}"` is empty and the gate could never pass | `scripts/community-workflows-test.ts` | PASS |
+| 7.12 | Workflows lint clean | `actionlint` v1.7.7 over both workflows | 0 errors; shellcheck and pyflakes rules disabled because those binaries are absent, so those rules were not exercised | `tmp/bin/actionlint.exe -verbose` | PASS |
 | 7.4 | Inputs not interpolated into shell | structural test rejects `${{ inputs.* }}` inside `run:` | 0 occurrences | `test:community-workflows` | PASS |
 | 7.5 | Actions pinned to immutable commits | structural test requires a 40-character SHA | every `uses:` pinned; digests recorded in the dry-run document | `test:community-workflows` | PASS |
 | 7.6 | Mandatory suites gate packaging | workflow inspection | suites run before the build; a failure stops the job | `community-release.yml` | PASS |
@@ -96,8 +105,8 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 8.1 | Versioning policy proposed, version unchanged | policy document | proposal written; `package.json` still 4.21.1 | `docs/release/versioning-policy.md` | PASS |
-| 8.2 | Release candidate built and hashed | repeated full builds; the last one after the host-store, feedback and locale changes | hashes and sizes in `release-candidate.md` | `docs/release/release-candidate.md` | PASS |
-| 8.3 | Artifact validation passes on the real build | `yarn validate:release-artifacts` | metadata verified for both executables; notices present; no updater files; `SHA256SUMS.txt` written | validator output | PASS |
+| 8.2 | Release candidate built and hashed | ninth full build, after the version-preflight, admission, host-store, locale and rollback-guard changes | 144 s community stage, unsigned; hashes and sizes in `release-candidate.md` | `docs/release/release-candidate.md` | PASS |
+| 8.3 | Artifact validation passes on the real build | `yarn validate:release-artifacts` | `metadata verified for EnvForge-Community-Setup-4.21.1.exe, EnvForge-Community-Portable-4.21.1.exe` — now including a `FileVersion` comparison against `package.json`; notices present; no updater files; `SHA256SUMS.txt` written | validator output | PASS |
 | 8.4 | No private key material in the built artifacts | grep of the asar and the unpacked tree | 0 hits | `docs/release/release-candidate.md` | PASS |
 | 8.5 | Independent review and verdict | review of every row against its evidence | verdict: BLOCKED — not release-ready | `docs/release/final-verdict.md` | PASS |
 
@@ -118,12 +127,12 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 <!-- totals:start -->
 | Status | Count |
 | --- | --- |
-| PASS | 43 |
+| PASS | 52 |
 | NOT RUN | 4 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **57** |
+| **Total rows** | **66** |
 <!-- totals:end -->
 
 The verdict cannot be better than the worst required row. Both `NOT RUN` and `BLOCKED`
