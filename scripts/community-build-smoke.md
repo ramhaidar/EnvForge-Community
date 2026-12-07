@@ -1,5 +1,20 @@
 # Community build smoke verification
 
+## Final branding consistency pass build & verification (2026-12-07)
+
+- Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
+- Targeted regression suites (`exit 0`):
+  - `corepack yarn tsx --test scripts/community-branding-test.ts scripts/startup-group-validation-test.ts scripts/language-projects-table-layout-test.ts`: exit 0 (10/10 pass; covers `mcp.description`, `mcp.autoStartTip`, `mcp.allowRemoteTip`, `mcp.allowRemoteWarning`, `mcp.addToClientTip`, `mcp.stdioConfigTip`, all 18 `mcp.toolDescriptions.*` entries, audited English locale files `appLog`/`base`/`cron`/`mysql`/`podman`/`service`/`setup`/`versionmanager`, preserved official messages, upstream `About` attribution, and `package.json` MIT license).
+  - `corepack yarn test:community-edition-policy`: exit 0 (2/2 pass).
+  - `corepack yarn test:community-plugin-ui-policy`: exit 0 (8/8 pass).
+  - `git diff --check`: exit 0.
+- `corepack yarn build:win:community`: exit 0 in 173.64s (`Unsigned Windows community build completed in 166 s`, building both `nsis` and `portable` x64 targets).
+- Final artifact sizes & SHA-256 (`Get-FileHash -Algorithm SHA256`):
+  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `D88EF4F00052AAD4E19A2C4E587DBC3BEA8EF68B4ABE025DB407F99BE8FB420B`
+  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `1DC676FEF1F74A5AB42618DF4210876E733A96F58FA5BB3273661958C8216EE5`
+  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,451,127 bytes, `7381E718A37BEDABC5F1B7B05D68011F1704B8DD297C5C39B131764A94D5AF94`
+  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,145,281 bytes, `368AAF5CA65E781437833EB360350251A16068E9ED20E82085BC040F8560CF79`
+
 ## Latest UI polish & acceptance build & smoke (2026-12-07)
 
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
