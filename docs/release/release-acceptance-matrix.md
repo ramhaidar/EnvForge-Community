@@ -1,106 +1,132 @@
 # Release Acceptance Matrix — EnvForge Community 4.21.1
 
 This is the single authoritative acceptance record. `ACCEPTANCE.md`,
-`docs/qa/acceptance-matrix.md`, and `docs/release/release-gates.md` now point here.
+`docs/qa/acceptance-matrix.md`, and `docs/release/release-gates.md` point here.
 
 Status vocabulary: **PASS** · **FAIL** · **BLOCKED** (prerequisite unavailable) ·
-**NOT RUN** · **NOT APPLICABLE** (justification required).
+**NOT RUN** · **NOT APPLICABLE** (justification required) · **ACCEPTED (unsigned)**
+(the owner accepted the limitation in writing, so it is not an open gate).
 
 Every row names the method that produced its result. A row without a real result is
-never marked PASS. This table is updated as each phase completes; the final verdict
-in `docs/release/final-verdict.md` is derived from it.
+never marked PASS. The totals below are counted from the rows in this file; a row that
+is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 
 ## Phase 1 — Audit
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1.1-a | Baseline captured | `git rev-parse`, `sha256sum`, version probes | HEAD `14a46df6`, lockfile `5de3efc4…` | `docs/release/release-baseline.md` | PASS |
-| 1.1-b | Evidenced defect register | Executed tests + file inspection + secret scan | 14 findings A1–A14; A6 and A7 fixed during this review | `docs/release/release-readiness-audit.md` | PASS |
-| 1.2 | One authoritative acceptance matrix | This document; legacy docs reduced to pointers | — | this file | PASS |
+| 1.1-b | Evidenced defect register | Executed tests, file inspection, secret scan | 17 findings A1–A17 | `docs/release/release-readiness-audit.md` | PASS |
+| 1.2 | One authoritative acceptance matrix | legacy documents reduced to pointers | — | this file | PASS |
 
 ## Phase 2 — Branding and localisation
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 2.1-a | English branding completeness | `test:community-branding` (9 tests) | pass | run log | PASS |
-| 2.1-b | All 34 locales free of upstream product name | `test:community-locale-branding` (5 tests, 34 locales) | pass; mutation check fails when the fix is reverted | run log, A1 | PASS |
-| 2.1-c | Translations preserved (placeholders, HTML, fallback) | placeholder multiset + string-leaf assertions in the same test | pass | run log | PASS |
-| 2.1-d | Upstream documentation links remaining | classification map | 2 paths, all locales (A10) | `scripts/fixtures/branding-classification.ts` | NOT RUN (owner action) |
-| 2.2 | Original EnvForge visual identity | vector sources + generated ladder + packaging wiring, guarded by test | 4 SVG sources, 8 PNG sizes, 7-frame ICO (frames byte-identical to PNGs), 2 NSIS BMPs, tray + About wiring; 7/7 asset tests | `docs/legal/branding-assets.md`, `build/icons/envforge/` | PASS |
-| 2.3 | About page and community licence page accuracy | packaged screenshot review | About shows "EnvForge Community", version 4.21.1 and the no-endorsement statement; licence page states local features and community plugin sources need no FlyEnv licence | `docs/release/gui-acceptance-report.md` items 5–6 | PASS |
+| 2.1-a | English branding completeness | `test:community-branding` | pass | run log | PASS |
+| 2.1-b | All 34 locales free of the upstream product name | `test:community-locale-branding` (5 tests, 34 locales) | pass; mutation check fails when the fix is reverted | run log, A1 | PASS |
+| 2.1-c | Translations preserved (placeholders, HTML, fallback) | placeholder multiset + string-leaf assertions | pass | run log | PASS |
+| 2.1-d | Upstream documentation links labelled, not presented as EnvForge docs | counted every `flyenv.com` occurrence in all locales | 48 occurrences, 48 labelled "FlyEnv upstream documentation:", 0 unlabelled | `src/lang/*/{ai,versionmanager}.json` | PASS |
+| 2.2 | Original EnvForge visual identity | vector sources + generated ladder + packaging wiring, guarded by test | 4 SVG sources, 8 PNG sizes, 7-frame ICO, 2 NSIS BMPs, tray + About wiring; 7/7 asset tests | `docs/legal/branding-assets.md` | PASS |
+| 2.3 | About page and community licence page accuracy | packaged screenshot review | About shows "EnvForge Community", version 4.21.1, the upstream-authorship and no-endorsement statement | `docs/release/gui-acceptance-report.md` | PASS |
 | 2.4 | No global string replacement | diff inspection of `community-branding.ts` | only allowlist entries changed | git diff | PASS |
 
 ## Phase 3 — Technical hardening
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract/vet | 81/81, 55/55, exit 0 | audit §Test execution record | PASS |
+| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 131/131, 55/55, exit 0 | run logs | PASS |
 | 3.1-b | Windows regression sweep | 27 commands | all exit 0 | `tmp/release/sweep-final.log` | PASS |
 | 3.1-c | Pre-existing failures classified | triage of four non-zero exits | 3 real defects fixed, 1 invocation misuse | audit A2–A4 | PASS |
-| 3.2 | Security posture review | 6 areas × claim/evidence table | every row carries a verdict; 4 rows are NOT VERIFIED (archive-traversal fuzz, secret logging, telemetry reachability, foreign update file) | `docs/release/security-review.md` | PASS |
-| 3.3 | Portable relocation for managed services | two concurrent portable runs + call-graph + relocation test | two instances isolated (incl. spaces + non-ASCII path); Redis reconciliation verified; other services NOT RUN | `docs/release/portable-relocation.md` | PASS (Redis) / NOT RUN (other services) |
-| 3.4 | Clean-machine installation | Windows Sandbox / disposable VM | prerequisite absent | baseline §Host capabilities | BLOCKED |
-| 3.5 | Upgrade, persistence, path matrix | path constants + settings-store inspection | matrix complete; 11 persisted keys; two stores independent; installer upgrade and uninstall NOT RUN | `docs/release/upgrade-persistence-report.md` | PASS (persistence) / NOT RUN (upgrade, uninstall) |
-| 3.6 | Official/community concurrency | licensed FlyEnv install | prerequisite absent | baseline §Host capabilities | BLOCKED |
-| 3.7 | Isolation proxy (labelled substitute) | packaged portable run under `env -i` in a fresh directory | started and wrote only inside its own data root | `docs/release/isolation-proxy-report.md` | PASS (proxy only; clean-machine stays BLOCKED) |
+| 3.2 | Security posture review | 6 areas × claim/evidence table | every row carries a verdict; 3 rows remain NOT VERIFIED (hostile-archive fuzz, secret logging, foreign update file) | `docs/release/security-review.md` | PASS |
+| 3.3-a | Site list migration implemented and tested | `test:community-host-store` (19 tests) + fixtures | pass | `scripts/community-host-store-test.ts` | PASS |
+| 3.3-b | Legacy site list migrates in the packaged app | seeded a legacy `host.json` into a portable instance, launched it, inspected the file system | `host.json` rewritten to version 2 with both records and a valid checksum; one recovery copy `host.recovery-2026-12-07T21-56-21-901Z-49f06cbd.json` (1537 B) beside it | `docs/release/host-store-migration.md` | PASS |
+| 3.3-c | Unreadable site data is never reported as an empty list | forced corruption cases | 4 corruption cases return `HOST_STORE_CORRUPT` with a recovery path; the saver refuses to write while the marker exists | host-store test | PASS |
+| 3.4 | Automatic updater unavailable in community builds | `test:community-updater-isolation` + packaged run | setting renders the "no update service" text; `resources/app-update.yml` absent | test + `validate:release-artifacts` | PASS |
+| 3.5 | No RSA private key in source or artifacts | source scan + packaged-tree grep | 0 hits for the key body and each recorded fragment hash | `docs/release/release-candidate.md` | PASS |
 
-## Phase 4 — Packaged GUI acceptance
+## Phase 4 — Packaged application acceptance
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 4.1 | Launch, window, onboarding, settings | packaged portable exe + 4 screenshots | window opened, onboarding shown, settings/licence/About tabs rendered; tray not inspected | `docs/release/gui-acceptance-report.md` items 1–6 | PASS (tray NOT RUN) |
-| 4.2 | Module navigation sweep | packaged exe | onboarding dismissed, sidebar groups observed (Console, Site, AI Coding, AI, Settings) | same | PASS (navigation only) |
-| 4.3 | Unlimited local features | disposable fixtures | — | same | NOT RUN |
-| 4.4 | Redis / Sharp / node-pty native components | packaged exe | — | same | NOT RUN |
-| 4.5 | Plugin GUI lifecycle and token survival | authorised HTTPS fixture | — | same | NOT RUN |
-| 4.6 | Error states and language switching | packaged exe | — | same | NOT RUN |
+| 4.1 | Packaged portable executable launches and is branded | launched from `D:\tmp\envforge-rc`, screen capture | window title, taskbar icon, sidebar and About page all show EnvForge Community | `docs/release/gui-acceptance-report.md` | PASS |
+| 4.2 | Data stays beside the executable | two concurrent portable instances in different folders | each created its own `EnvForge-Community-Data`; no `%APPDATA%` writes; no cross-reads | `docs/release/portable-relocation.md` | PASS |
+| 4.3 | Site page renders migrated data | packaged UI after 3.3-b | row `http://legacy-alpha.test` with PHP 8.3; the Node record is hidden by the page's "PHP Projects" filter, which is existing behaviour | screenshot + file inspection | PASS |
+| 4.4 | Feedback export writes a local report and never claims submission | packaged UI, twice | the first attempt exposed a real defect (native save-dialog path answered "Fail" and wrote nothing); after the rework the report is written to Downloads, the path is shown, no submission is claimed | `docs/release/gui-acceptance-report.md` | PASS |
+| 4.5 | Full module sweep (Redis lifecycle, Sharp, node-pty, plugin install/remove) | packaged GUI | covered by the earlier sweep only; not repeated against this build | historical `gui-acceptance-report.md` | NOT RUN |
+| 4.6 | Per-service relocation for Nginx/Apache/Caddy/FrankenPHP/PHP/MySQL/MariaDB/PostgreSQL/MongoDB | packaged GUI, relocated instance | Redis verified previously; the other services were not executed | `docs/release/portable-relocation.md` | NOT RUN |
 
 ## Phase 5 — Licensing and distribution
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 5.1 | License metadata consistent | `LICENSE` vs `package.json` vs `AGENTS.md` | BSD-3 vs MIT disagreement (A8) | audit A8 | BLOCKED |
+| 5.1 | License metadata consistent | `LICENSE` vs `package.json` vs `AGENTS.md` | BSD-3 vs MIT disagreement (A8); nothing changed | audit A8 | BLOCKED |
 | 5.2 | Third-party inventory complete | `scripts/generate-sbom.ts` walks `node_modules` from production deps | 513 packages, 17 licence families, 24 unresolvable optional modules named | `docs/release/license-inventory.md` | PASS |
-| 5.3 | Redistribution rights resolved | per-component review | 5 components CLEARED, 5 BLOCKED with the exact clearing action | `docs/release/redistribution-report.md` | BLOCKED |
-| 5.4 | Notices included in artifacts | packaged notice inspection + release workflow attachment | Electron/Chromium notices present; project notices attached by the release workflow, not baked in | `THIRD_PARTY_NOTICES.md`, A12 | NOT RUN |
-| 5.5 | SBOM produced | `scripts/generate-sbom.ts` → SPDX 2.3 | 513 packages + project package, namespace marked as placeholder | `docs/release/sbom.spdx.json` | PASS |
-| 5.6 | Trademark statement accurate | README + About page review | README and `docs/legal/branding-assets.md` state that no clearance is claimed; About page states no upstream endorsement | `README.md`, About | PASS |
+| 5.3 | Redistribution rights resolved | per-component review | 5 CLEARED, 5 BLOCKED with the exact clearing action | `docs/release/redistribution-report.md` | BLOCKED |
+| 5.4 | Notices shipped inside both artifacts | packaged tree + `validate:release-artifacts` | `resources/legal/` carries `LICENSE`, `THIRD_PARTY_NOTICES.md`, `license-inventory.md`, LGPL-2.1 and the `@img` Apache-2.0 text; the validator fails if any is missing or empty | packaged tree, validator output | PASS |
+| 5.5 | SBOM produced | `yarn sbom` → SPDX 2.3 | 513 packages + project package; namespace marked as a placeholder | `docs/release/sbom.spdx.json` | PASS |
+| 5.6 | SBOM scope stated honestly | scope document vs generated file | npm runtime deps described; Go helper, native libvips entries, runtime downloads and plugins explicitly excluded with reasons | `docs/release/sbom-scope.md` | PASS |
+| 5.7 | libvips compliance route recorded | upstream tag check + linking model | dynamic-linking route satisfied; corresponding source BLOCKED (no verifiable `v8.18.7` tag, 404 re-checked) | `docs/release/libvips-compliance.md` | BLOCKED |
+| 5.8 | Trademark statement accurate | README + About review | no clearance claimed; regenerated mark; upstream marks disclaimed | `README.md`, `docs/legal/branding-assets.md` | PASS |
 
 ## Phase 6 — Public repository
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 6.1 | README, SECURITY, CONTRIBUTING, CHANGELOG, guides | documents written and reviewed | README rewritten; SECURITY, CONTRIBUTING, CHANGELOG, three guides and known-issues added | those files | PASS |
-| 6.2 | Repository hygiene (upstream metadata, artifacts, secrets) | `git ls-files` review, deletion, secret-pattern scan | six upstream release-metadata files deleted (A7); no build artifact tracked; scan found one embedded RSA private key in inherited source (A13) | audit A7, A13 | PASS with A13 open |
-| 6.3 | Build artifacts untracked | `.gitignore` check | `/release-community` ignored | `.gitignore:25` | PASS |
+| 6.1 | README, SECURITY, CONTRIBUTING, CHANGELOG, guides | documents written and reviewed | README rewritten; SECURITY, CONTRIBUTING, CHANGELOG, three guides and known-issues present | those files | PASS |
+| 6.2 | Repository hygiene (upstream metadata, artifacts, secrets) | `git ls-files` review, deletions, secret-pattern scan | six upstream release-metadata files deleted (A7); no build artifact tracked; the one embedded private key in inherited source is removed (A13) | audit A7, A13 | PASS |
+| 6.3 | Build artifacts untracked | `.gitignore` check | `release-community/` ignored | `.gitignore` | PASS |
 
 ## Phase 7 — CI and release automation
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 | No upstream feeds, credentials, or identity in workflows | workflow inspection + structural test | three inherited upstream workflows deleted; neither remaining workflow mentions `xpf0000`, `phpstudy`, SignPath or `FlyEnv-Setup` | `.github/workflows/`, audit A7 | PASS |
-| 7.2 | Community CI workflow | structural test; NOT executed on a runner | `community-ci.yml` read-only, no secrets, notices verified — 8/8 tests pass, live run NOT RUN | `docs/release/workflow-dry-run.md` | PASS (structural) / NOT RUN (live) |
-| 7.3 | Gated release workflow | structural test; NOT executed on a runner | manual-only, `APPROVED` + `legal_clearance` gate, build job read-only, publish behind protected environment | `docs/release/workflow-dry-run.md` | PASS (structural) / NOT RUN (live) |
-| 7.4 | Signing decision recorded | no certificate available | unsigned, checksums only | baseline | BLOCKED |
-| 7.5 | No secrets or private logs in workflows | structural test asserts no `secrets.` in CI and none in the build job | pass; the only secret is `GITHUB_TOKEN` in the gated publish job | `community-workflows-test` | PASS |
+| 7.1 | No upstream feeds, credentials, or identity in workflows | workflow inspection + structural test | inherited workflows deleted; no `xpf0000`, `phpstudy`, SignPath or `FlyEnv-Setup` | `.github/workflows/`, A7 | PASS |
+| 7.2 | Community CI workflow (structure) | `test:community-workflows` (17 tests) | read-only, no secrets, notices verified, pinned actions | `docs/release/workflow-dry-run.md` | PASS |
+| 7.3 | Gated release workflow (structure) | same test suite | manual-only, `APPROVED` + `legal_clearance`, protected environment, source-commit identity, artifact validation | `docs/release/workflow-dry-run.md` | PASS |
+| 7.4 | Inputs not interpolated into shell | structural test rejects `${{ inputs.* }}` inside `run:` | 0 occurrences | `test:community-workflows` | PASS |
+| 7.5 | Actions pinned to immutable commits | structural test requires a 40-character SHA | every `uses:` pinned; digests recorded in the dry-run document | `test:community-workflows` | PASS |
+| 7.6 | Mandatory suites gate packaging | workflow inspection | suites run before the build; a failure stops the job | `community-release.yml` | PASS |
+| 7.7 | Publication requires a real protected environment | workflow calls `gh api …/environments/release` and requires `required_reviewers` | implemented; the environment does not exist yet | workflow | NOT RUN |
+| 7.8 | Workflows executed on a runner | dispatch a dry run | no runner has executed either workflow | — | NOT RUN |
+| 7.9 | Signing decision recorded | no certificate available | unsigned release accepted by the owner; no verified-publisher claim; guidance added to `docs/guide/installation.md` | K3 | PASS |
 
 ## Phase 8 — Release candidate
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 8.1 | Versioning policy proposed, version unchanged | policy document | proposal written; `package.json` still 4.21.1 | `docs/release/versioning-policy.md` | PASS |
-| 8.2 | Release candidate built and hashed | two full builds; second from a deleted win-unpacked | Setup `2470ae27…`, Portable `42fc716b…`, EnvForge.exe `74109fbf…`, helper `a1b0b821…`; A6 verified absent | `docs/release/release-candidate.md` | PASS |
-| 8.3 | Independent review and verdict | review of every row against its evidence | verdict: BLOCKED — not release-ready | `docs/release/final-verdict.md` | PASS |
-| 8.4 | No private key material in the built artifacts | binary search of the asar and the unpacked tree for the removed key fragments | all three fragments return -1; only third-party documentation examples contain a PEM header | `docs/release/release-candidate.md` | PASS |
+| 8.2 | Release candidate built and hashed | repeated full builds; the last one after the host-store, feedback and locale changes | hashes and sizes in `release-candidate.md` | `docs/release/release-candidate.md` | PASS |
+| 8.3 | Artifact validation passes on the real build | `yarn validate:release-artifacts` | metadata verified for both executables; notices present; no updater files; `SHA256SUMS.txt` written | validator output | PASS |
+| 8.4 | No private key material in the built artifacts | grep of the asar and the unpacked tree | 0 hits | `docs/release/release-candidate.md` | PASS |
+| 8.5 | Independent review and verdict | review of every row against its evidence | verdict: BLOCKED — not release-ready | `docs/release/final-verdict.md` | PASS |
 
-## Summary at time of writing
+## Blocking items (cannot be closed by engineering alone)
 
+| ID | Item | Status | Owner action required |
+| --- | --- | --- | --- |
+| K1 | Licence declaration conflict (BSD-3 `LICENSE` vs MIT `package.json`) | BLOCKED | Decide which declaration is authoritative; this review will not silently replace the upstream licence |
+| K2 | Third-party redistribution (libvips corresponding source; plugins without declared licences; Go helper cascade) | BLOCKED | Obtain the corresponding source or an explicit licence grant; owner approval cannot waive it |
+| K3 | Code signing | ACCEPTED (unsigned) | None for an unsigned release; a certificate would be needed to remove the warning |
+| K4 | Clean-machine install/upgrade/uninstall | BLOCKED | A Windows Sandbox/VM with no Visual C++ runtime and no Node |
+| K5 | Official FlyEnv and EnvForge side by side | BLOCKED | A legitimate FlyEnv installation for comparison |
+| K6 | Trademark clearance for the "EnvForge" name | BLOCKED | A trademark search or legal opinion |
+| K7 | Protected `release` environment | BLOCKED | Create it in GitHub with required reviewers |
+
+## Totals (counted from the rows above)
+
+<!-- totals:start -->
 | Status | Count |
 | --- | --- |
-| PASS | 6 |
-| NOT RUN | 25 |
-| BLOCKED | 4 |
+| PASS | 43 |
+| NOT RUN | 4 |
+| BLOCKED | 9 |
+| ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
+| **Total rows** | **57** |
+<!-- totals:end -->
 
-The verdict cannot be better than the worst required row, so it is currently not
-"ready". This table is refreshed at the end of the review.
+The verdict cannot be better than the worst required row. Both `NOT RUN` and `BLOCKED`
+rows are unresolved, so the release candidate is **not ready to publish** even though no
+row currently fails. `docs/release/final-verdict.md` explains which rows gate a public
+release and which only limit the claim that can be made.

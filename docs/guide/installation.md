@@ -16,8 +16,10 @@ Get-FileHash .\EnvForge-Community-Setup-4.21.1.exe -Algorithm SHA256
 
 Compare against the published value. A checksum proves the file is the one that was
 built; it does not prove who built it. These artifacts are **unsigned**, so Windows
-SmartScreen shows "Unknown publisher" the first time. Choose "More info" → "Run
-anyway" if, and only if, the checksum matches. Do not disable Defender, SmartScreen,
+SmartScreen may show an "Unknown publisher" warning the first time. It does not appear
+for every unsigned file; it depends on reputation and SmartScreen settings on your
+machine. If it does appear, choose "More info" → "Run anyway" only when the checksum
+matches. Do not disable Defender, SmartScreen,
 or UAC.
 
 ## Installing

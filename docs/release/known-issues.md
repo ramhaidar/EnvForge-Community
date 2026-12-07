@@ -10,7 +10,7 @@ certificate, or hardware that this review did not have.
 | --- | --- | --- | --- |
 | K1 | Repository licence is self-contradictory: `LICENSE` is BSD-3-Clause, `package.json` says MIT | every artifact ships with an ambiguous licence | BLOCKED — owner decision |
 | K2 | Third-party redistribution unresolved for libvips (LGPL), bundled plugins without declared licences, and the Go helper | a public release cannot be called legally cleared | BLOCKED — see `docs/release/redistribution-report.md` |
-| K3 | Artifacts are unsigned | SmartScreen warns "Unknown publisher"; checksums verify the file, not the publisher | BLOCKED — no certificate |
+| K3 | Artifacts are unsigned | SmartScreen may warn "Unknown publisher"; checksums verify the file, not the publisher | ACCEPTED - the owner accepts an unsigned initial release; no signing certificate exists, and no verified-publisher status is claimed. See `docs/guide/installation.md` |
 | K4 | Clean-machine installation is unverified | installation was only exercised on this review host | BLOCKED — no Sandbox/VM available |
 | K5 | Official/community side-by-side is unverified | no legitimate FlyEnv build available for the concurrency test | BLOCKED — a licensed install would unblock it |
 | K6 | Trademark clearance for "EnvForge" | none claimed; the name is used as an unregistered project name | BLOCKED — requires a legal opinion |

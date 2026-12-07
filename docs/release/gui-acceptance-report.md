@@ -58,3 +58,46 @@ coordinate clicks, and saved the screen region of the app window with
 the captured window belonged to the instance rooted at `D:\tmp\envforge-proxy\B dengan
 spasi\Copy – Uji\`, identified by its pid. Instance identity is therefore recorded by
 window pid, not by counting `EnvForge.exe` processes.
+
+## 2026-12-07, late — packaged re-verification after remediation
+
+Fresh portable build `4.21.1` launched from `D:\tmp\envforge-rc` with its own data root.
+Everything below was observed in the running application, not inferred from source.
+
+| Check | Method | Result |
+| --- | --- | --- |
+| Branding survives packaging | window title, taskbar icon, sidebar, About tab | "EnvForge Community", version 4.21.1, EnvForge mark, statement "based on FlyEnv; not endorsed by upstream" |
+| First-run onboarding | clicked "Apply and start" | module groups appeared (Console, Site, Web Server, Language & Runtime, Database, Cache, Other) |
+| Authorization prompt | UAC option chosen | the prompt explains that a protected hosts file write needs elevation; no helper install was required |
+| Legacy site list migration | seeded a legacy `host.json` (1537 B fixture) into `EnvForge-Community-Data/server/`, launched, inspected the file system | `host.json` became a version-2 envelope (850 B) containing both records, checksum recomputed and valid; a recovery copy `host.recovery-2026-12-07T21-56-21-901Z-49f06cbd.json` (1537 B) was written beside it |
+| Site page renders migrated data | opened Site | `http://legacy-alpha.test` with PHP 8.3; the second record is a Node project and the page defaults to the "PHP Projects" filter, which is existing behaviour, not data loss |
+| Auto Update setting | Settings tab | renders the "no update service" text for community builds; no switch is offered |
+| Feedback export | opened Send Message, typed a message, pressed OK | **defect found**: nothing was written and the toast said "Fail" |
+| Feedback export after the fix | same flow on the rebuilt package | report written to the Downloads folder, the full path shown in the message, the folder revealed; no submission is claimed anywhere in the flow |
+
+### The feedback defect and what changed
+
+The first packaged attempt used the inherited native save dialog plus a renderer file
+write. In the packaged build that path answered "Fail" and wrote nothing, which is
+exactly the class of failure a code review cannot see. The community branch now:
+
+- resolves the Downloads directory through the existing `app.getPath` bridge,
+- writes `envforge-feedback-<timestamp>.txt` with the existing strict `fs.writeFile`
+  bridge (it rejects instead of reporting a silent success),
+- shows the saved path, reveals the file, and never says the report was sent,
+- has no dependency on a native dialog or on main-process window state.
+
+`scripts/community-feedback-test.ts` (7 tests, registered in `test:community`) pins all
+of that: no `IPC.send` inside the community branch, no `showSaveDialog`, a local write, a
+`MessageError` on failure, the untouched upstream branch, the main-process refusal, and
+the per-locale message. A mutation that removes the write makes the suite fail.
+
+### Still not run against this build
+
+| Check | Why |
+| --- | --- |
+| Redis start/stop cycle | covered only by the earlier sweep; not repeated on this build |
+| Sharp compression and `node-pty` in the packaged UI | same |
+| Plugin install/remove from a community registry | needs a live registry and a crafted archive |
+| Per-service relocation for anything except Redis | see `portable-relocation.md` |
+| Installer install/upgrade/uninstall | no sandbox or VM; BLOCKED |

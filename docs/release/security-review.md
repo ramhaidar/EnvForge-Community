@@ -36,10 +36,11 @@ evidence either way; not a failure, but not a pass) · **FAIL** · **BLOCKED**.
 
 | Claim | Evidence | Verdict |
 | --- | --- | --- |
+| Local site data survives a corrupt or unreadable store | `HostFile.ts` copies original bytes to a unique `host.recovery-*.json`, writes a `recovery-required` marker, and `saveHostList` refuses to overwrite until recovery is authorised; the renderer surfaces the error instead of an empty list; 19 regression tests | PASS |
 | Secrets are encrypted at rest with the OS keystore | `src/main/Application.ts` uses `safeStorage.isEncryptionAvailable()` and `safeStorage.encryptString`/`decryptString` (DPAPI on Windows) for the plugin secret store | PASS |
 | No plaintext fallback was added by community work | the community diff contains no `secretProtect` implementation override; the default remains Electron `safeStorage` | PASS |
 | Secrets do not appear in logs or crash reports | `PluginManager` logs identifiers and versions, not tokens; no community change logs a secret | NOT VERIFIED (no automated check) |
-| Machine identifiers are not transmitted off-device by community code | upstream `licensesInit`/feedback calls to `api.one-env.com` exist in `src/fork/module/App/index.ts` (audit A11); `checkAppVersionUpdate` is gated but the licence/feedback paths were not proven unreachable | NOT VERIFIED — tracked as A11 |
+| Machine identifiers are not transmitted off-device by community code | `App.checkAppVersionUpdate` is gated by `shouldCheckForUpdates()`; `App.feedback` now rejects in community builds before any request is built, and the renderer writes a local file instead; `App.start()` has no call site. The remaining `licensesInit`/`licensesRequest` calls run only from the official-licence page the user opens. `test:community` asserts the community feedback branch presents no "submitted" message | PASS for feedback and updates; the official-licence calls remain reachable by design |
 
 ## 4. Privileged helper
 
@@ -74,7 +75,7 @@ evidence either way; not a failure, but not a pass) · **FAIL** · **BLOCKED**.
 1. **A11** — upstream licence/feedback calls in `src/fork/module/App/index.ts` are not proven unreachable in community builds. This is a privacy question, not a licence bypass; it must be resolved before publication because it sends a machine id to a third-party API.
 2. **A6** — a foreign `app-update.yml` ships inside `resources/`. Runtime gating makes it inert, but the rebuild must not carry it.
 3. **Hostile-archive handling** — plugin archives have checksum and provenance checks but no adversarial traversal fixture.
-4. **A13 — embedded RSA private key.** `src/fork/module/Host/HostFile.ts:17` contains a PEM private key that the client uses with `NodeRSA` to decrypt hosts-list payloads. Republishing the source discloses the key. Mitigation options are owner decisions: rotate the upstream key pair (breaks the upstream sync feature for both projects), drop the feature, or accept and document the disclosure. This review did not alter the key because rotating it silently would break a working feature without the owner's decision.
+4. **A13 - embedded RSA private key (remediated).** The inherited `src/fork/module/Host/HostFile.ts` contained an RSA private key used with `NodeRSA` to obfuscate the local site list. Since the matching public key shipped beside it, the scheme gave neither confidentiality nor authenticity. The private key and the `node-rsa` call are now removed; the public half is retained solely to decode legacy files (public exponent only - no secret), records from such files are validated as untrusted input, and the artifact scan returns -1 for every key fragment, and the packaged archive contains neither the key header nor `node_modules/node-rsa` (validator-enforced). See `docs/release/host-store-migration.md`.
 
 None of the first three is a licence-bypass or privilege-escalation defect. A13 is a
 key-disclosure issue in the inherited source, not a fork regression.
