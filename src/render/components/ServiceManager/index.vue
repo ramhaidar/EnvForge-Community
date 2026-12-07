@@ -207,6 +207,7 @@
               <el-button
                 link
                 :disabled="versionRunning"
+                :aria-label="I18nT('common.action.stop')"
                 class="status running"
                 :class="{ disabled: versionRunning }"
                 @click.stop="serviceDo('stop', scope.row)"
@@ -227,6 +228,7 @@
               <el-button
                 link
                 :disabled="versionRunning"
+                :aria-label="I18nT('common.action.start')"
                 class="status start"
                 :class="{
                   disabled: versionRunning || !scope.row.version,
