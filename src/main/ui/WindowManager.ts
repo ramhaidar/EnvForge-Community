@@ -12,6 +12,11 @@ import TrayManager from './TrayManager'
 import logger from '../core/Logger'
 import { createScaledPageOptions } from './PageOptions'
 import WindowPresentation from './WindowPresentation'
+import {
+  COMMUNITY_PRODUCT_NAME,
+  OFFICIAL_PRODUCT_NAME,
+  isCommunityBuild
+} from '@shared/community-data-path'
 
 const defaultBrowserOptions: BrowserWindowConstructorOptions = {
   titleBarStyle: 'hiddenInset',
@@ -133,11 +138,21 @@ export default class WindowManager extends EventEmitter {
       global.Server.Static!,
       'preload/preload.js'
     )
+    const community = isCommunityBuild(app.getPath('exe'), process.env, app.isPackaged)
+    const appTitle = community ? COMMUNITY_PRODUCT_NAME : OFFICIAL_PRODUCT_NAME
     window = new BrowserWindow({
       ...defaultBrowserOptions,
       ...pageOptions.attrs,
+      title: appTitle,
       icon: nativeImage.createFromPath(join(global.__static, '512x512.png'))
     })
+    if (community) {
+      window.setTitle(appTitle)
+      window.on('page-title-updated', (event) => {
+        event.preventDefault()
+        window.setTitle(appTitle)
+      })
+    }
     window.webContents.on('before-input-event', (event, input) => {
       if ((input.control || input.meta) && input.key.toLowerCase() === 'r') {
         event.preventDefault()

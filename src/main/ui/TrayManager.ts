@@ -1,6 +1,11 @@
 import { EventEmitter } from 'events'
 import { join } from 'path'
-import { Tray, nativeImage, screen, Menu, BrowserWindow, Display } from 'electron'
+import { Tray, nativeImage, screen, Menu, BrowserWindow, Display, app } from 'electron'
+import {
+  COMMUNITY_PRODUCT_NAME,
+  OFFICIAL_PRODUCT_NAME,
+  isCommunityBuild
+} from '@shared/community-data-path'
 import NativeImage = Electron.NativeImage
 import Rectangle = Electron.Rectangle
 import { isWindows } from '@shared/utils'
@@ -54,7 +59,11 @@ export default class TrayManager extends EventEmitter {
       .createFromPath(join(__static, 'run.png'))
       .resize({ width: size, height: size })
     this.tray = new Tray(this.normalIcon)
-    this.tray.setToolTip('FlyEnv')
+    this.tray.setToolTip(
+      isCommunityBuild(app.getPath('exe'), process.env, app.isPackaged)
+        ? COMMUNITY_PRODUCT_NAME
+        : OFFICIAL_PRODUCT_NAME
+    )
     this.onBlur = this.onBlur.bind(this)
   }
 
