@@ -85,3 +85,116 @@ test('source components use community branding helpers instead of hardcoded FlyE
   assert.match(hostEdit, /defaultTestHostPrefix/)
   assert.match(langRuntime, /applyCommunityBrandingToMessages/)
 })
+
+test('all real English MCP strings and nested toolDescriptions are branded only in community mode', () => {
+  const mcpEn = JSON.parse(readFileSync(resolve('src/lang/en/mcp.json'), 'utf8'))
+
+  const official = applyCommunityBrandingToMessages({ mcp: structuredClone(mcpEn) }, false)
+  assert.match(official.mcp.description, /FlyEnv/)
+  assert.match(official.mcp.autoStartTip, /FlyEnv/)
+  assert.match(official.mcp.allowRemoteTip, /FlyEnv/)
+  assert.match(official.mcp.allowRemoteWarning, /FlyEnv/)
+  assert.match(official.mcp.stdioConfigTip, /FlyEnv/)
+  assert.match(official.mcp.toolDescriptions.list_services, /FlyEnv/)
+
+  const community = applyCommunityBrandingToMessages({ mcp: structuredClone(mcpEn) }, true)
+  for (const key of [
+    'description',
+    'autoStartTip',
+    'allowRemoteTip',
+    'allowRemoteWarning',
+    'addToClientTip',
+    'stdioConfigTip'
+  ]) {
+    assert.doesNotMatch(
+      community.mcp[key],
+      /FlyEnv/,
+      `mcp.${key} should not contain FlyEnv in community mode`
+    )
+    assert.match(
+      community.mcp[key],
+      /EnvForge/,
+      `mcp.${key} should contain EnvForge branding in community mode`
+    )
+  }
+
+  const toolEntries = Object.entries(community.mcp.toolDescriptions as Record<string, string>)
+  assert.ok(toolEntries.length >= 18, 'expected all mcp.toolDescriptions entries to be present')
+  for (const [toolKey, description] of toolEntries) {
+    assert.doesNotMatch(
+      description,
+      /FlyEnv/,
+      `mcp.toolDescriptions.${toolKey} should not contain FlyEnv in community mode`
+    )
+    assert.match(
+      description,
+      /EnvForge/,
+      `mcp.toolDescriptions.${toolKey} should contain EnvForge branding in community mode`
+    )
+  }
+})
+
+test('audited English locale files preserve technical identifiers and upstream attribution while branding product identity', () => {
+  const loadEn = (name: string) =>
+    JSON.parse(readFileSync(resolve(`src/lang/en/${name}.json`), 'utf8'))
+
+  const payload = {
+    appLog: loadEn('appLog'),
+    base: loadEn('base'),
+    cron: loadEn('cron'),
+    mysql: loadEn('mysql'),
+    podman: loadEn('podman'),
+    service: loadEn('service'),
+    setup: loadEn('setup'),
+    versionmanager: loadEn('versionmanager')
+  }
+
+  const officialSnapshot = structuredClone(payload)
+  const official = applyCommunityBrandingToMessages(structuredClone(payload), false)
+  assert.deepEqual(official, officialSnapshot)
+
+  const community = applyCommunityBrandingToMessages(structuredClone(payload), true)
+
+  // Classification A: community product identity is branded
+  assert.match(community.base.helperBinaryMissing, /reinstall EnvForge Community/)
+  assert.match(community.base.dataDirectoryRecoveryFailed, /EnvForge Community could not restore/)
+  assert.match(community.base.versionDeleteManual, /managed by EnvForge Community/)
+  assert.equal(community.cron.flyenvTask, 'EnvForge Task')
+  assert.match(community.mysql.savePasswordTips, /stored in EnvForge Community/)
+  assert.match(community.podman.podmanErrorTips, /EnvForge Community cannot invoke it/)
+  assert.match(community.service.linuxFtpUnmanagedRoot, /EnvForge Community's managed service/)
+  assert.equal(community.service.setByApp, 'Environment variables set by EnvForge Community')
+  assert.equal(community.service.setByNoApp, 'Environment variables not set by EnvForge Community')
+  assert.match(community.setup.linuxHelperScope, /EnvForge Community's PID directory/)
+  assert.match(community.setup.windowsElevationMethodTips, /EnvForge Community runs them directly/)
+  assert.match(community.setup.windowsPrivilege.unselected, /EnvForge Community will ask/)
+  assert.equal(
+    community.setup.windowsPrivilege.operations.ensureFlyEnvDataDirectory,
+    'Restore EnvForge Community data directory permissions'
+  )
+  assert.equal(
+    community.setup.windowsPrivilege.operations.setAutoStartWin,
+    'Update EnvForge Community startup'
+  )
+  assert.match(community.versionmanager.brewErrorTips, /EnvForge Community cannot call them/)
+  assert.match(community.versionmanager.brewUpgradeImpact, /outside EnvForge Community/)
+
+  // Classification B & C: upstream URLs, helper binary names, and internal keys remain unchanged
+  assert.match(community.appLog.processListFail, /FlyEnv Helper/)
+  assert.match(community.base.needInstallHelperTips, /FlyEnv Helper/)
+  assert.match(community.base.helperBinaryMissing, /^FlyEnv Helper is missing\./)
+  assert.equal(community.setup.flyenvHelper, 'Fix FlyEnv Helper')
+  assert.equal(community.setup.flyenvHelperFixSuccess, 'FlyEnv Helper Fixed Successfully')
+  assert.match(community.setup.flyenvHelperInstallFailTips, /FlyEnv helper installation failed/)
+  assert.equal(community.setup.windowsPrivilege.operations.shellRuntime, 'Install the FlyEnv PowerShell script')
+  assert.match(community.versionmanager.noBrewFound, /https:\/\/flyenv\.com\/guide\//)
+  assert.ok('flyenvTask' in community.cron)
+  assert.ok('ensureFlyEnvDataDirectory' in community.setup.windowsPrivilege.operations)
+  assert.ok('setAutoStartWin' in community.setup.windowsPrivilege.operations)
+
+  // About attribution & license metadata remain intact
+  const aboutVue = readFileSync(resolve('src/render/components/About/index.vue'), 'utf8')
+  assert.match(aboutVue, /EnvForge Community — based on FlyEnv; not endorsed by upstream\./)
+  const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
+  assert.equal(pkg.license, 'MIT')
+})
