@@ -52,10 +52,16 @@ corruption and casual edits; it is **not** a signature and must not be described
 What is unaffected: local sites, virtual-host generation, hosts-file management and SSL
 all read the same exported functions as before.
 
-Remaining limitation: a `host.json` written by an older build is encrypted with the
-removed key and cannot be opened. It is preserved as `host.back.json` and the app reports
-the situation; the user re-creates the entries in the UI. This is documented in
-`docs/release/known-issues.md`.
+Legacy files stay readable: reading an upstream-encrypted `host.json` only needs the
+*public* exponent, so the public half is retained and used to decode such a file once,
+validate every record as untrusted input, and rewrite it in the current format. It is
+not an authentication mechanism and grants nothing. The private half is not in the
+source, the build or the artifacts. Details and downgrade rules:
+`docs/release/host-store-migration.md`.
+
+A file that cannot be read is copied to a unique `host.recovery-*.json`, a
+`host.json.recovery-required` marker blocks further saves, and the UI reports the
+problem instead of showing an empty site list.
 
 ### Upstream feedback submission (disabled)
 

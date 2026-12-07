@@ -1,0 +1,28 @@
+[
+  {
+    "id": 7,
+    "name": "plain-array.test",
+    "alias": "",
+    "type": "php",
+    "envFile": "",
+    "useSSL": false,
+    "autoSSL": false,
+    "ssl": {
+      "cert": "",
+      "key": ""
+    },
+    "port": {
+      "nginx": 80,
+      "nginx_ssl": 443,
+      "apache": 80,
+      "apache_ssl": 443,
+      "caddy": 80,
+      "caddy_ssl": 443
+    },
+    "nginx": {
+      "rewrite": ""
+    },
+    "url": "http://plain-array.test",
+    "root": "D:\\sites\\plain-array"
+  }
+]

@@ -61,13 +61,20 @@ export class Host extends Base {
 
   hostList() {
     return new ForkPromise(async (resolve) => {
-      let host: AppHost[] = []
       try {
-        host = await fetchHostList()
-      } catch {}
-      resolve({
-        host
-      })
+        const host = await fetchHostList()
+        resolve({ host })
+      } catch (e: any) {
+        // Never report an unreadable store as an empty site list: the caller must not
+        // treat "could not read" as "there are no sites" and overwrite it.
+        resolve({
+          hostError: {
+            code: e?.code ?? 'HOST_STORE_CORRUPT',
+            message: `${e?.message ?? e}`,
+            recoveryFile: e?.recoveryFile ?? ''
+          }
+        })
+      }
     })
   }
 

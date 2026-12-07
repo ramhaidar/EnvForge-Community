@@ -254,7 +254,14 @@ export const AppStore = defineStore('app', {
         IPC.send('app-fork:host', 'hostList').then((key: string, res: any) => {
           IPC.off(key)
           if (res?.code === 0) {
-            if (res?.data?.hostBackFile) {
+            if (res?.data?.hostError) {
+              MessageError(
+                `${I18nT('base.hostParseErr')}: ${res?.data?.hostError?.message ?? ''}`
+              )
+              if (res?.data?.hostError?.recoveryFile) {
+                shell.showItemInFolder(res?.data?.hostError?.recoveryFile)
+              }
+            } else if (res?.data?.hostBackFile) {
               MessageError(I18nT('base.hostParseErr'))
               shell.showItemInFolder(res?.data?.hostBackFile)
             } else if (res?.data?.host) {

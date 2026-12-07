@@ -25,7 +25,7 @@ certificate, or hardware that this review did not have.
 | K10 | Plugin archives have no adversarial path-traversal fixture | extraction hardening is untested against a hostile archive | NOT VERIFIED |
 | K11 | No GUI acceptance sweep of every module was executed in this review | module navigation is unverified beyond launch and the onboarding dialog | NOT RUN |
 | K12 | The packaged output still carries a foreign `resources/app-update.yml` | inert at runtime because update checks are disabled, but it must not ship | OPEN — verify the rebuilt candidate |
-| K13 | A `host.json` written by an older build is encrypted with a key this build no longer contains | the site list is preserved as `host.back.json` but is not loaded; the entries must be re-created | ACCEPTED - documented limitation of removing the compromised key |
+| K13 | Downgrading to a build that predates the v2 store | the older build cannot read the migrated `host.json`; the pre-migration bytes are kept in `host.recovery-*.json` | MITIGATED - documented in `host-store-migration.md`; keep the recovery file before downgrading |
 ## Notes that look like bugs but are not
 
 - `flyenv-helper.exe`, `FlyEnv-Root-CA`, `flyenv.sh`, and `.flyenv.dir` keep upstream
