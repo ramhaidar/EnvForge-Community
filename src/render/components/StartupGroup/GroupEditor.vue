@@ -189,6 +189,7 @@
   import { MessageWarning } from '@/util/Element'
   import { StartupGroup } from './class/StartupGroup'
   import { StartupGroupManager } from './class/StartupGroupManager'
+  import { validateStartupGroupDraft } from './validation'
   import type { StartupGroupCandidateData, StartupGroupDraft, StartupGroupItem } from './type'
 
   const props = defineProps<{
@@ -396,9 +397,15 @@
   }
 
   const save = async () => {
-    if (!draft.name.trim()) {
+    const validationError = validateStartupGroupDraft(draft)
+    if (validationError === 'name-required') {
       MessageWarning(I18nT('common.startupGroup.nameRequired'))
       step.value = 0
+      return
+    }
+    if (validationError === 'members-required') {
+      MessageWarning(I18nT('common.startupGroup.membersRequired'))
+      step.value = 1
       return
     }
     saving.value = true
