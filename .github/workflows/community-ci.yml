@@ -1,0 +1,58 @@
+name: Community CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Read-only by construction: this workflow never needs to write to the repository,
+# and pull requests from forks must not be able to reach any secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: community-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  notices:
+    name: Required notices present
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check licence and notice files
+        run: |
+          set -eu
+          for file in LICENSE THIRD_PARTY_NOTICES.md docs/release/license-inventory.md docs/release/sbom.spdx.json; do
+            if [ ! -f "$file" ]; then
+              echo "::error file=$file::required notice file is missing"
+              exit 1
+            fi
+          done
+          grep -q "BSD 3-Clause" LICENSE
+
+  test:
+    name: Windows tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: yarn
+      - name: Enable yarn
+        run: corepack enable
+      - name: Install dependencies
+        run: yarn install --immutable
+      - name: Community policy and branding
+        run: yarn test:community
+      - name: Plugin policy and archive admission
+        run: yarn test:plugin-policy
+      - name: Branding assets
+        run: yarn test:community-branding-assets
+      - name: Windows regression sweep
+        run: |
+          yarn tsx --test scripts/renderer-operation-boundaries-test.ts
+          yarn tsx --test scripts/startup-documents-test.ts
+          yarn tsx --test scripts/shell-init-test.ts
+          yarn tsx --test scripts/helper-contract-check.ts
+          yarn tsx --test scripts/helper-version-sync-test.ts

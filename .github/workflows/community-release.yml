@@ -1,0 +1,125 @@
+name: Community Release
+
+# Manual trigger only. Nothing here runs on push or on a tag, so a merged commit can
+# never publish a release by accident.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (must match package.json)'
+        required: true
+        type: string
+      owner_approval:
+        description: 'Type APPROVED to confirm the owner authorised this publication'
+        required: true
+        type: string
+      legal_clearance:
+        description: 'Confirm the licence and redistribution questions are cleared or explicitly accepted'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Approval gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require explicit owner approval and legal clearance
+        run: |
+          set -eu
+          if [ "${{ inputs.owner_approval }}" != "APPROVED" ]; then
+            echo "::error::owner_approval must be the literal string APPROVED"
+            exit 1
+          fi
+          if [ "${{ inputs.legal_clearance }}" != "true" ]; then
+            echo "::error::legal_clearance must be true before a public release"
+            exit 1
+          fi
+
+  build:
+    name: Build unsigned Windows artifacts
+    needs: guard
+    runs-on: windows-latest
+    # No write scope and no signing identity: this job can only produce artifacts.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: yarn
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+      - name: Enable yarn
+        run: corepack enable
+      - name: Check version matches package.json
+        shell: bash
+        run: |
+          set -eu
+          declared=$(node -p "require('./package.json').version")
+          if [ "$declared" != "${{ inputs.version }}" ]; then
+            echo "::error::input version ${{ inputs.version }} does not match package.json $declared"
+            exit 1
+          fi
+      - name: Install dependencies
+        run: yarn install --immutable
+      - name: Build installer and portable exe
+        run: yarn build:win:community
+      - name: Checksums
+        shell: bash
+        run: |
+          set -eu
+          cd release-community
+          sha256sum ./*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Collect notices alongside the artifacts
+        shell: bash
+        run: |
+          set -eu
+          cp LICENSE THIRD_PARTY_NOTICES.md release-community/
+          cp docs/release/license-inventory.md docs/release/sbom.spdx.json release-community/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: envforge-windows-unsigned
+          path: |
+            release-community/*.exe
+            release-community/SHA256SUMS.txt
+            release-community/LICENSE
+            release-community/THIRD_PARTY_NOTICES.md
+            release-community/license-inventory.md
+            release-community/sbom.spdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    name: Publish release (gated)
+    needs: [guard, build]
+    runs-on: ubuntu-latest
+    # `release` must be configured as a protected environment with required reviewers:
+    # that is the second, human gate before any write happens.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: envforge-windows-unsigned
+          path: artifacts
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          gh release create "v${{ inputs.version }}" \
+            artifacts/*.exe artifacts/SHA256SUMS.txt \
+            artifacts/LICENSE artifacts/THIRD_PARTY_NOTICES.md \
+            --title "EnvForge Community ${{ inputs.version }}" \
+            --notes "Unsigned Windows build. Verify SHA256SUMS.txt before running. Known issues: docs/release/known-issues.md in the repository." \
+            --verify-tag

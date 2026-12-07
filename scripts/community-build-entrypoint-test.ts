@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = join(import.meta.dirname, '..')
@@ -16,8 +16,20 @@ test('all Windows build entrypoints refuse official identity for community sourc
   assert.notEqual(community.default.appId, 'phpstudy.xpfme.com')
 })
 
-test('Windows CI refuses to package or upload modified community source as FlyEnv', () => {
-  const workflow = read('.github/workflows/windows-version-build.yml')
-  assert.match(workflow, /Community fork cannot use the official FlyEnv release workflow/)
-  assert.match(workflow, /if:\s+false/)
+test('no official FlyEnv release workflow remains, and community release stays manual', () => {
+  // The upstream Windows/macOS/Linux release workflows were removed: they packaged
+  // official FlyEnv artifacts and depended on upstream signing and secrets. The guard
+  // that they refused community source is therefore obsolete; what must hold now is
+  // that no such workflow exists and that releasing is manual and gated.
+  for (const removed of [
+    '.github/workflows/windows-version-build.yml',
+    '.github/workflows/macos-version-build.yml',
+    '.github/workflows/linux-version-build.yml'
+  ]) {
+    assert.equal(existsSync(join(root, removed)), false, `${removed} must stay deleted`)
+  }
+  const release = read('.github/workflows/community-release.yml')
+  assert.match(release, /^\s*workflow_dispatch:/m)
+  assert.doesNotMatch(release, /^\s*push:/m)
+  assert.match(release, /APPROVED/)
 })
