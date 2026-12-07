@@ -31,6 +31,7 @@ async function paths(
           if (home instanceof Error) throw home
           return home
         }
+        if (name === 'exe') return 'C:\\EnvForge\\EnvForge.exe'
         if (documents instanceof Error) throw documents
         return documents
       }
@@ -49,6 +50,9 @@ async function paths(
       return creation
     },
     mkdirp: async () => {},
+    process: { env: {} },
+    admitsPluginRuntimeSmoke: () => false,
+    isCommunityBuild: () => false,
     console: { warn: (...args: unknown[]) => warnings.push(args) }
   })
   runInContext(pathCode, context)

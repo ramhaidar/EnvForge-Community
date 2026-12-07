@@ -60,7 +60,7 @@ async function fixture(macOS: boolean) {
   return { root, home, init: () => context.initFlyEnvSH() }
 }
 
-const sourceLine = /source "[^"]+shell\/flyenv\.sh"/
+const sourceLine = /source "[^"]+[\\/]+shell[\\/]+flyenv\.sh"/
 const sourceLines = new RegExp(sourceLine, 'g')
 
 {
