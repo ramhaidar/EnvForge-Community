@@ -2,13 +2,13 @@ import { reactive } from 'vue'
 import { MessageError, MessageSuccess } from '@/util/Element'
 import { I18nT } from '@lang/index'
 import IPC from '@/util/IPC'
-import { app, fs as nodeFs } from '@/util/NodeFn'
+import { app, fs as nodeFs, shell } from '@/util/NodeFn'
 import { isCommunityEdition } from '@shared/build-edition'
 
 /**
  * Community builds never post feedback to the upstream FlyEnv API. The report is
- * written to a file the user chooses, and the UI says so instead of claiming a
- * submission that did not happen.
+ * written to a local file, and the UI says so instead of claiming a submission that
+ * did not happen.
  */
 const buildLocalReport = (data: {
   email: string
@@ -81,18 +81,15 @@ export const FeedbackStore = reactive({
 
       if (isCommunityEdition()) {
         try {
-          const saved = await app.showSaveDialog({
-            title: I18nT('feedback.saveReportTitle'),
-            defaultPath: `envforge-feedback-${Date.now()}.txt`,
-            filters: [{ name: 'Text', extensions: ['txt'] }]
-          })
-          if (!saved || saved.canceled || !saved.filePath) {
-            this.loading = false
-            reject(new Error('Cancel'))
-            return
-          }
-          await nodeFs.writeFile(saved.filePath, buildLocalReport(data))
-          MessageSuccess(I18nT('feedback.savedLocally'))
+          // No native save dialog: it depends on main-process window state that a
+          // packaged build can fail to provide, and a failed dialog looked like a failed
+          // export. The report goes to the user's Downloads folder, the exact path is
+          // shown, and the folder is revealed so the file is easy to find.
+          const dir = await app.getPath('downloads')
+          const file = `${dir}/envforge-feedback-${Date.now()}.txt`
+          await nodeFs.writeFile(file, buildLocalReport(data))
+          MessageSuccess(`${I18nT('feedback.savedLocally')} ${file}`)
+          shell.showItemInFolder(file)
           resolve(true)
         } catch (e) {
           MessageError(I18nT('base.fail'))
