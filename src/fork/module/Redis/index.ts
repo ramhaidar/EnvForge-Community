@@ -27,6 +27,7 @@ import TaskQueue from '../../TaskQueue'
 import { isWindows, pathFixedToUnix } from '@shared/utils'
 import { ProcessListSearch } from '@shared/Process.win'
 import { RedisCommanderRuntime, type RedisCommanderOpenResult } from './RedisCommander'
+import { isWindowsRedisOwnedProcess, redisWindowsAppConfName } from './RedisProcessOwnership'
 
 class Redis extends Base {
   private _redisCommanderRuntime?: RedisCommanderRuntime
@@ -150,7 +151,13 @@ class Redis extends Base {
       // 与 Base/PHP 共用权限树停止；相对配置路径的根由实际可执行路径确认。
       // 不再通过 PATH 拼 taskkill 或吞取消/执行失败，确认真实退出才报告成功。
       const modulePidBefore = existsSync(this.pidPath) ? await this.readPidFromFile() : ''
-      const targets = await this.windowsServiceTargets(version)
+      const appConfName = redisWindowsAppConfName(
+        version?.version,
+        Boolean((global.Server as any).isCommunity)
+      )
+      const targets = await this.windowsServiceTargets(version, [appConfName], (item) =>
+        isWindowsRedisOwnedProcess(item, appConfName)
+      )
       const arr = targets.pids
       // 原树退出确认和文件清理复用共享的最终列表，避免同一停止再开 CIM。
       const finalList = await this.stopWindowsServiceProcesses(arr, targets.list)
@@ -186,7 +193,10 @@ class Redis extends Base {
         const v = version?.version?.split('.')?.[0] ?? ''
         const confName = `redis-${v}.conf`
         const conf = join(global.Server.RedisDir!, confName)
-        const appConfName = `pws-app-redis-${v}.conf`
+        const appConfName = redisWindowsAppConfName(
+          version?.version,
+          Boolean((global.Server as any).isCommunity)
+        )
         const runConf = join(baseDir, appConfName)
         await copyFile(conf, runConf)
 
