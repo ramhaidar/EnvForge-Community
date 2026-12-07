@@ -1,5 +1,9 @@
 # Follow-up Acceptance Matrix
 
+> Superseded: `docs/release/release-acceptance-matrix.md` is the single
+> authoritative acceptance record. The rows below are the historical evidence for
+> the items they cover and are not maintained independently.
+
 | ID | Area | Scenario | Expected result | Evidence |
 |---|---|---|---|---|
 | PLUG-01 | Provenance | Official install request while official registry is down and community registry has identical entry | Fails; no community artifact download | PluginManager test |

@@ -1,5 +1,9 @@
 # Release Gates — Follow-up Remediation
 
+> Superseded: `docs/release/release-acceptance-matrix.md` is the single
+> authoritative acceptance record. This file keeps the remediation notes and
+> runtime evidence it accumulated; the checkboxes below are not the release gate.
+
 **Status at review:** Private testing only. Public distribution is not cleared.
 
 Runtime finalization evidence (2026-12-07):

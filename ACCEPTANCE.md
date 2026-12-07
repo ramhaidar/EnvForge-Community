@@ -1,5 +1,9 @@
 # Acceptance checklist
 
+> Superseded: `docs/release/release-acceptance-matrix.md` is the single
+> authoritative acceptance record. The rows below are the historical evidence for
+> the items they cover and are not maintained independently.
+
 | ID | Evidence required | Status (2026-12-07) |
 |---|---|---|
 | S1 | Both phases produce atomic JSON containing real complete path set and correct run/phase; no stdout dependency | PASS |
