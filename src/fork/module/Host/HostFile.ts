@@ -1,79 +1,115 @@
 import { join } from 'path'
 import type { AppHost } from '@shared/app'
 import { existsSync } from 'fs'
+import { createHash } from 'node:crypto'
 import { readFile, writeFile } from '../../Fn'
-import { createRequire } from 'node:module'
-const require = createRequire(import.meta.url)
 
-const NodeRSA = require('node-rsa')
+/**
+ * Local site list (`host.json`).
+ *
+ * The upstream implementation obfuscated this file with `node-rsa`, encrypting with a
+ * private key that shipped inside the application and decrypting with the matching
+ * public key. Both halves were in the client, so the scheme provided no confidentiality
+ * and no authenticity: anyone holding the published source could produce a file the
+ * app accepted. The private key has therefore been removed from this fork rather than
+ * carried into a public release.
+ *
+ * The file is now plain JSON with a SHA-256 checksum of the site list, which detects
+ * accidental corruption and casual edits without pretending to be a signature. Files
+ * written by an older build cannot be decrypted without the removed key; they are
+ * preserved as `host.back.json` and the app reports the situation instead of silently
+ * discarding the user's site list.
+ */
 
-const RSAPublickKey = `-----BEGIN PUBLIC KEY-----
-MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDOfO7Yt4oeDdrK5/maLWE0MjP5
-xVe/YNYFmfX95IlJ5EHwGSgtxrwX3cDr12UPmVYRYy8acOfHjYG6jbd/0s/1VpPQ
-A5BspwCNHG0uc2xoaqyeOl1XAjIpcK2FU8n3Aph8ZowV6BmQyYi/NT6QRrsWI6Q6
-nxhT1GP88r4zyT2EzwIDAQAB
------END PUBLIC KEY-----
-`
-const RSAPrivateKey = `-----BEGIN RSA PRIVATE KEY-----
-MIICXQIBAAKBgQDOfO7Yt4oeDdrK5/maLWE0MjP5xVe/YNYFmfX95IlJ5EHwGSgt
-xrwX3cDr12UPmVYRYy8acOfHjYG6jbd/0s/1VpPQA5BspwCNHG0uc2xoaqyeOl1X
-AjIpcK2FU8n3Aph8ZowV6BmQyYi/NT6QRrsWI6Q6nxhT1GP88r4zyT2EzwIDAQAB
-AoGABKYcbIWpVubh86qIXJfD9fxhXjC6uoTQHL0sJCS2kJLShzjRxkIQrwrfko+9
-Zz4BCZAtmc9L8Jq3fn89T+PrqaR9CpXviA1wS89XoWbz4IOgGLxNwPXqKL+fQzuS
-LtovHK/QuIvPxOfvzpgH+dFfOlUD3Mp3qPIm9SdlWSrojEUCQQD8XT4lRX+hrdl8
-IPkfxxMz7YHz1mpTk68iPpkyjpm5jxBe6pPkm/nuD9RorBv8Rwg4z6LUYHOTnUG4
-YwelPnitAkEA0XZ963VZSlDWNyquJ8ncSJkNHIqyGLGfCiiuC6VMvTOa4zY4ynDi
-0JdyrZcUBkJ8DEhDwqi1sPYLPLKxQfl26wJBAN1GCHJ3sIQbwgDzjFwPmkfCrVoW
-m53ydPHqvzq0DBfGWA1RUyF0nbzdxlmM5vDZe10MufHLLCu3C+PXeOGrl/UCQQCu
-ZtFrRhblWK8z2baN7HYcgEq5dAXbp7C6/aoEikp90kTpX9EjRaCkeyUBwiPrHlo4
-w8afgmddg09R55rNSs+nAkBEPnQ516OIQR4iXiECJsXH5VNWmVUX/c0OIj5AXUo1
-z5MAQJ18Womv0CVnMZoDkn80JVA2qnOwsD/K6GSkFxJJ
------END RSA PRIVATE KEY-----
-`
+export const HOST_STORE_VERSION = 2
 
-export const fetchHostList = async () => {
-  const hostfile = join(global.Server.BaseDir!, 'host.json')
-  let hostList: Array<AppHost> = []
-  if (existsSync(hostfile)) {
-    let content = (await readFile(hostfile, 'utf-8')).trim()
-    if (content.length === 0) {
-      return hostList
-    }
-    console.log('fetchHostList content: ', content.startsWith('['), content.endsWith(']'))
-    if (content.startsWith('[') && content.endsWith(']')) {
-      const key = new NodeRSA(RSAPrivateKey)
-      const c = key.encryptPrivate(content, 'base64')
-      console.log('fetchHostList ccc: ', c)
-      await writeFile(hostfile, c)
-    } else {
-      const key = new NodeRSA(RSAPublickKey)
-      try {
-        content = key.decryptPublic(content, 'utf8')
-      } catch {}
-    }
+type HostStoreEnvelope = {
+  version: number
+  hosts: Array<AppHost>
+  sha256: string
+}
+
+const checksum = (hosts: Array<AppHost>): string =>
+  createHash('sha256').update(JSON.stringify(hosts)).digest('hex')
+
+const baseDir = (): string => global.Server.BaseDir!
+
+const hostFilePath = (): string => join(baseDir(), 'host.json')
+
+const backupFilePath = (): string => join(baseDir(), 'host.back.json')
+
+const backup = async (content: string): Promise<void> => {
+  await writeFile(backupFilePath(), content)
+}
+
+export const fetchHostList = async (): Promise<Array<AppHost>> => {
+  const hostfile = hostFilePath()
+  if (!existsSync(hostfile)) {
+    return []
+  }
+  const content = (await readFile(hostfile, 'utf-8')).trim()
+  if (content.length === 0) {
+    return []
+  }
+
+  // Plain JSON array: the oldest format, still readable and rewritten as v2 on save.
+  if (content.startsWith('[') && content.endsWith(']')) {
     try {
-      hostList = JSON.parse(content)
+      return JSON.parse(content) as Array<AppHost>
     } catch (e) {
-      console.log(e)
-      if (content.length > 0) {
-        const hostBackFile = join(global.Server.BaseDir!, 'host.back.json')
-        await writeFile(hostBackFile, content)
-      }
+      await backup(content)
       throw e
     }
   }
-  return hostList
+
+  // Current format.
+  if (content.startsWith('{')) {
+    let envelope: HostStoreEnvelope
+    try {
+      envelope = JSON.parse(content) as HostStoreEnvelope
+    } catch (e) {
+      await backup(content)
+      throw e
+    }
+    if (envelope.version !== HOST_STORE_VERSION || !Array.isArray(envelope.hosts)) {
+      await backup(content)
+      throw new Error(
+        `Unrecognised host.json format (version ${String(envelope.version)}). ` +
+          'The original file was copied to host.back.json.'
+      )
+    }
+    const actual = checksum(envelope.hosts)
+    if (actual !== envelope.sha256) {
+      await backup(content)
+      throw new Error(
+        'host.json failed its integrity check and was not loaded. ' +
+          'The original file was copied to host.back.json.'
+      )
+    }
+    return envelope.hosts
+  }
+
+  // Legacy encrypted store written by a build that shipped the RSA key. The key is gone
+  // by design, so this data cannot be opened here. Preserve it and say so.
+  await backup(content)
+  throw new Error(
+    'host.json was written by an older build that encrypted the site list with a key ' +
+      'this build does not contain. The file was preserved as host.back.json; ' +
+      're-create the site entries in the UI.'
+  )
 }
 
-export const saveHostList = async (list: any) => {
-  const hostfile = join(global.Server.BaseDir!, 'host.json')
+export const saveHostList = async (list: any): Promise<void> => {
   list.forEach((h: any) => {
     if (!h.type) {
       h.type = 'php'
     }
   })
-  let content = JSON.stringify(list)
-  const key = new NodeRSA(RSAPrivateKey)
-  content = key.encryptPrivate(content, 'base64')
-  await writeFile(hostfile, content)
+  const hosts = list as Array<AppHost>
+  const envelope: HostStoreEnvelope = {
+    version: HOST_STORE_VERSION,
+    hosts,
+    sha256: checksum(hosts)
+  }
+  await writeFile(hostFilePath(), JSON.stringify(envelope))
 }
