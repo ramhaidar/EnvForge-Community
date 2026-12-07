@@ -114,7 +114,7 @@ test('the release version is validated against an explicit supported format', ()
   assert.match(text, /grep -Eq "\$\{SUPPORTED_VERSION_REGEX\}"/)
 })
 
-test('CI is read-only, secret-free, linted and installs immutably', () => {
+test('CI is read-only, secret-free, linted and installs from the locked tree', () => {
   const { text, doc } = load('community-ci.yml')
   assert.equal(doc.permissions?.contents, 'read')
   assert.doesNotMatch(text, /secrets\./, 'CI must not use repository secrets')
@@ -131,7 +131,7 @@ test('CI is read-only, secret-free, linted and installs immutably', () => {
 
 test('the toolchain is provisioned before Yarn is used', () => {
   const { text, doc } = load('community-release.yml')
-  const installIndex = text.indexOf('yarn install --immutable')
+  const installIndex = text.indexOf('yarn install --frozen-lockfile')
   const corepackIndex = text.indexOf('corepack enable')
   assert.ok(corepackIndex > 0, 'corepack must be provisioned')
   assert.ok(installIndex > corepackIndex, 'corepack must come before the install')

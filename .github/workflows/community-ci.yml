@@ -71,7 +71,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       # The Yarn cache is deliberately not configured: setup-node's cache step runs yarn
       # before Corepack has made it available. Corepack first, then Yarn, then the
-      # immutable install.
+      # frozen-lockfile install (Yarn Classic has no --immutable).
       - name: Provision Corepack and the pinned Yarn
         shell: bash
         run: |
@@ -82,8 +82,8 @@ jobs:
           corepack enable
           corepack prepare "yarn@${YARN_VERSION}" --activate
           yarn --version
-      - name: Install dependencies immutably
-        run: yarn install --immutable
+      - name: Install dependencies from the locked tree
+        run: yarn install --frozen-lockfile
       - name: Confirm the install did not change the lockfile or Electron
         shell: bash
         run: |

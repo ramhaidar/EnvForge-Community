@@ -172,8 +172,11 @@ jobs:
           set -eu
           node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='${EXPECTED_ELECTRON}'){console.error('unexpected electron '+e);process.exit(1)}"
 
-      - name: Install dependencies immutably
-        run: yarn install --immutable
+      # Yarn Classic has no immutable-install flag (that is Yarn Berry syntax and aborts);
+      # --frozen-lockfile is the Classic equivalent, and the next step also proves the
+      # lockfile did not move.
+      - name: Install dependencies from the locked tree
+        run: yarn install --frozen-lockfile
 
       - name: Confirm the install changed neither the lockfile nor Electron
         shell: bash
