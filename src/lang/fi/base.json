@@ -103,5 +103,6 @@
   "versionDeleteManual": "Avaa kansio napsauttamalla OK ja poista se käsin. Pakotettu poisto on käytettävissä vain FlyEnvin hallitsemille hakemistoille.",
   "forceDeleteWarning": "Tämä poistaa alla olevan hakemiston sekä kaikki sen tiedostot, alikansiot ja tiedot pysyvästi. Se ei poista vain linkkiä tai luettelon merkintää. Toimintoa ei voi kumota.",
   "forceDeleteInput": "Vahvista poisto kirjoittamalla täsmälleen Force Delete:",
-  "versionDeletedRefreshFailed": "Hakemisto poistettiin, mutta versioluettelon päivitys tai metatietojen tyhjentäminen epäonnistui."
+  "versionDeletedRefreshFailed": "Hakemisto poistettiin, mutta versioluettelon päivitys tai metatietojen tyhjentäminen epäonnistui.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

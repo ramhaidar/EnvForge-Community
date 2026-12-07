@@ -103,5 +103,6 @@
   "versionDeleteManual": "Fare clic su OK per aprire la cartella ed eliminarla manualmente. La rimozione forzata è disponibile solo per le directory gestite da FlyEnv.",
   "forceDeleteWarning": "Questa operazione elimina definitivamente la directory seguente e tutti i file, le sottocartelle e i dati al suo interno. Non rimuove solo un collegamento o una voce di elenco. Non può essere annullata.",
   "forceDeleteInput": "Digitare esattamente Force Delete per confermare:",
-  "versionDeletedRefreshFailed": "La directory è stata eliminata, ma non è stato possibile aggiornare le versioni o cancellare i relativi metadati."
+  "versionDeletedRefreshFailed": "La directory è stata eliminata, ma non è stato possibile aggiornare le versioni o cancellare i relativi metadati.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

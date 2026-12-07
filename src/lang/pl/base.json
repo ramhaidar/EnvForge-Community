@@ -103,5 +103,6 @@
   "versionDeleteManual": "Kliknij OK, aby otworzyć folder i usunąć go ręcznie. Wymuszone usuwanie jest dostępne tylko dla katalogów zarządzanych przez FlyEnv.",
   "forceDeleteWarning": "Spowoduje to trwałe usunięcie poniższego katalogu oraz wszystkich jego plików, podfolderów i danych. Nie jest to jedynie usunięcie łącza lub wpisu z listy. Tej operacji nie można cofnąć.",
   "forceDeleteInput": "Wpisz dokładnie Force Delete, aby potwierdzić usunięcie:",
-  "versionDeletedRefreshFailed": "Katalog został usunięty, ale odświeżenie listy wersji lub usunięcie metadanych nie powiodło się."
+  "versionDeletedRefreshFailed": "Katalog został usunięty, ale odświeżenie listy wersji lub usunięcie metadanych nie powiodło się.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

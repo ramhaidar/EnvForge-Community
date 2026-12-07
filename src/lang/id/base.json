@@ -103,5 +103,6 @@
   "versionDeleteManual": "Klik OK untuk membuka folder dan menghapusnya secara manual. Penghapusan paksa hanya tersedia untuk direktori yang dikelola FlyEnv.",
   "forceDeleteWarning": "Tindakan ini menghapus direktori di bawah beserta semua berkas, subfolder, dan datanya secara permanen. Ini bukan sekadar menghapus tautan atau entri daftar. Tindakan ini tidak dapat dibatalkan.",
   "forceDeleteInput": "Ketik persis Force Delete untuk mengonfirmasi penghapusan:",
-  "versionDeletedRefreshFailed": "Direktori telah dihapus, tetapi penyegaran daftar versi atau pembersihan metadata gagal."
+  "versionDeletedRefreshFailed": "Direktori telah dihapus, tetapi penyegaran daftar versi atau pembersihan metadata gagal.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

@@ -103,5 +103,6 @@
   "versionDeleteManual": "Πατήστε OK για να ανοίξετε τον φάκελο και να τον διαγράψετε χειροκίνητα. Η αναγκαστική διαγραφή διατίθεται μόνο για καταλόγους που διαχειρίζεται το FlyEnv.",
   "forceDeleteWarning": "Αυτό διαγράφει οριστικά τον παρακάτω κατάλογο και όλα τα αρχεία, τους υποφακέλους και τα δεδομένα του. Δεν αφαιρεί απλώς έναν σύνδεσμο ή μια καταχώριση λίστας. Η ενέργεια δεν αναιρείται.",
   "forceDeleteInput": "Πληκτρολογήστε ακριβώς Force Delete για επιβεβαίωση:",
-  "versionDeletedRefreshFailed": "Ο κατάλογος διαγράφηκε, αλλά η ανανέωση της λίστας εκδόσεων ή η εκκαθάριση μεταδεδομένων απέτυχε."
+  "versionDeletedRefreshFailed": "Ο κατάλογος διαγράφηκε, αλλά η ανανέωση της λίστας εκδόσεων ή η εκκαθάριση μεταδεδομένων απέτυχε.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

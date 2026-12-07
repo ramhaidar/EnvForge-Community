@@ -103,5 +103,6 @@
   "versionDeleteManual": "Qovluğu açıb əl ilə silmək üçün OK düyməsini basın. Məcburi silmə yalnız FlyEnv tərəfindən idarə olunan qovluqlar üçün mümkündür.",
   "forceDeleteWarning": "Bu əməliyyat aşağıdakı qovluğu və içindəki bütün faylları, alt qovluqları və məlumatları həmişəlik silir. Bu, sadəcə keçidin və ya siyahı qeydinin silinməsi deyil. Əməliyyatı geri qaytarmaq mümkün deyil.",
   "forceDeleteInput": "Silməni təsdiqləmək üçün dəqiq Force Delete yazın:",
-  "versionDeletedRefreshFailed": "Qovluq silindi, lakin versiya siyahısının yenilənməsi və ya metadatanın təmizlənməsi alınmadı."
+  "versionDeletedRefreshFailed": "Qovluq silindi, lakin versiya siyahısının yenilənməsi və ya metadatanın təmizlənməsi alınmadı.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

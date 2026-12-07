@@ -103,5 +103,6 @@
   "versionDeleteManual": "Nhấn OK để mở thư mục và xóa thủ công. Chỉ có thể buộc xóa các thư mục do FlyEnv quản lý.",
   "forceDeleteWarning": "Thao tác này xóa vĩnh viễn thư mục bên dưới cùng mọi tệp, thư mục con và dữ liệu bên trong. Đây không chỉ là xóa liên kết hoặc mục trong danh sách. Không thể hoàn tác.",
   "forceDeleteInput": "Nhập chính xác Force Delete để xác nhận xóa:",
-  "versionDeletedRefreshFailed": "Đã xóa thư mục nhưng không thể làm mới danh sách phiên bản hoặc xóa siêu dữ liệu liên quan."
+  "versionDeletedRefreshFailed": "Đã xóa thư mục nhưng không thể làm mới danh sách phiên bản hoặc xóa siêu dữ liệu liên quan.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

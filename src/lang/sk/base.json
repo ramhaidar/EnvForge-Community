@@ -103,5 +103,6 @@
   "versionDeleteManual": "Kliknutím na OK otvoríte priečinok na ručné odstránenie. Vynútené odstránenie je dostupné len pre priečinky spravované aplikáciou FlyEnv.",
   "forceDeleteWarning": "Týmto natrvalo odstránite nižšie uvedený priečinok a všetky súbory a podpriečinky v ňom vrátane všetkých údajov. Neodstráni sa len odkaz alebo položka v zozname. Túto akciu nie je možné vrátiť späť.",
   "forceDeleteInput": "Na potvrdenie odstránenia presne napíšte Force Delete:",
-  "versionDeletedRefreshFailed": "Priečinok bol odstránený, ale obnovenie zoznamu verzií alebo vymazanie jeho metadát zlyhalo."
+  "versionDeletedRefreshFailed": "Priečinok bol odstránený, ale obnovenie zoznamu verzií alebo vymazanie jeho metadát zlyhalo.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

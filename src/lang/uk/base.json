@@ -103,5 +103,6 @@
   "versionDeleteManual": "Натисніть OK, щоб відкрити папку й видалити її вручну. Примусове видалення доступне лише для каталогів, якими керує FlyEnv.",
   "forceDeleteWarning": "Наведений нижче каталог і всі його файли, вкладені папки та дані буде видалено назавжди. Це не просто видалення посилання чи запису зі списку. Дію неможливо скасувати.",
   "forceDeleteInput": "Для підтвердження введіть точно Force Delete:",
-  "versionDeletedRefreshFailed": "Каталог видалено, але оновити список версій або очистити метадані не вдалося."
+  "versionDeletedRefreshFailed": "Каталог видалено, але оновити список версій або очистити метадані не вдалося.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

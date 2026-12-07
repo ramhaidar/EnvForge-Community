@@ -103,5 +103,6 @@
   "versionDeleteManual": "Cliquez sur OK pour ouvrir le dossier et le supprimer manuellement. La suppression forcée est réservée aux répertoires gérés par FlyEnv.",
   "forceDeleteWarning": "Cette opération supprime définitivement le répertoire ci-dessous ainsi que tous ses fichiers, sous-dossiers et données. Elle ne supprime pas uniquement un lien ou une entrée de liste. Cette action est irréversible.",
   "forceDeleteInput": "Saisissez exactement Force Delete pour confirmer la suppression :",
-  "versionDeletedRefreshFailed": "Le répertoire a été supprimé, mais la mise à jour de la liste des versions ou le nettoyage des métadonnées a échoué."
+  "versionDeletedRefreshFailed": "Le répertoire a été supprimé, mais la mise à jour de la liste des versions ou le nettoyage des métadonnées a échoué.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

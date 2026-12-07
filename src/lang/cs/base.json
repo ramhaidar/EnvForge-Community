@@ -103,5 +103,6 @@
   "versionDeleteManual": "Kliknutím na OK otevřete složku a odstraňte ji ručně. Vynucené odstranění je dostupné pouze pro adresáře spravované FlyEnv.",
   "forceDeleteWarning": "Tato akce trvale odstraní níže uvedený adresář a všechny jeho soubory, podsložky a data. Neodstraní pouze odkaz nebo položku seznamu. Akci nelze vrátit zpět.",
   "forceDeleteInput": "Pro potvrzení odstranění zadejte přesně Force Delete:",
-  "versionDeletedRefreshFailed": "Adresář byl odstraněn, ale obnovení seznamu verzí nebo vymazání metadat se nezdařilo."
+  "versionDeletedRefreshFailed": "Adresář byl odstraněn, ale obnovení seznamu verzí nebo vymazání metadat se nezdařilo.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

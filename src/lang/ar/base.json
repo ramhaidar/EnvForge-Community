@@ -103,5 +103,6 @@
   "versionDeleteManual": "انقر على موافق لفتح المجلد وحذفه يدويًا. الحذف الإجباري متاح فقط للمجلدات التي يديرها FlyEnv.",
   "forceDeleteWarning": "سيؤدي هذا إلى حذف المجلد أدناه وجميع ملفاته ومجلداته الفرعية وبياناته نهائيًا. لا يقتصر الأمر على إزالة رابط أو عنصر من القائمة. لا يمكن التراجع عن هذا الإجراء.",
   "forceDeleteInput": "اكتب Force Delete بالضبط لتأكيد الحذف:",
-  "versionDeletedRefreshFailed": "تم حذف المجلد، لكن تعذر تحديث قائمة الإصدارات أو تنظيف البيانات الوصفية."
+  "versionDeletedRefreshFailed": "تم حذف المجلد، لكن تعذر تحديث قائمة الإصدارات أو تنظيف البيانات الوصفية.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

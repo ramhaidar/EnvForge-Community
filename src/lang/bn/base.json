@@ -103,5 +103,6 @@
   "versionDeleteManual": "ফোল্ডার খুলে ম্যানুয়ালি মুছতে OK ক্লিক করুন। শুধুমাত্র FlyEnv পরিচালিত ডিরেক্টরি জোর করে মোছা যায়।",
   "forceDeleteWarning": "এটি নিচের ডিরেক্টরি এবং এর সব ফাইল, সাবফোল্ডার ও ডেটা স্থায়ীভাবে মুছে দেবে। এটি শুধু লিংক বা তালিকার এন্ট্রি সরানো নয়। এই কাজ পূর্বাবস্থায় ফেরানো যাবে না।",
   "forceDeleteInput": "মোছা নিশ্চিত করতে হুবহু Force Delete লিখুন:",
-  "versionDeletedRefreshFailed": "ডিরেক্টরি মোছা হয়েছে, কিন্তু সংস্করণ তালিকা রিফ্রেশ বা মেটাডেটা পরিষ্কার করা যায়নি।"
+  "versionDeletedRefreshFailed": "ডিরেক্টরি মোছা হয়েছে, কিন্তু সংস্করণ তালিকা রিফ্রেশ বা মেটাডেটা পরিষ্কার করা যায়নি।",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

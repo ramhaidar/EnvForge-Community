@@ -103,5 +103,6 @@
   "versionDeleteManual": "Нажмите OK, чтобы открыть папку и удалить её вручную. Принудительное удаление доступно только для каталогов под управлением FlyEnv.",
   "forceDeleteWarning": "Будет безвозвратно удалён указанный ниже каталог со всеми файлами, вложенными папками и данными. Это не просто удаление ссылки или записи из списка. Действие нельзя отменить.",
   "forceDeleteInput": "Для подтверждения введите в точности Force Delete:",
-  "versionDeletedRefreshFailed": "Каталог удалён, но обновить список версий или очистить метаданные не удалось."
+  "versionDeletedRefreshFailed": "Каталог удалён, но обновить список версий или очистить метаданные не удалось.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

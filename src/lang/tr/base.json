@@ -103,5 +103,6 @@
   "versionDeleteManual": "Klasörü açıp elle silmek için Tamam düğmesine tıklayın. Zorla silme yalnızca FlyEnv tarafından yönetilen dizinlerde kullanılabilir.",
   "forceDeleteWarning": "Aşağıdaki dizini ve içindeki tüm dosyaları, alt klasörleri ve verileri kalıcı olarak siler. Yalnızca bir bağlantıyı veya liste kaydını kaldırmaz. Bu işlem geri alınamaz.",
   "forceDeleteInput": "Silmeyi onaylamak için tam olarak Force Delete yazın:",
-  "versionDeletedRefreshFailed": "Dizin silindi ancak sürüm listesini yenileme veya meta verileri temizleme başarısız oldu."
+  "versionDeletedRefreshFailed": "Dizin silindi ancak sürüm listesini yenileme veya meta verileri temizleme başarısız oldu.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

@@ -103,5 +103,6 @@
   "versionDeleteManual": "확인을 누르면 폴더를 열어 직접 삭제할 수 있습니다. 강제 삭제는 FlyEnv가 관리하는 디렉터리에서만 사용할 수 있습니다.",
   "forceDeleteWarning": "아래 디렉터리와 그 안의 모든 파일, 하위 폴더 및 데이터를 영구적으로 삭제합니다. 링크나 목록 항목만 제거하는 것이 아닙니다. 이 작업은 취소할 수 없습니다.",
   "forceDeleteInput": "삭제를 확인하려면 Force Delete를 정확히 입력하세요:",
-  "versionDeletedRefreshFailed": "디렉터리는 삭제되었지만 버전 목록 새로 고침 또는 관련 메타데이터 정리에 실패했습니다."
+  "versionDeletedRefreshFailed": "디렉터리는 삭제되었지만 버전 목록 새로 고침 또는 관련 메타데이터 정리에 실패했습니다.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

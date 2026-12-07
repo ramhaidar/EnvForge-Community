@@ -103,5 +103,6 @@
   "versionDeleteManual": "Kliknite U redu da biste otvorili mapu i ručno je izbrisali. Prisilno brisanje dostupno je samo za direktorije kojima upravlja FlyEnv.",
   "forceDeleteWarning": "Ovo trajno briše direktorij u nastavku i sve njegove datoteke, podmape i podatke. Ne uklanja samo poveznicu ili stavku popisa. Ova se radnja ne može poništiti.",
   "forceDeleteInput": "Za potvrdu brisanja upišite točno Force Delete:",
-  "versionDeletedRefreshFailed": "Direktorij je izbrisan, ali osvježavanje popisa verzija ili čišćenje metapodataka nije uspjelo."
+  "versionDeletedRefreshFailed": "Direktorij je izbrisan, ali osvježavanje popisa verzija ili čišćenje metapodataka nije uspjelo.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

@@ -103,5 +103,6 @@
   "versionDeleteManual": "Klicken Sie auf OK, um den Ordner zur manuellen Löschung zu öffnen. Erzwungenes Löschen ist nur für von FlyEnv verwaltete Verzeichnisse verfügbar.",
   "forceDeleteWarning": "Dies löscht das folgende Verzeichnis und alle enthaltenen Dateien und Unterordner einschließlich aller Daten dauerhaft. Es wird nicht nur eine Verknüpfung oder ein Listeneintrag entfernt. Dies kann nicht rückgängig gemacht werden.",
   "forceDeleteInput": "Geben Sie zur Bestätigung exakt Force Delete ein:",
-  "versionDeletedRefreshFailed": "Das Verzeichnis wurde gelöscht, aber die Versionsliste oder die zugehörigen Metadaten konnten nicht aktualisiert werden."
+  "versionDeletedRefreshFailed": "Das Verzeichnis wurde gelöscht, aber die Versionsliste oder die zugehörigen Metadaten konnten nicht aktualisiert werden.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

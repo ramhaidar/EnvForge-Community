@@ -103,5 +103,6 @@
   "versionDeleteManual": "Click OK to open the folder for manual removal. Force Delete is available only for directories managed by FlyEnv.",
   "forceDeleteWarning": "This permanently deletes the directory below and all files and subfolders inside it, including any data. It does not just remove a link or a list entry. This cannot be undone.",
   "forceDeleteInput": "Type Force Delete exactly to confirm deletion:",
-  "versionDeletedRefreshFailed": "The directory was deleted, but refreshing the version list or clearing its metadata failed."
+  "versionDeletedRefreshFailed": "The directory was deleted, but refreshing the version list or clearing its metadata failed.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

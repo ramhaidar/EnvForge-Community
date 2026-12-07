@@ -1,7 +1,7 @@
 <template>
   <div class="plant-title">{{ $t('base.autoUpdate') }}</div>
   <div v-if="communityEdition" class="main reset-pass">
-    Community updates are published separately.
+    {{ $t('base.autoUpdateUnavailable') }}
   </div>
   <div v-else class="main reset-pass">
     <el-switch v-model="value"></el-switch>

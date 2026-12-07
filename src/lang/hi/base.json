@@ -103,5 +103,6 @@
   "versionDeleteManual": "फ़ोल्डर खोलकर उसे मैन्युअल रूप से हटाने के लिए OK पर क्लिक करें। केवल FlyEnv द्वारा प्रबंधित निर्देशिकाओं को ज़बरदस्ती हटाया जा सकता है।",
   "forceDeleteWarning": "इससे नीचे दी गई निर्देशिका और उसके सभी फ़ाइलें, सबफ़ोल्डर तथा डेटा स्थायी रूप से हट जाएंगे। यह केवल लिंक या सूची प्रविष्टि हटाना नहीं है। इसे वापस नहीं किया जा सकता।",
   "forceDeleteInput": "हटाने की पुष्टि के लिए ठीक Force Delete लिखें:",
-  "versionDeletedRefreshFailed": "निर्देशिका हटा दी गई, लेकिन संस्करण सूची ताज़ा करने या मेटाडेटा साफ़ करने में विफलता हुई।"
+  "versionDeletedRefreshFailed": "निर्देशिका हटा दी गई, लेकिन संस्करण सूची ताज़ा करने या मेटाडेटा साफ़ करने में विफलता हुई।",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }

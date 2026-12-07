@@ -103,5 +103,6 @@
   "versionDeleteManual": "Klik på OK for at åbne mappen og slette den manuelt. Tvungen sletning er kun tilgængelig for mapper, som FlyEnv administrerer.",
   "forceDeleteWarning": "Dette sletter nedenstående mappe og alle dens filer, undermapper og data permanent. Det fjerner ikke blot et link eller en post på listen. Handlingen kan ikke fortrydes.",
   "forceDeleteInput": "Skriv præcis Force Delete for at bekræfte sletningen:",
-  "versionDeletedRefreshFailed": "Mappen blev slettet, men versionslisten eller metadataene kunne ikke opdateres."
+  "versionDeletedRefreshFailed": "Mappen blev slettet, men versionslisten eller metadataene kunne ikke opdateres.",
+  "autoUpdateUnavailable": "This build has no update service. It never checks for or downloads updates; check the project release page yourself."
 }
