@@ -196,11 +196,10 @@ export const delVhost = async (host: AppHost) => {
 }
 
 export const fixVHost = async () => {
-  let hostAll: Array<AppHost> = []
   const vhostDir = join(global.Server.BaseDir!, 'vhost/frankenphp')
-  try {
-    hostAll = await fetchHostList()
-  } catch {}
+  // An unreadable store is an error, not an empty list: generating vhosts from a list we
+  // could not read would silently drop every site that exists.
+  let hostAll: Array<AppHost> = await fetchHostList()
   hostAll = hostAll.filter((h) => !h.type || h.type === 'php')
   await mkdirp(vhostDir)
   const tmpl = await vhostTmpl()

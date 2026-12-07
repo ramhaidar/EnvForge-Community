@@ -106,10 +106,9 @@ export function TaskAddPhpMyAdminSite(this: any, phpVersion?: number, write = tr
   return new ForkPromise(async (resolve, reject, on) => {
     const zipFile = join(global.Server.Cache!, 'phpMyAdmin.zip')
     const siteDir = join(global.Server.BaseDir!, 'www/phpMyAdmin')
-    let hostList: Array<AppHost> = []
-    try {
-      hostList = await fetchHostList()
-    } catch {}
+    // An unreadable store must fail loudly: pretending it is empty would let this task
+    // write a site list that no longer contains the sites it could not read.
+    let hostList: Array<AppHost> = await fetchHostList()
     hostList = hostList.filter((h) => !h.type || h.type === 'php')
     const find = hostList.find((h) => h.name === 'phpmyadmin.test')
     if (find) {

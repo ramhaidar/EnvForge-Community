@@ -241,10 +241,8 @@ IncludeOptional "${vhost}"`
   }
 
   async #handleListenPort(version: SoftInstalled) {
-    let host: Array<AppHost> = []
-    try {
-      host = await fetchHostList()
-    } catch {}
+    // An unreadable store must fail loudly; an empty list here would misreport the ports.
+    let host: Array<AppHost> = await fetchHostList()
     if (host.length === 0) {
       return
     }

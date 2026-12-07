@@ -57,10 +57,8 @@ class Nginx extends Base {
   }
 
   async #handlePhpEnableConf() {
-    let host: AppHost[] = []
-    try {
-      host = await fetchHostList()
-    } catch {}
+    // An unreadable store must fail loudly; an empty list would silently disable PHP.
+    let host: AppHost[] = await fetchHostList()
     host = host.filter((h) => !h.type || h.type === 'php')
     const all = new Set(host.map((h: any) => h.phpVersion).filter((h: number | undefined) => !!h))
     const tmplFile = join(global.Server.Static!, 'tmpl/enable-php.conf')
