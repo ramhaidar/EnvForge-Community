@@ -199,7 +199,7 @@ test('release workflow is manual-only with an explicit owner and legal gate', ()
 test('a dry run exists and cannot publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
-  assert.deepEqual(modes, ['dry-run', 'publish'])
+  assert.deepEqual(modes, ['validate', 'dry-run', 'publish'])
   const publish = doc.jobs.publish
   assert.equal(publish.if, "needs.guard.outputs.mode == 'publish'")
   const buildScripts = doc.jobs.build.steps.map((s: any) => s.run ?? '').join('\n')

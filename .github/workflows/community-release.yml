@@ -2,8 +2,13 @@ name: Community Release
 
 # Manual only. Nothing here runs on push or on a tag, so a merged commit can never
 # publish a release by accident. Two modes:
-#   dry-run  build, test and validate, then upload artifacts; never creates a release/tag
+#   validate build, test and validate only; no artifact is uploaded at all
+#   dry-run  the same, then upload artifacts when the repository may hold them; no release/tag
 #   publish  the same, then a gated release through the protected `release` environment
+#
+# Executable artifacts are admitted by scripts/release-upload-admission.mjs: a private
+# repository may hold them before redistribution clearance, a public one needs both the
+# owner approval and a declared legal clearance, and an unreadable visibility aborts.
 #
 # Third-party actions are pinned to commit SHAs resolved from the GitHub API on
 # 2026-12-07 (see docs/release/workflow-dry-run.md for the mapping).
@@ -18,13 +23,14 @@ on:
         required: true
         type: string
       mode:
-        description: 'dry-run validates only; publish creates a GitHub release'
+        description: 'validate builds and validates only; dry-run may upload; publish creates a release'
         required: true
         type: choice
         options:
+          - validate
           - dry-run
           - publish
-        default: dry-run
+        default: validate
       owner_approval:
         description: 'Type APPROVED to confirm the owner authorised publication (publish only)'
         required: false
@@ -77,8 +83,8 @@ jobs:
             exit 1
           fi
           case "${mode}" in
-            dry-run|publish) ;;
-            *) echo "::error::mode must be dry-run or publish"; exit 1 ;;
+            validate|dry-run|publish) ;;
+            *) echo "::error::mode must be validate, dry-run or publish"; exit 1 ;;
           esac
           if [ "${mode}" = "publish" ]; then
             if [ "${INPUT_APPROVAL}" != "APPROVED" ]; then
@@ -272,7 +278,39 @@ jobs:
           sha256sum ./*.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Read the repository visibility
+        id: visibility
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Fail closed: an unreadable response is recorded as unknown and the admission
+          # step below refuses the upload rather than guessing a value.
+          if visibility="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.visibility // .private' 2>/dev/null)"; then
+            case "${visibility}" in
+              true) visibility=private ;;
+              false) visibility=public ;;
+              private|internal|public) ;;
+              *) visibility=unknown ;;
+            esac
+          else
+            visibility=unknown
+          fi
+          echo "repository visibility: ${visibility}"
+          echo "visibility=${visibility}" >> "${GITHUB_OUTPUT}"
+
+      - name: Decide whether binaries may be uploaded
+        id: admission
+        shell: bash
+        env:
+          REPO_VISIBILITY: ${{ steps.visibility.outputs.visibility }}
+          LEGAL_CLEARANCE: ${{ inputs.legal_clearance }}
+          OWNER_APPROVAL: ${{ inputs.owner_approval }}
+        run: node scripts/release-upload-admission.mjs
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.admission.outputs.allow_binaries == 'true'
         with:
           name: envforge-windows-unsigned
           path: |
