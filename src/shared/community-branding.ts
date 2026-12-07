@@ -110,6 +110,17 @@ const COMMUNITY_BRANDED_PATHS: CommunityBrandedPath[] = [
   { path: ['versionmanager', 'brewUpgradeImpact'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['feedback', 'about', 'thanks'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['feedback', 'about', 'starSponsor'], replacement: COMMUNITY_BRAND_NAME },
+  { path: ['flutter', 'androidSdkInstallHint'], replacement: COMMUNITY_BRAND_NAME },
+  { path: ['flutter', 'androidSdkAfterInstall'], replacement: COMMUNITY_BRAND_NAME },
+  { path: ['flutter', 'sourceFlyenv'], replacement: COMMUNITY_BRAND_NAME },
+  {
+    path: ['setup', 'windowsPrivilege', 'operations', 'autoStartEnable'],
+    replacement: COMMUNITY_BRAND_NAME
+  },
+  {
+    path: ['setup', 'windowsPrivilege', 'operations', 'autoStartDisable'],
+    replacement: COMMUNITY_BRAND_NAME
+  },
   { path: ['update', 'update-available-message'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['tools', 'systemProxyCheck'], replacement: COMMUNITY_BRAND_NAME }
 ]
