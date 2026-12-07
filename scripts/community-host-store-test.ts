@@ -24,6 +24,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import type { SoftInstalled } from '@shared/app'
 
 const workDir = mkdtempSync(join(tmpdir(), 'envforge-host-store-'))
 ;(globalThis as any).Server = { BaseDir: workDir }
@@ -296,6 +297,163 @@ test('the recovery marker is ignored once it is removed', async () => {
 
   await store.saveHostList(sampleHosts())
   assert.equal(JSON.parse(readFileSync(hostPath, 'utf8')).hosts.length, 2)
+})
+
+test('a plain-array file whose records fail validation is preserved and flagged', async () => {
+  const original = JSON.stringify([{ id: 1, name: 'bad.local', port: 'eighty' }])
+  writeFileSync(hostPath, original)
+
+  await assert.rejects(() => store.fetchHostList(), /"port" must be an object/)
+  assert.equal(readFileSync(hostPath, 'utf8'), original, 'the unreadable file is untouched')
+  assert.equal(recoveryFiles().length, 1, 'the original bytes are preserved')
+  assert.equal(readFileSync(join(workDir, recoveryFiles()[0]), 'utf8'), original)
+  assert.equal(existsSync(markerPath), true, 'recovery protection is in place')
+
+  await assert.rejects(() => store.saveHostList(sampleHosts()), /saving is refused/)
+  assert.equal(readFileSync(hostPath, 'utf8'), original, 'no later write destroyed the file')
+})
+
+test('a v2 envelope whose records fail validation is preserved and flagged', async () => {
+  const invalidHosts = [record({ id: 2, name: 'bad2.local', useSSL: 'yes' })]
+  const envelope = {
+    version: 2,
+    hosts: invalidHosts,
+    sha256: (await import('node:crypto'))
+      .createHash('sha256')
+      .update(JSON.stringify(invalidHosts))
+      .digest('hex')
+  }
+  const original = JSON.stringify(envelope)
+  writeFileSync(hostPath, original)
+
+  await assert.rejects(() => store.fetchHostList(), /"useSSL" must be a boolean/)
+  assert.equal(readFileSync(hostPath, 'utf8'), original, 'the unreadable file is untouched')
+  assert.equal(recoveryFiles().length, 1, 'the original bytes are preserved')
+  assert.equal(existsSync(markerPath), true, 'recovery protection is in place')
+
+  await assert.rejects(() => store.saveHostList(sampleHosts()), /saving is refused/)
+  assert.equal(readFileSync(hostPath, 'utf8'), original, 'no later write destroyed the file')
+})
+
+test('saveHostList rejects a non-array value instead of clearing the list', async () => {
+  await store.saveHostList(sampleHosts())
+  const before = readFileSync(hostPath, 'utf8')
+
+  for (const bad of [{}, 'text', 42, null, undefined]) {
+    // Deliberately wrong types: the store must refuse them, never coerce them.
+    await assert.rejects(() => store.saveHostList(bad as any), /array/i)
+  }
+  assert.equal(readFileSync(hostPath, 'utf8'), before, 'the stored list is unchanged')
+  assert.equal(recoveryFiles().length, 0, 'a programming error is not a data-recovery event')
+})
+
+test('only a captured site list may be restored after a failed mutation', async () => {
+  assert.equal(store.isRestorableHostList(undefined), false)
+  assert.equal(store.isRestorableHostList(null), false)
+  assert.equal(store.isRestorableHostList([]), true)
+  assert.equal(store.isRestorableHostList(sampleHosts()), true)
+})
+
+test('no module swallows a host-store read error', () => {
+  const roots = ['src/fork/module']
+  const offenders: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+        continue
+      }
+      if (!entry.name.endsWith('.ts')) continue
+      const text = readFileSync(full, 'utf8')
+      if (!text.includes('fetchHostList')) continue
+      const lines = text.split('\n')
+      lines.forEach((line, index) => {
+        if (!line.includes('fetchHostList()')) return
+        const window = lines.slice(index, index + 4).join('\n')
+        if (/\}\s*catch\s*(\([^)]*\))?\s*\{\s*\}/.test(window)) {
+          offenders.push(`${full}:${index + 1}`)
+        }
+      })
+    }
+  }
+  for (const root of roots) walk(root)
+  assert.deepEqual(offenders, [], `host-store read errors must not be swallowed: ${offenders.join(', ')}`)
+})
+
+test('the recovery error names a file the store actually writes', () => {
+  const en = JSON.parse(readFileSync(join('src', 'lang', 'en', 'base.json'), 'utf8'))
+  const message: string = en.hostParseErr
+  assert.match(message, /host\.recovery-\*\.json/)
+  assert.doesNotMatch(message, /host\.back\.json/)
+
+  // The advertised pattern must match the real recovery file name, or the message sends the
+  // user to a file that does not exist while the real copy sits unnoticed.
+  writeFileSync(hostPath, JSON.stringify([{ id: 1, name: 'bad.local', port: 'eighty' }]))
+  return assert.rejects(() => store.fetchHostList()).then(() => {
+    const copies = recoveryFiles()
+    assert.equal(copies.length, 1)
+    assert.match(copies[0], /^host\.recovery-.*\.json$/)
+  })
+})
+
+test('Tomcat.saveSite does not roll back when the initial read failed', async () => {
+  const original = JSON.stringify([{ id: 1, name: 'tomcat.local', port: 'eighty' }])
+  writeFileSync(hostPath, original)
+
+  // The module default is the singleton instance, not the class.
+  const { default: tomcat } = await import('../src/fork/module/Tomcat/index')
+  const version: SoftInstalled = {
+    typeFlag: 'tomcat',
+    version: '11.0.0',
+    bin: 'D:/tomcat/bin/catalina.bat',
+    path: 'D:/tomcat',
+    num: 0,
+    enable: false,
+    run: false,
+    running: false
+  }
+
+  await assert.rejects(
+    () =>
+      Promise.resolve(
+        tomcat.saveSite(
+          version,
+          join(workDir, 'catalina-base'),
+          record({ name: 'tomcat.local' }),
+          'add'
+        )
+      ),
+    /failed validation/
+  )
+
+  // The read failed, so there is no snapshot to restore: the store must still hold the
+  // original bytes, and no empty envelope may have been written over them.
+  assert.equal(readFileSync(hostPath, 'utf8'), original, 'rollback must not overwrite the store')
+  assert.equal(JSON.parse(readFileSync(hostPath, 'utf8')).hosts, undefined, 'no envelope was written')
+  assert.equal(existsSync(markerPath), true, 'the store stayed protected')
+})
+
+test('a rollback writes nothing when the initial read failed', async () => {
+  // A store that was never read must never be "restored": with the marker removed, a write
+  // of `snapshot ?? []` would silently erase every site, so this drives the guard itself.
+  await store.saveHostList(sampleHosts())
+  rmSync(markerPath, { force: true })
+  const before = readFileSync(hostPath, 'utf8')
+
+  assert.equal(await store.restoreHostList(undefined), false)
+  assert.equal(await store.restoreHostList(null), false)
+  assert.equal(readFileSync(hostPath, 'utf8'), before, 'nothing may be written')
+
+  const captured = [record({ id: 7, name: 'captured.local' })]
+  assert.equal(await store.restoreHostList(captured), true)
+  const restored = JSON.parse(readFileSync(hostPath, 'utf8'))
+  assert.equal(restored.version, 2)
+  assert.deepEqual(
+    restored.hosts.map((h: { name: string }) => h.name),
+    ['captured.local'],
+    'a captured list is written back'
+  )
 })
 
 test('no key material remains in production source or fixtures', () => {
