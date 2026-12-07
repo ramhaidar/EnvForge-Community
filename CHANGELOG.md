@@ -46,6 +46,65 @@ the state of the release candidate, not a new version number.
   matrix, security review, relocation report, licence inventory, SPDX SBOM, and the
   redistribution report.
 
+### Site list migration (replaces the "re-create your sites" limitation)
+
+- The retired key's **public** half is used to decode a `host.json` written by an
+  earlier build: reading the upstream format only needs the public exponent, so
+  legitimate site lists migrate without restoring the private key. The private half is
+  still absent from source and artifacts.
+- Migration is offline, one-time and validated: every record is treated as untrusted
+  input (whitelisted fields, checked types), the original bytes are copied to a unique
+  `host.recovery-<timestamp>-<nonce>.json` before the rewrite, and a rejected record
+  rejects the whole file rather than importing part of it.
+- Writes are atomic: temp file in the same directory, `fsync`, close, rename; a failed
+  replacement unlinks its temp file and leaves the previous file untouched.
+- An unreadable file (empty, truncated, unknown version, bad checksum, invalid schema)
+  is never reported as an empty site list: it is preserved, a `host.json.recovery-required`
+  marker blocks later saves, and the UI shows the reason and reveals the recovery file.
+- Downgrade rules are documented in `docs/release/host-store-migration.md`.
+- `scripts/community-host-store-test.ts` grew to 19 tests with real legacy fixtures
+  (`scripts/fixtures/host-store/`, fake site records only).
+
+### Release automation
+
+- Release workflow: inputs are mapped to environment variables instead of being
+  interpolated into shell scripts, the version is validated against an explicit `X.Y.Z`
+  pattern, and a `dry-run` mode builds and validates without creating a tag or release.
+- Toolchain: Corepack is provisioned (pinned) before Yarn, `yarn install --immutable`,
+  and the job fails if the install changes `yarn.lock` or the Electron version.
+- Third-party actions are pinned to commit SHAs resolved from the GitHub API; CI runs
+  `actionlint` at a pinned version.
+- The build runs the community, plugin-policy, host-store, helper-contract, branding and
+  Windows regression suites before packaging; a failure blocks publication.
+- Source identity: the checked-out commit must equal `GITHUB_SHA`, and `v<version>` must
+  resolve to that commit (publish mode fails otherwise). The pipeline never creates tags.
+- Artifact validation (`scripts/community-release-artifacts.ts`): exactly the two
+  expected executables, EnvForge publisher metadata, packaged notices, no
+  `app-update.yml`/`latest*.yml`, then `SHA256SUMS.txt`.
+- Publication re-verifies the checksums, attaches licence, notices, inventory, SBOM,
+  evidence, known issues and release notes, sets `GH_REPO` explicitly, and refuses to run
+  unless the `release` environment really has required reviewers.
+
+### Licensing and notices
+
+- Notices now ship **inside** the application (`resources/legal/`): `LICENSE`,
+  `THIRD_PARTY_NOTICES.md`, `license-inventory.md`, LGPL-2.1 text and the `@img`
+  Apache-2.0 text, plus a build-time check that they are present.
+- libvips is recorded as **8.18.7** (LGPL-2.1-or-later) with a dynamic-linking
+  replacement route; corresponding-source availability is **BLOCKED** because no
+  verifiable upstream `v8.18.7` tag exists. See `docs/release/libvips-compliance.md`.
+- `redistribution-report.md` no longer says owner approval can clear legal risk: it
+  cannot. Plugin code is documented as not shipping in the binaries, with evidence.
+- SBOM scope is stated explicitly (`docs/release/sbom-scope.md`).
+
+### UI
+
+- The community Auto Update setting now explains that the build has no update service
+  instead of implying updates are published elsewhere
+  (`base.autoUpdateUnavailable`, 34 locales).
+- The two remaining upstream documentation links are labelled "FlyEnv upstream
+  documentation" in all 34 locales, so they are not presented as EnvForge docs.
+
 ### Security remediation
 
 - Removed the embedded RSA key pair from `src/fork/module/Host/HostFile.ts`. The old
@@ -56,11 +115,17 @@ the state of the release candidate, not a new version number.
   preserved as `host.back.json` with an actionable error instead of being lost.
   Legacy encrypted site lists are not readable: see `docs/release/known-issues.md` (K13).
 - Community builds no longer post feedback to `api.one-env.com`. The renderer writes the
-  report to a file the user chooses and the success message says it was saved, not sent;
-  the main-process handler rejects submission outright.
-- New regression suite `scripts/community-host-store-test.ts` (8 tests) covers roundtrip,
-  legacy format, tamper detection, preservation of unreadable files and the absence of
-  key material in the source.
+  report to `Downloads/envforge-feedback-<timestamp>.txt`, shows the exact path, reveals
+  the file, and the success message says it was saved, not sent. The first packaged
+  attempt used the native save dialog and failed there (toast "Fail", no file), so the
+  export no longer depends on it. The main-process handler rejects submission outright.
+- New regression suite `scripts/community-host-store-test.ts` (19 tests) covers roundtrip,
+  legacy format, tamper detection, preservation of unreadable files, and the absence of
+  key material in the source. `scripts/community-feedback-test.ts` (7 tests) pins the
+  local-only feedback path, the untouched upstream path and the per-locale message.
+- The packaged archive no longer carries `node_modules/node-rsa`: the community builder
+  excludes it (the dependency stays declared so `yarn.lock` is unchanged) and the
+  artifact validator now fails if the archive regains an RSA key header or that module.
 
 ### Metadata
 
