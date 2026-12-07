@@ -96,6 +96,7 @@ const COMMUNITY_BRANDED_PATHS: CommunityBrandedPath[] = [
   { path: ['setup', 'linuxHelperScope'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['setup', 'windowsElevationMethodTips'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['setup', 'windowsPrivilege', 'unselected'], replacement: COMMUNITY_BRAND_NAME },
+  { path: ['setup', 'windowsPrivilege', 'elevated'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['setup', 'windowsPrivilege', 'operations', 'ensureFlyEnvDataDirectory'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['setup', 'windowsPrivilege', 'operations', 'setAutoStartWin'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['setup', 'moduleOnboarding', 'description'], replacement: COMMUNITY_BRAND_NAME },
