@@ -13,6 +13,22 @@
 - Host: Windows 11 Pro, version 25H2, build 26200.6584, x64. `[System.Environment]::OSVersion`: `Platform=Win32NT`, `Version=10.0.26200.0`, `VersionString=Microsoft Windows NT 10.0.26200.0`; `$env:PROCESSOR_ARCHITECTURE=AMD64`.
 - Working directory: `D:\GitHub\FlyEnv`.
 
+## Task 4/5 verification (2026-12-06)
+
+- Host: Windows 11 Pro 25H2 build 26200.6584 x64, `D:\GitHub\FlyEnv`.
+- Local Electron preflight resolved `D:\GitHub\FlyEnv\node_modules\electron\dist\electron.exe`; `--version` output `v39.8.10`.
+- `yarn test:smoke-runner-lifecycle`: exit 0, 6/6 pass (missing binary, launch error/nonzero exit and diagnostics, result-file success, bounded timeout, owned-process cleanup/version).
+- `yarn build-dev-runner`: exit 0; `electron/dev-runner.mjs` 291.6kb.
+- `yarn plugin:runtime-smoke`: exit 1. Runner built; install checkpoint emitted, but smoke failed before asserting/reaching all lifecycle checks: `Electron must report actual plugin storage paths`. No complete Task 5 lifecycle pass.
+- `yarn build:win:community`: exit 0 in 90.18s; Go helper generation and unsigned packaging completed. SHA-256 and sizes: helper 3,774,976 bytes, `9e4ad514e02204686b46a5052e9d0f6103701aedb5640e78357d92307bcf1a89`; `release-community/win-unpacked/EnvForge.exe` 210,969,088 bytes, `060ec724cd481383aeda6906603a4d68f2d76b995d7535d4565b0a99c18f2649`; installer 155,106,250 bytes, `5e9174ca66aa02ad49a9f3dbe276c8143016c18f201857be38f40e7e310ccaa4`. Packaged Electron version reported `v39.8.10`.
+- Packaged GUI node-pty, Sharp UI/Fork, Redis module lifecycle, and official/community side-by-side tests remain unverified; see packaged-native evidence.
+
+## Task 8 build-runner smoke (2026-12-06)
+
+- Updated `package.json` scripts: `build-dev-runner` invokes `esbuild`; `clean:dev` and `clean` invoke `rimraf`, avoiding broken `npx` resolution on this host.
+- `yarn plugin:runtime-smoke`: overall exit 1 after 90 seconds. Checkpoints: `build-dev-runner` passed and emitted `electron/dev-runner.mjs` (291.0kb); Electron runtime launch failed because the local `node_modules/electron` install reports `Electron failed to install correctly`; the smoke harness timed out waiting for its result file. No plugin lifecycle checkpoints were reached. See `scripts/community-packaged-native-smoke.md`.
+- Packaged native and Redis module tests were not run; do not count these as verified technical gates.
+
 ## Build identity
 
 | Artifact | Result |

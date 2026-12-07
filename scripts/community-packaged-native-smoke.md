@@ -9,13 +9,24 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Launch packaged community app | NOT RUN | The clean community build succeeded, but a fresh packaged-app launch was not performed in this run. |
+| Launch packaged community app | BLOCKED | Direct launch attempt via Node `spawn` (no test overrides) created PID 23696, but the executable exited 1 following owned PID-tree cleanup. No packaged UI/IPC session was available. Next: launch interactively from Windows desktop, inspect `%APPDATA%\EnvForge-Community\logs\main.log` and Windows Event Viewer, then rerun module/UI checks. |
 | node-pty terminal, command output and close | NOT RUN | No PTY smoke was run against the packaged runtime. |
 | Sharp fixture compression and output validity | NOT RUN | No Sharp UI/Fork-path smoke was run. |
 | Redis module init/start/readiness/loopback/stop/logs | NOT RUN | No module-level Redis check was run. Docker is unavailable; installed native binary is `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`. |
 
 Existing `scripts/community-redis-smoke.md` reports a direct Redis executable test using `Stop-Process`; it does not establish graceful module-level lifecycle, so it is not counted as passing the required integration check.
 
+## Current Task 4/5 run (2026-12-06)
+
+`yarn plugin:runtime-smoke` exited 1 after the runner build. Error: `Electron must report actual plugin storage paths`; lifecycle checkpoints were not fully verified. Local Electron preflight and binary version were successful (`v39.8.10`). This run therefore does not pass the required runtime checkpoints.
+
+- `node-pty` command/output/clean close: NOT RUN. Next: after successful interactive packaged launch, exercise terminal UI and capture the command transcript and process-close evidence.
+- Sharp compression through actual UI/Fork path: NOT RUN. Next: use the packaged UI to compress a known fixture and verify the output file.
+- Redis module init/start/PING/owned PID/logs/normal stop: NOT RUN; Docker unavailable. Native Redis 7.4.0 is installed at `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`. Next: use the packaged Fork module and a disposable config/data root, never direct process substitution.
+- Official/community concurrent test: BLOCKED pending confirmation an official FlyEnv installation is available; this session did not establish availability. Next: identify an installed official path and capture before/after data and service-port state before attempting.
+
 ## Package-manager runtime smoke
 
-`yarn plugin:runtime-smoke` was attempted on this Windows 11 x64 host and failed (exit 1) while building `electron/dev-runner.mjs`. Node reported `Cannot find module 'D:\GitHub\esbuild\bin\esbuild'`, indicating an unrelated parent-directory dependency resolution/configuration issue. The plugin lifecycle checkpoints were therefore not reached. The smoke script now resolves the active manager/Windows `yarn.cmd` safely rather than assuming `spawn('yarn', ...)`; this does not correct the host's esbuild resolution issue.
+Historical Task 8 runtime attempt: runner build passed, then Electron failed to install and the harness timed out. Current Task 4/5 attempt supersedes that diagnosis: local Electron is installed and reports `v39.8.10`; the current failure is the missing storage-path assertion output.
+
+Packaged `node-pty`, Sharp, Redis-module, and concurrent official/community path checks remain NOT RUN in this run. Do not interpret the clean package build or existing direct Redis process smoke as passing those integration checks.
