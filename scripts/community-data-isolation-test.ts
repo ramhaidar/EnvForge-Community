@@ -87,11 +87,11 @@ test('community userData path is set before Launcher and ConfigManager read user
   assert.doesNotMatch(index, /import\s+Launcher\s+from\s+['"]\.\/Launcher['"]/, 'Launcher must not be statically imported')
   assert.match(index, /await\s+import\(['"]\.\/Launcher['"]\)/, 'Launcher must be dynamically imported after paths are configured')
 
-  const communitySetPath = index.search(/setPath\('userData'/)
-  assert.notEqual(communitySetPath, -1, 'index.ts must set userData before Launcher')
+  const communitySetPath = index.indexOf("app.setPath('userData', communityUserData)")
+  assert.notEqual(communitySetPath, -1, 'index.ts must set community userData before Launcher')
 
   const head = index.slice(Math.max(0, communitySetPath - 400), communitySetPath)
-  assert.match(head, /isCommunityBuild\(/, 'the first userData assignment must be guarded by isCommunityBuild')
+  assert.match(head, /if \(community\)/, 'community userData assignment must remain guarded by the detected edition')
   assert.match(
     head,
     /resolveUserDataPath\([^\n]*\btrue\)/,
@@ -117,7 +117,7 @@ test('community userData path is set before Launcher and ConfigManager read user
 test('community startup does not migrate official FlyEnv or PhpWebStudy data', () => {
   const index = read('src/main/index.ts')
 
-  const communitySetPath = index.search(/setPath\('userData'/)
+  const communitySetPath = index.indexOf("app.setPath('userData', communityUserData)")
   const legacy = index.search(/'PhpWebStudy'/)
   assert.notEqual(legacy, -1, 'official legacy PhpWebStudy handling must remain for official builds')
   assert.ok(
