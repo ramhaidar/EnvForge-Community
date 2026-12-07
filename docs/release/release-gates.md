@@ -3,10 +3,9 @@
 **Status at review:** Private testing only. Public distribution is not cleared.
 
 Runtime finalization evidence (2026-12-07):
-- `corepack yarn plugin:runtime-smoke`: exit 0 (29.87s), all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify` phases.
-- `corepack yarn build:win:community`: exit 0 (177.71s, NSIS + portable x64); artifact hashes recomputed via `Get-FileHash` in `scripts/community-build-smoke.md`.
-- Packaged & portable `EnvForge Community` startup (`W1`): PASS (`MainWindowTitle=EnvForge Community`, portable `PORTABLE_EXECUTABLE_DIR\EnvForge-Community-Data` verified across `locA` -> `locB` relocation with `%APPDATA%` unchanged).
-- Packaged `node-pty` (`W2`), Sharp (`W3`), Redis module (`W4`), and concurrent official/community (`W5` concurrent) remain NOT RUN pending interactive desktop UI verification / official binary availability. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
+- `corepack yarn plugin:runtime-smoke`: exit 0 (28.58s), all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify` phases.
+- `corepack yarn build:win:community`: exit 0 (105.87s, NSIS + portable x64); artifact hashes recomputed via `Get-FileHash` in `scripts/community-build-smoke.md`.
+- Packaged & portable `EnvForge Community` startup (`W1`), `node-pty` (`W2`), Sharp (`W3`), and Redis UI Start/Stop + ownership isolation (`W4`, `W8`): PASS. Concurrent official/community (`W5` concurrent) remains NOT RUN pending official binary availability. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
 
 Historical Task 4/5 evidence (2026-12-06): Windows community build and Go helper generation passed; artifact hashes and sizes are recorded in `scripts/community-build-smoke.md`. Local Electron is installed as v39.8.10. Lifecycle suite passes 6/6, but `yarn plugin:runtime-smoke` exits 1 before complete checkpoint validation because storage-path output was not observed. The packaged executable launch attempt exited 1, so packaged node-pty, Sharp UI/Fork, Redis-module lifecycle, and official/community concurrency remain unverified. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
 
