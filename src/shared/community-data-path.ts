@@ -270,6 +270,10 @@ export function resolveRuntimeRoot({ baseDir, community, packaged, env = process
   }
 
   if (community) {
+    const portableDir = packaged ? env.PORTABLE_EXECUTABLE_DIR?.trim() : undefined
+    if (portableDir) {
+      return normalize(resolveRuntimeDataRoot(portableDir, true))
+    }
     const selected = packaged && communityOverride
       ? normalize(communityOverride)
       : normalize(resolveRuntimeDataRoot(baseDir, true))

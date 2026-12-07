@@ -10,6 +10,18 @@ test('edition-aware packaged runtime roots are isolated and reject official-root
   const mod = await import('../src/shared/community-data-path')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\EnvForge-Community-Data')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/community' } }), 'C:\\community')
+  assert.equal(
+    mod.resolveRuntimeRoot({
+      baseDir: 'D:/Temp/unpack',
+      community: true,
+      packaged: true,
+      env: {
+        PORTABLE_EXECUTABLE_DIR: 'D:/Portable/EnvForge',
+        ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/community'
+      }
+    }),
+    'D:\\Portable\\EnvForge\\EnvForge-Community-Data'
+  )
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\FlyEnv-Data')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: false, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\custom')
   assert.throws(() => mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/app/FlyEnv-Data' } }), /official runtime root/i)
