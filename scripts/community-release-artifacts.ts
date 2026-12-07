@@ -1,0 +1,251 @@
+/**
+ * Validates the packaged Windows artifacts before anything is published.
+ *
+ * Run after `yarn build:win:community`:
+ *   yarn validate:release-artifacts
+ *
+ * It asserts the properties a release depends on and nothing else:
+ *  - exactly the expected installer and portable executable, named from package.json;
+ *  - publisher metadata identifies EnvForge Community (Windows only);
+ *  - the required notice files are inside the packaged application, not only in the repo;
+ *  - no upstream/FlyEnv update configuration was carried into the package;
+ *  - SHA256SUMS.txt is written over the final artifacts.
+ *
+ * Exit code 1 means the build must not be released.
+ */
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+export const RELEASE_DIR = 'release-community'
+
+export type ArtifactExpectation = {
+  setup: string
+  portable: string
+  executable: string
+}
+
+export const expectedArtifacts = (version: string): ArtifactExpectation => ({
+  setup: `EnvForge-Community-Setup-${version}.exe`,
+  portable: `EnvForge-Community-Portable-${version}.exe`,
+  executable: 'EnvForge.exe'
+})
+
+export const readVersion = (): string => {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  if (typeof pkg.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pkg.version)) {
+    throw new Error(`package.json version is not a release version: ${String(pkg.version)}`)
+  }
+  return pkg.version
+}
+
+/** Exactly the two expected executables, nothing else. */
+export const validateArtifactNames = (files: string[], version: string): string[] => {
+  const expected = expectedArtifacts(version)
+  const problems: string[] = []
+  const executables = files.filter((f) => f.toLowerCase().endsWith('.exe'))
+  if (!executables.includes(expected.setup)) {
+    problems.push(`missing installer ${expected.setup}`)
+  }
+  if (!executables.includes(expected.portable)) {
+    problems.push(`missing portable executable ${expected.portable}`)
+  }
+  const unexpected = executables.filter(
+    (f) => f !== expected.setup && f !== expected.portable
+  )
+  if (unexpected.length > 0) {
+    problems.push(`unexpected executables: ${unexpected.join(', ')}`)
+  }
+  return problems
+}
+
+const noticeFiles = [
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+  'license-inventory.md',
+  join('licenses', 'LGPL-2.1.txt'),
+  join('licenses', 'Apache-2.0-sharp-win32-x64.txt')
+]
+
+export const validateNotices = (unpackedResources: string): string[] => {
+  const problems: string[] = []
+  const legalDir = join(unpackedResources, 'legal')
+  if (!existsSync(legalDir)) {
+    return [`packaged notices directory is missing: ${legalDir}`]
+  }
+  for (const name of noticeFiles) {
+    const file = join(legalDir, name)
+    if (!existsSync(file)) {
+      problems.push(`packaged notice file is missing: ${name}`)
+      continue
+    }
+    if (statSync(file).size === 0) {
+      problems.push(`packaged notice file is empty: ${name}`)
+    }
+  }
+  return problems
+}
+
+/** No update endpoint may exist inside the packaged application. */
+export const validateNoUpdaterConfig = (unpackedResources: string): string[] => {
+  const problems: string[] = []
+  const forbidden = ['app-update.yml', 'app-update.yaml']
+  for (const name of forbidden) {
+    if (existsSync(join(unpackedResources, name))) {
+      problems.push(`update configuration must not ship: resources/${name}`)
+    }
+  }
+  for (const name of readdirSync(unpackedResources)) {
+    if (/^latest(-.*)?\.ya?ml$/i.test(name)) {
+      problems.push(`upstream update feed must not ship: resources/${name}`)
+    }
+  }
+  return problems
+}
+
+/**
+ * The embedded RSA key and the library that used it must not reach an artifact. The
+ * dependency stays declared in package.json (so `yarn.lock` is untouched) but is
+ * excluded from the package, and nothing in the shipped bundles imports it any more.
+ */
+export const validateNoUnusedCrypto = (unpackedResources: string): string[] => {
+  const problems: string[] = []
+  const asar = join(unpackedResources, 'app.asar')
+  if (!existsSync(asar)) {
+    return [`app.asar is missing from ${unpackedResources}`]
+  }
+  const bytes = readFileSync(asar)
+  if (bytes.includes(Buffer.from('BEGIN RSA PRIVATE KEY'))) {
+    problems.push('app.asar still contains an RSA private key header')
+  }
+  const modules = join(unpackedResources, 'app.asar.unpacked', 'node_modules', 'node-rsa')
+  if (existsSync(modules)) {
+    problems.push('node-rsa is still unpacked into the artifact')
+  }
+  return problems
+}
+
+/** Publisher metadata read from the built binaries. Windows only; reports NOT RUN elsewhere. */
+export const validateMetadata = (paths: string[]): { problems: string[]; note: string } => {
+  if (process.platform !== 'win32') {
+    return { problems: [], note: `metadata check NOT RUN on ${process.platform}` }
+  }
+  const script = [
+    "$ErrorActionPreference='Stop'",
+    '$paths = $env:ENVFORGE_ARTIFACT_PATHS | ConvertFrom-Json',
+    '$out=@()',
+    'foreach ($p in $paths) {',
+    '  $i = Get-Item -LiteralPath $p',
+    '  $out += [pscustomobject]@{',
+    '    file = $i.Name',
+    '    company = $i.VersionInfo.CompanyName',
+    '    product = $i.VersionInfo.ProductName',
+    '    description = $i.VersionInfo.FileDescription',
+    '    copyright = $i.VersionInfo.LegalCopyright',
+    '    version = $i.VersionInfo.FileVersion',
+    '  }',
+    '}',
+    '$out | ConvertTo-Json -Compress'
+  ].join('\n')
+  const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    encoding: 'utf8',
+    env: { ...process.env, ENVFORGE_ARTIFACT_PATHS: JSON.stringify(paths) }
+  })
+  const parsed = JSON.parse(raw)
+  const rows = Array.isArray(parsed) ? parsed : [parsed]
+  const problems: string[] = []
+  for (const row of rows) {
+    if (!row.company || !/EnvForge/i.test(row.company)) {
+      problems.push(`${row.file}: CompanyName is "${row.company ?? ''}"`)
+    }
+    if (!row.product || !/EnvForge Community/i.test(row.product)) {
+      problems.push(`${row.file}: ProductName is "${row.product ?? ''}"`)
+    }
+    if (!row.copyright || !/EnvForge/i.test(row.copyright)) {
+      problems.push(`${row.file}: LegalCopyright does not name EnvForge Community`)
+    }
+    if (/Pengfei|FlyEnv/i.test(row.company ?? '')) {
+      problems.push(`${row.file}: publisher metadata still names the upstream author`)
+    }
+  }
+  return { problems, note: 'metadata verified for ' + rows.map((r: any) => r.file).join(', ') }
+}
+
+export const sha256File = (path: string): string =>
+  createHash('sha256').update(readFileSync(path)).digest('hex')
+
+export const writeChecksums = (dir: string, files: string[]): string => {
+  const lines = files
+    .slice()
+    .sort()
+    .map((name) => {
+      const digest = sha256File(join(dir, name))
+      return `${digest} *${name}`
+    })
+  const body = `${lines.join('\n')}\n`
+  writeFileSync(join(dir, 'SHA256SUMS.txt'), body)
+  return body
+}
+
+export const validateReleaseDirectory = (
+  dir = RELEASE_DIR,
+  version = readVersion(),
+  options: { checkMetadata?: boolean } = {}
+): { problems: string[]; notes: string[] } => {
+  const problems: string[] = []
+  const notes: string[] = []
+  const absolute = resolve(dir)
+  if (!existsSync(absolute)) {
+    return { problems: [`release directory does not exist: ${dir}`], notes }
+  }
+  const files = readdirSync(absolute).filter((f) => statSync(join(absolute, f)).isFile())
+  problems.push(...validateArtifactNames(files, version))
+
+  const resources = join(absolute, 'win-unpacked', 'resources')
+  if (!existsSync(resources)) {
+    problems.push('win-unpacked/resources is missing; the package layout changed')
+  } else {
+    problems.push(...validateNotices(resources))
+    problems.push(...validateNoUpdaterConfig(resources))
+    problems.push(...validateNoUnusedCrypto(resources))
+  }
+
+  const expected = expectedArtifacts(version)
+  const exePaths = [join(absolute, expected.setup), join(absolute, expected.portable)].filter(
+    (p) => existsSync(p)
+  )
+  if (options.checkMetadata === false) {
+    notes.push('metadata check skipped by the caller')
+  } else {
+    const metadata = validateMetadata(exePaths)
+    problems.push(...metadata.problems)
+    notes.push(metadata.note)
+  }
+
+  if (problems.length === 0) {
+    const body = writeChecksums(absolute, [expected.setup, expected.portable])
+    notes.push(`SHA256SUMS.txt written:\n${body.trimEnd()}`)
+  }
+  return { problems, notes }
+}
+
+const isMain = () => {
+  const entry = process.argv[1] ?? ''
+  return /community-release-artifacts\.(ts|js|mjs)$/.test(entry.replace(/\\/g, '/'))
+}
+
+if (isMain()) {
+  const version = readVersion()
+  const { problems, notes } = validateReleaseDirectory(RELEASE_DIR, version)
+  for (const note of notes) {
+    console.log(note)
+  }
+  if (problems.length > 0) {
+    for (const problem of problems) {
+      console.error(`FAIL ${problem}`)
+    }
+    process.exit(1)
+  }
+  console.log(`release artifacts for ${version} validated`)
+}

@@ -1,0 +1,178 @@
+/**
+ * Unit tests for the release artifact validator. The real build directory is validated by
+ * `yarn validate:release-artifacts`; these tests use throwaway trees so the rules themselves
+ * are checked without a 5-minute build.
+ */
+import assert from 'node:assert/strict'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import {
+  expectedArtifacts,
+  sha256File,
+  validateArtifactNames,
+  validateNoUnusedCrypto,
+  validateNoUpdaterConfig,
+  validateNotices,
+  validateReleaseDirectory,
+  writeChecksums
+} from './community-release-artifacts'
+
+const workDir = mkdtempSync(join(tmpdir(), 'envforge-release-artifacts-'))
+const version = '4.21.1'
+const expected = expectedArtifacts(version)
+
+test.after(() => rmSync(workDir, { recursive: true, force: true }))
+
+const makeTree = () => {
+  const dir = mkdtempSync(join(workDir, 'tree-'))
+  writeFileSync(join(dir, expected.setup), 'setup-body')
+  writeFileSync(join(dir, expected.portable), 'portable-body')
+  const resources = join(dir, 'win-unpacked', 'resources')
+  mkdirSync(join(resources, 'legal'), { recursive: true })
+  for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'license-inventory.md']) {
+    writeFileSync(join(resources, 'legal', name), `notice: ${name}`)
+  }
+  mkdirSync(join(resources, 'legal', 'licenses'), { recursive: true })
+  writeFileSync(join(resources, 'legal', 'licenses', 'LGPL-2.1.txt'), 'LGPL text')
+  writeFileSync(
+    join(resources, 'legal', 'licenses', 'Apache-2.0-sharp-win32-x64.txt'),
+    'Apache text'
+  )
+  // A clean packaged archive: the crypto checks must pass on a realistic tree.
+  writeFileSync(join(resources, 'app.asar'), 'packaged application bytes')
+  return { dir, resources }
+}
+
+test('the expected names are derived from the version, not hard-coded', () => {
+  assert.equal(expected.setup, 'EnvForge-Community-Setup-4.21.1.exe')
+  assert.equal(expected.portable, 'EnvForge-Community-Portable-4.21.1.exe')
+  assert.equal(expectedArtifacts('5.0.0').setup, 'EnvForge-Community-Setup-5.0.0.exe')
+})
+
+test('both expected executables pass', () => {
+  assert.deepEqual(
+    validateArtifactNames([expected.setup, expected.portable, 'SHA256SUMS.txt'], version),
+    []
+  )
+})
+
+test('a missing portable or a stray executable fails', () => {
+  assert.match(validateArtifactNames([expected.setup], version).join(' '), /missing portable/)
+  assert.match(validateArtifactNames([expected.portable], version).join(' '), /missing installer/)
+  const stray = validateArtifactNames(
+    [expected.setup, expected.portable, 'FlyEnv-Setup-4.21.1.exe'],
+    version
+  )
+  assert.match(stray.join(' '), /unexpected executables.*FlyEnv-Setup/)
+})
+
+test('a differently named version fails', () => {
+  const problems = validateArtifactNames(
+    ['EnvForge-Community-Setup-4.20.0.exe', expected.portable],
+    version
+  )
+  assert.match(problems.join(' '), /missing installer/)
+  assert.match(problems.join(' '), /unexpected executables/)
+})
+
+test('notices must be inside the package', () => {
+  const { resources } = makeTree()
+  assert.deepEqual(validateNotices(resources), [])
+
+  rmSync(join(resources, 'legal', 'THIRD_PARTY_NOTICES.md'))
+  assert.match(validateNotices(resources).join(' '), /THIRD_PARTY_NOTICES/)
+
+  writeFileSync(join(resources, 'legal', 'LICENSE'), '')
+  assert.match(validateNotices(resources).join(' '), /empty: LICENSE/)
+})
+
+test('missing legal directory is reported once, clearly', () => {
+  const { resources } = makeTree()
+  rmSync(join(resources, 'legal'), { recursive: true, force: true })
+  const problems = validateNotices(resources)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /notices directory is missing/)
+})
+
+test('an updater configuration or upstream feed fails validation', () => {
+  const { resources } = makeTree()
+  assert.deepEqual(validateNoUpdaterConfig(resources), [])
+
+  writeFileSync(join(resources, 'app-update.yml'), 'provider: github')
+  assert.match(validateNoUpdaterConfig(resources).join(' '), /app-update\.yml/)
+
+  rmSync(join(resources, 'app-update.yml'))
+  writeFileSync(join(resources, 'latest.yml'), 'version: 9.9.9')
+  assert.match(validateNoUpdaterConfig(resources).join(' '), /upstream update feed/)
+})
+
+test('checksums cover exactly the two executables and verify', () => {
+  const { dir } = makeTree()
+  const body = writeChecksums(dir, [expected.setup, expected.portable])
+  assert.match(body, /EnvForge-Community-Portable-4\.21\.1\.exe/)
+  assert.match(body, /EnvForge-Community-Setup-4\.21\.1\.exe/)
+
+  const written = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8')
+  assert.equal(written, body)
+  for (const line of body.trimEnd().split('\n')) {
+    const [digest, name] = line.split(' *')
+    assert.equal(sha256File(join(dir, name)), digest)
+  }
+})
+
+test('a complete tree passes the whole validator and gets checksums', () => {
+  const { dir } = makeTree()
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.deepEqual(problems, [])
+  assert.ok(readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8').includes(expected.setup))
+})
+
+test('an incomplete tree fails the whole validator and writes no checksums', () => {
+  const { dir } = makeTree()
+  rmSync(join(dir, expected.portable))
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(problems.join(' '), /missing portable/)
+  assert.throws(() => readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8'))
+})
+
+test('a missing release directory is a failure, not a crash', () => {
+  const { problems } = validateReleaseDirectory(join(workDir, 'does-not-exist'), version)
+  assert.match(problems[0], /release directory does not exist/)
+})
+
+test('a packaged asar with the retired key header is rejected', () => {
+  const dir = join(workDir, 'crypto-bad')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'app.asar'), Buffer.from('prefix -----BEGIN RSA PRIVATE KEY----- suffix'))
+  const problems = validateNoUnusedCrypto(dir)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /RSA private key header/)
+})
+
+test('an unpacked node-rsa module is rejected', () => {
+  const dir = join(workDir, 'crypto-unpacked')
+  mkdirSync(join(dir, 'app.asar.unpacked', 'node_modules', 'node-rsa'), { recursive: true })
+  writeFileSync(join(dir, 'app.asar'), Buffer.from('clean archive'))
+  const problems = validateNoUnusedCrypto(dir)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /node-rsa is still unpacked/)
+})
+
+test('a clean packaged tree passes and a missing asar is reported', () => {
+  const clean = join(workDir, 'crypto-clean')
+  mkdirSync(clean, { recursive: true })
+  writeFileSync(join(clean, 'app.asar'), Buffer.from('nothing secret here'))
+  assert.deepEqual(validateNoUnusedCrypto(clean), [])
+  const empty = join(workDir, 'crypto-empty')
+  mkdirSync(empty, { recursive: true })
+  assert.match(validateNoUnusedCrypto(empty)[0], /app.asar is missing/)
+})

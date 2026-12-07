@@ -10,6 +10,11 @@ const config: Configuration = {
   productName: 'EnvForge Community',
   executableName: 'EnvForge',
   appId: 'org.envforge.community',
+  // `node-rsa` is no longer imported anywhere in the shipped bundles: it existed only to
+  // obfuscate the local site list with an embedded private key, which is gone. Dropping it
+  // from the package removes unused RSA code (and its PEM boundary strings) from the
+  // artifact. The dependency stays declared so `yarn.lock` does not change.
+  files: [...(productionConfig.files ?? []), '!node_modules/node-rsa/**'],
   directories: {
     ...productionConfig.directories,
     output: 'release-community'
