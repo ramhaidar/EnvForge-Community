@@ -71,7 +71,7 @@ const getWindowsRunPath = (community: boolean): string => {
  * 确定运行路径
  */
 export const DetermineRunPath = (): string => {
-  const community = isCommunityBuild(app.getPath('exe'))
+  const community = isCommunityBuild(app.getPath('exe'), process.env, app.isPackaged)
   if (!isMacOS() && !isWindows()) {
     const baseDir = resolve(app.getPath('userData'), '../FlyEnv')
     return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })

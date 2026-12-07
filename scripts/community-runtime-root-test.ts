@@ -13,13 +13,15 @@ test('edition-aware packaged runtime roots are isolated and reject official-root
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\FlyEnv-Data')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: false, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\custom')
   assert.throws(() => mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/app/FlyEnv-Data' } }), /official runtime root/i)
-  assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'production' }), false)
-  assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'test' }), true)
+  assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'production' }, true), false)
+  assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'test' }, true), false)
+  assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'test' }, false), true)
+  assert.equal(mod.isCommunityBuild('C:/app/EnvForge.exe', { NODE_ENV: 'test' }, true), true)
 })
 
 test('runtime path code chooses edition before environment roots and retains runtime-derived plugin paths', () => {
   const runPath = read('src/main/utils/RunPath.ts')
-  const decision = runPath.indexOf("const community = isCommunityBuild(app.getPath('exe'))")
+  const decision = runPath.indexOf("const community = isCommunityBuild(app.getPath('exe')")
   assert.ok(decision >= 0 && decision < runPath.indexOf('if (community || process.env.FLYENV_DATA_ROOT)'))
   assert.match(runPath, /resolveRuntimeRoot\(/)
   const manager = read('src/main/plugins/PluginManager.ts')

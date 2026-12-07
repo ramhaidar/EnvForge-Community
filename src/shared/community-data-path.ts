@@ -1,5 +1,5 @@
-import { basename, isAbsolute, join, relative, resolve, win32, posix } from 'node:path'
-import { existsSync, realpathSync, statSync } from 'node:fs'
+import { basename, join, win32, posix } from 'node:path'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { admitsPluginRuntimeSmoke } from '../main/plugins/SmokeAdmissionPolicy'
 
 /**
@@ -18,15 +18,22 @@ export const OFFICIAL_RUNTIME_DATA_DIR = 'FlyEnv-Data'
 export const COMMUNITY_RUNTIME_DATA_DIR = 'EnvForge-Community-Data'
 
 export const COMMUNITY_BUILD_ENV = 'FLYENV_COMMUNITY_BUILD'
+export const SMOKE_MARKER_OWNER = 'plugin-runtime-smoke'
 
 /**
- * Detects the community build from the running executable name, or from an explicit flag.
+ * Detects the community build from the running executable name, or from an explicit flag
+ * in unpackaged dev/test sessions only.
  */
 export function isCommunityBuild(
   executablePath: string,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  packaged?: boolean
 ): boolean {
-  if (env[COMMUNITY_BUILD_ENV] === '1' && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
+  if (
+    packaged !== true &&
+    env[COMMUNITY_BUILD_ENV] === '1' &&
+    (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')
+  ) {
     return true
   }
   const name = basename(executablePath).replace(/\.(exe|app|bin)$/i, '')
@@ -62,39 +69,183 @@ export interface RuntimeRootOptions {
   env?: NodeJS.ProcessEnv
 }
 
-function isWithin(pathApi: typeof import('node:path').win32 | undefined, candidate: string, parent: string): boolean {
-  const rel = (pathApi ?? posix).relative(parent, candidate)
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${pathApi ? '\\\\' : '/'}`) && !(pathApi ? /^[A-Za-z]:/.test(rel) : rel.startsWith('/')))
+export interface SmokeFixtureLayout {
+  fixtureRoot: string
+  dataRoot: string
+  userData: string
+  sessionData: string
+  logs: string
+  resultPath?: string
+}
+
+function isWithin(
+  pathApi: typeof win32 | typeof posix,
+  candidate: string,
+  parent: string,
+  strict = false
+): boolean {
+  const rel = pathApi.relative(parent, candidate)
+  if (rel === '') return !strict
+  return rel !== '..' && !rel.startsWith(`..${pathApi.sep}`) && !pathApi.isAbsolute(rel)
+}
+
+function resolveCanonicalWithAncestor(
+  pathApi: typeof win32 | typeof posix,
+  target: string
+): string {
+  const resolved = pathApi.resolve(target)
+  const trailing: string[] = []
+  let current = resolved
+  while (!existsSync(current)) {
+    const parent = pathApi.dirname(current)
+    if (parent === current) {
+      throw new Error(`No existing ancestor found for path: ${target}`)
+    }
+    trailing.unshift(pathApi.basename(current))
+    current = parent
+  }
+  const realAncestor = pathApi.resolve(realpathSync(current))
+  return trailing.length ? pathApi.join(realAncestor, ...trailing) : realAncestor
+}
+
+function isFilesystemRoot(pathApi: typeof win32 | typeof posix, target: string): boolean {
+  const resolved = pathApi.resolve(target)
+  return pathApi.parse(resolved).root === resolved
+}
+
+export function validateSmokeFixtureLayout(input: {
+  fixtureRoot: string
+  dataRoot: string
+  resultPath?: string
+  env?: NodeJS.ProcessEnv
+  platform?: NodeJS.Platform
+  skipFilesystemChecks?: boolean
+}): SmokeFixtureLayout {
+  const env = input.env ?? process.env
+  const isWin =
+    input.platform !== undefined
+      ? input.platform === 'win32'
+      : input.fixtureRoot.includes('\\') || /^[A-Za-z]:/.test(input.fixtureRoot)
+  const pathApi = isWin ? win32 : posix
+
+  if (!input.fixtureRoot || !input.dataRoot) {
+    throw new Error('Smoke fixture root and data root must be configured.')
+  }
+  if (!pathApi.isAbsolute(input.fixtureRoot) || !pathApi.isAbsolute(input.dataRoot)) {
+    throw new Error('Smoke data root must be an absolute path inside an owned fixture.')
+  }
+  const fixtureRoot = pathApi.resolve(input.fixtureRoot)
+  const dataRoot = pathApi.resolve(input.dataRoot)
+  if (isFilesystemRoot(pathApi, fixtureRoot)) {
+    throw new Error('Smoke fixture root must not be a filesystem root.')
+  }
+  if (!isWithin(pathApi, dataRoot, fixtureRoot, true)) {
+    throw new Error('Smoke data root must be a strict child of its fixture root.')
+  }
+
+  const userData = pathApi.join(fixtureRoot, 'electron-user-data')
+  const sessionData = pathApi.join(fixtureRoot, 'electron-session-data')
+  const logs = pathApi.join(fixtureRoot, 'logs')
+  const resultPath = input.resultPath ? pathApi.resolve(input.resultPath) : undefined
+
+  if (resultPath && (!pathApi.isAbsolute(resultPath) || !isWithin(pathApi, resultPath, fixtureRoot, true))) {
+    throw new Error('Smoke result path must be a strict child of its fixture root.')
+  }
+
+  const officialNames = new Set([
+    'flyenv-data',
+    'phpwebstudy-data',
+    'flyenv',
+    'phpwebstudy',
+    'envforge-community',
+    'envforge-community-data',
+    'envforge'
+  ])
+  if (officialNames.has(pathApi.basename(dataRoot).toLowerCase())) {
+    throw new Error('Smoke data root collides with a protected official, legacy, or community normal root.')
+  }
+  const protectedRoots = [
+    ...(env.FLYENV_OFFICIAL_DATA_ROOT ? [env.FLYENV_OFFICIAL_DATA_ROOT] : []),
+    ...(env.PHPWEBSTUDY_DATA_ROOT ? [env.PHPWEBSTUDY_DATA_ROOT] : []),
+    ...(env.ENVFORGE_COMMUNITY_DATA_ROOT ? [env.ENVFORGE_COMMUNITY_DATA_ROOT] : [])
+  ].map((p) => pathApi.resolve(p))
+  for (const protectedRoot of protectedRoots) {
+    if (isWithin(pathApi, dataRoot, protectedRoot) || isWithin(pathApi, protectedRoot, dataRoot)) {
+      throw new Error('Smoke data root overlaps a protected official, legacy, or community root.')
+    }
+    if (isWithin(pathApi, fixtureRoot, protectedRoot) || isWithin(pathApi, protectedRoot, fixtureRoot)) {
+      throw new Error('Smoke fixture root overlaps a protected official, legacy, or community root.')
+    }
+  }
+
+  if (!input.skipFilesystemChecks) {
+    if (!existsSync(fixtureRoot) || !statSync(fixtureRoot).isDirectory()) {
+      throw new Error('Smoke fixture root does not exist or is not a directory.')
+    }
+    const realFixtureRoot = pathApi.resolve(realpathSync(fixtureRoot))
+    if (isFilesystemRoot(pathApi, realFixtureRoot)) {
+      throw new Error('Smoke fixture root resolves to a filesystem root.')
+    }
+    const marker = pathApi.join(fixtureRoot, '.flyenv-smoke-root')
+    if (!existsSync(marker)) {
+      throw new Error('Smoke fixture ownership marker is missing.')
+    }
+    const markerLstat = lstatSync(marker)
+    if (markerLstat.isSymbolicLink() || !markerLstat.isFile()) {
+      throw new Error('Smoke fixture ownership marker must be a regular file, not a symlink.')
+    }
+    const realMarker = pathApi.resolve(realpathSync(marker))
+    if (!isWithin(pathApi, realMarker, realFixtureRoot, true)) {
+      throw new Error('Smoke fixture ownership marker resolves outside the fixture root.')
+    }
+    let parsedMarker: { owner?: unknown; nonce?: unknown }
+    try {
+      parsedMarker = JSON.parse(readFileSync(realMarker, 'utf8'))
+    } catch {
+      throw new Error('Smoke fixture ownership marker is malformed JSON.')
+    }
+    if (parsedMarker?.owner !== SMOKE_MARKER_OWNER) {
+      throw new Error('Smoke fixture ownership marker has invalid owner.')
+    }
+    if (typeof parsedMarker?.nonce !== 'string' || parsedMarker.nonce.length === 0) {
+      throw new Error('Smoke fixture ownership marker is missing nonce.')
+    }
+    if (env.FLYENV_SMOKE_NONCE && parsedMarker.nonce !== env.FLYENV_SMOKE_NONCE) {
+      throw new Error('Smoke fixture ownership marker nonce mismatch.')
+    }
+
+    const targets: Array<[string, string]> = [
+      ['dataRoot', dataRoot],
+      ['userData', userData],
+      ['sessionData', sessionData],
+      ['logs', logs],
+      ...(resultPath ? [['resultPath', resultPath] as [string, string]] : [])
+    ]
+    for (const [label, target] of targets) {
+      const canonical = resolveCanonicalWithAncestor(pathApi, target)
+      if (!isWithin(pathApi, canonical, realFixtureRoot, true)) {
+        throw new Error(`Smoke ${label} resolves outside the owned fixture: ${canonical}`)
+      }
+    }
+  }
+
+  return { fixtureRoot, dataRoot, userData, sessionData, logs, resultPath }
 }
 
 function validateSmokeRoot(root: string, env: NodeJS.ProcessEnv, windows: boolean): string {
-  const pathApi = windows ? win32 : undefined
-  const normalize = (value: string) => pathApi ? pathApi.resolve(value) : resolve(value)
-  const isAbsoluteForPlatform = (value: string) => pathApi ? pathApi.isAbsolute(value) : isAbsolute(value)
-  const dataRoot = normalize(root)
-  const fixtureRootValue = env.FLYENV_SMOKE_ROOT
-  if (!fixtureRootValue || !isAbsoluteForPlatform(root) || !isAbsoluteForPlatform(fixtureRootValue)) throw new Error('Smoke data root must be an absolute path inside an owned fixture.')
-  const fixtureRoot = normalize(fixtureRootValue)
-  const marker = join(fixtureRoot, '.flyenv-smoke-root')
-  if (!existsSync(marker) || !statSync(marker).isFile() || !isWithin(pathApi, normalize(realpathSync(marker)), normalize(realpathSync(fixtureRoot)))) throw new Error('Smoke fixture ownership marker is missing or redirected.')
-  if (!isWithin(pathApi, dataRoot, fixtureRoot) || dataRoot === fixtureRoot) throw new Error('Smoke data root must be a child of its fixture root.')
-  const realFixtureRoot = normalize(realpathSync(fixtureRoot))
-  if (existsSync(dataRoot) && !isWithin(pathApi, normalize(realpathSync(dataRoot)), realFixtureRoot)) throw new Error('Smoke data root resolves outside the owned fixture.')
-  const officialNames = new Set(['flyenv-data', 'phpwebstudy-data', 'flyenv', 'phpwebstudy'])
-  if (officialNames.has((pathApi ? pathApi.basename(dataRoot) : basename(dataRoot)).toLowerCase())) throw new Error('Smoke data root collides with a protected official or legacy root.')
-  const protectedRoots = [
-    ...(env.FLYENV_OFFICIAL_DATA_ROOT ? [env.FLYENV_OFFICIAL_DATA_ROOT] : []),
-    ...(env.PHPWEBSTUDY_DATA_ROOT ? [env.PHPWEBSTUDY_DATA_ROOT] : [])
-  ].map(normalize)
-  if (protectedRoots.some((protectedRoot) => isWithin(pathApi, dataRoot, protectedRoot) || isWithin(pathApi, protectedRoot, dataRoot))) {
-    throw new Error('Smoke data root overlaps a protected official or legacy root.')
-  }
-  return dataRoot
+  const layout = validateSmokeFixtureLayout({
+    fixtureRoot: env.FLYENV_SMOKE_ROOT ?? '',
+    dataRoot: root,
+    resultPath: env.FLYENV_PLUGIN_SMOKE_RESULT,
+    env,
+    platform: windows ? 'win32' : 'linux'
+  })
+  return layout.dataRoot
 }
 
 export function resolveRuntimeRoot({ baseDir, community, packaged, env = process.env }: RuntimeRootOptions): string {
-  const pathApi = baseDir.includes('\\') ? win32 : undefined
-  const normalize = (value: string) => pathApi ? pathApi.resolve(value) : resolve(value)
+  const pathApi = baseDir.includes('\\') || /^[A-Za-z]:/.test(baseDir) ? win32 : undefined
+  const normalize = (value: string) => (pathApi ? pathApi.resolve(value) : posix.resolve(value))
   const officialRoot = normalize(join(baseDir, OFFICIAL_RUNTIME_DATA_DIR))
   const communityOverride = env.ENVFORGE_COMMUNITY_DATA_ROOT
   const smokeAdmitted = admitsPluginRuntimeSmoke({ isPackaged: packaged, smoke: env.FLYENV_PLUGIN_SMOKE })

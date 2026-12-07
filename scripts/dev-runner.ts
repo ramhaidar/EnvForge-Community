@@ -14,6 +14,7 @@ import { ElectronKill } from './electron-process-kill'
 import { isLinux, isMacOS, isWindows } from '../src/shared/utils'
 import { buildLanguageAssets } from './build-language-assets'
 import { getLocalElectronExecutable } from './smoke-runner-lifecycle'
+import { validateSmokeFixtureLayout } from '../src/shared/community-data-path'
 
 const require = createRequire(import.meta.url)
 
@@ -127,11 +128,20 @@ function logPrinter(data: string[]) {
 
 async function runElectronApp() {
   const executable = await getLocalElectronExecutable(require)
+  const smokeUserDataDir = smokeMode
+    ? validateSmokeFixtureLayout({
+        fixtureRoot: process.env.FLYENV_SMOKE_ROOT ?? '',
+        dataRoot: process.env.FLYENV_DATA_ROOT ?? '',
+        resultPath: process.env.FLYENV_PLUGIN_SMOKE_RESULT,
+        env: process.env,
+        platform: process.platform
+      }).userData
+    : process.env.FLYENV_DATA_ROOT
+      ? _path.resolve(process.env.FLYENV_DATA_ROOT, 'electron-user-data')
+      : undefined
   const args = [
-    ...(process.env.FLYENV_PLUGIN_SMOKE ? [] : ['--inspect=5858']),
-    ...(process.env.FLYENV_DATA_ROOT
-      ? [`--user-data-dir=${_path.resolve(process.env.FLYENV_DATA_ROOT, 'electron-user-data')}`]
-      : []),
+    ...(smokeMode ? [] : ['--inspect=5858']),
+    ...(smokeUserDataDir ? [`--user-data-dir=${smokeUserDataDir}`] : []),
     'dist/electron/main.mjs'
   ]
   electronProcess = spawn(executable, args, {
