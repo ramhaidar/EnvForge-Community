@@ -4,8 +4,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Read-only by construction: this workflow never needs to write to the repository,
-# and pull requests from forks must not be able to reach any secret.
+# Read-only by construction: this workflow never needs to write to the repository, and a
+# pull request from a fork must not be able to reach any secret.
 permissions:
   contents: read
 
@@ -13,12 +13,40 @@ concurrency:
   group: community-ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_VERSION: '24'
+  GO_VERSION: '1.27.4'
+  YARN_VERSION: '1.22.22'
+  ACTIONLINT_VERSION: '1.7.7'
+
 jobs:
+  workflow-lint:
+    name: Workflow syntax and security lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install actionlint at a pinned version
+        run: go install "github.com/rhysd/actionlint/cmd/actionlint@v${ACTIONLINT_VERSION}"
+      - name: Lint every workflow
+        run: |
+          set -eu
+          "$(go env GOPATH)/bin/actionlint" -color
+
   notices:
     name: Required notices present
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Check licence and notice files
         run: |
           set -eu
@@ -33,26 +61,51 @@ jobs:
   test:
     name: Windows tests
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          node-version: '24'
-          cache: yarn
-      - name: Enable yarn
-        run: corepack enable
-      - name: Install dependencies
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # The Yarn cache is deliberately not configured: setup-node's cache step runs yarn
+      # before Corepack has made it available. Corepack first, then Yarn, then the
+      # immutable install.
+      - name: Provision Corepack and the pinned Yarn
+        shell: bash
+        run: |
+          set -eu
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install --global corepack@0.34.0
+          fi
+          corepack enable
+          corepack prepare "yarn@${YARN_VERSION}" --activate
+          yarn --version
+      - name: Install dependencies immutably
         run: yarn install --immutable
+      - name: Confirm the install did not change the lockfile or Electron
+        shell: bash
+        run: |
+          set -eu
+          git diff --exit-code -- yarn.lock
+          node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='39.8.10'){process.exit(1)}"
       - name: Community policy and branding
         run: yarn test:community
       - name: Plugin policy and archive admission
         run: yarn test:plugin-policy
+      - name: Host store migration and recovery
+        run: yarn test:community-host-store
       - name: Branding assets
         run: yarn test:community-branding-assets
+      - name: Workflow guard tests
+        run: yarn test:community-workflows
       - name: Windows regression sweep
+        shell: bash
         run: |
-          yarn tsx --test scripts/renderer-operation-boundaries-test.ts
-          yarn tsx --test scripts/startup-documents-test.ts
-          yarn tsx --test scripts/shell-init-test.ts
-          yarn tsx --test scripts/helper-contract-check.ts
-          yarn tsx --test scripts/helper-version-sync-test.ts
+          set -eu
+          yarn test:windows-git-bash
+          yarn test:windows-helper-path-args
+          yarn test:redis-process-ownership
+          yarn test:redis-config-relocation
+          yarn test:smoke-runtime-root
