@@ -28,7 +28,7 @@ import TaskQueue from '../../TaskQueue'
 import { reconcileTomcatBase, restoreTomcatBase, snapshotTomcatBase } from './ServerXML'
 import { tomcatAutoSSLDeletionId } from './Site'
 import Host from '../Host'
-import { fetchHostList, saveHostList } from '../Host/HostFile'
+import { fetchHostList, restoreHostList } from '../Host/HostFile'
 import { serviceStartSpawn } from '../../util/ServiceStart'
 import { I18nT } from '@lang/runtime'
 import { isLinux, isWindows } from '@shared/utils'
@@ -277,7 +277,9 @@ class Tomcat extends Base {
     old?: AppHost
   ) {
     return new ForkPromise(async (resolve, reject, on) => {
-      let before: AppHost[] = []
+      // Undefined until the store was actually read: a failed read must never be
+      // "rolled back" by writing an empty list over the user's sites.
+      let before: AppHost[] | undefined
       let baseSnapshot: Awaited<ReturnType<typeof snapshotTomcatBase>> | undefined
       try {
         before = await fetchHostList()
@@ -297,7 +299,7 @@ class Tomcat extends Base {
         resolve({ host: hostList })
       } catch (error) {
         try {
-          await saveHostList(before)
+          await restoreHostList(before)
           if (baseSnapshot) {
             await restoreTomcatBase(catalinaBase, baseSnapshot)
           }
