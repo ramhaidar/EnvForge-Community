@@ -1,5 +1,20 @@
 # Community build smoke verification
 
+## Final localization cleanup build & verification (2026-12-07)
+
+- Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
+- Targeted regression suites (`exit 0`):
+  - `tsx --test scripts/community-branding-test.ts`: exit 0 (9/9 pass; adds Flutter branding, Windows startup permission branding, full English locale audit classification, and MCP namespace regression, alongside the existing helper/component/attribution checks).
+  - `tsx --test scripts/community-edition-policy-test.ts scripts/community-builder-config-test.ts scripts/community-build-entrypoint-test.ts plugins/tests/community-plugin-ui-policy.test.ts`: exit 0 (15/15 pass).
+  - `tsx --test scripts/startup-group-validation-test.ts scripts/language-projects-table-layout-test.ts scripts/lang-placeholders-test.ts`: exit 0 (10/10 pass).
+  - `git diff --check`: exit 0.
+- `corepack yarn build:win:community`: exit 0 in 151.28s (`Unsigned Windows community build completed in 144 s`, building both `nsis` and `portable` x64 targets).
+- Final artifact sizes & SHA-256 (`sha256sum`):
+  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `CD0F859187FFA852F498FFA587A24514AE74E42FEB5266C2F93B9D9EE4209B3C`
+  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `431412BB591AF33E469BE529AFBF864ADC2B844B597795B70027F1E0F3F1A69F`
+  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,448,189 bytes, `26456BD30A5AF49EFE1BB171A4A60F1398FBD8574E0C285DF0140479E603F785`
+  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,142,411 bytes, `7F59202F2CF20E2D2982C2262D434CC19420A514D64979BDB640FB8B6EE6D73A`
+
 ## Final branding consistency pass build & verification (2026-12-07)
 
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
