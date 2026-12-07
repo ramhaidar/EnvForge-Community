@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import {
@@ -197,4 +197,181 @@ test('audited English locale files preserve technical identifiers and upstream a
   assert.match(aboutVue, /EnvForge Community — based on FlyEnv; not endorsed by upstream\./)
   const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
   assert.equal(pkg.license, 'MIT')
+})
+
+const loadEnLocale = (name: string) =>
+  JSON.parse(readFileSync(resolve(`src/lang/en/${name}.json`), 'utf8'))
+
+function collectFlyEnvPaths(node: unknown, path: string, found: Map<string, string>): void {
+  if (typeof node === 'string') {
+    if (/FlyEnv/i.test(node)) {
+      found.set(path, node)
+    }
+    return
+  }
+  if (Array.isArray(node)) {
+    node.forEach((value, index) => collectFlyEnvPaths(value, `${path}.${index}`, found))
+    return
+  }
+  if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      collectFlyEnvPaths(value, path ? `${path}.${key}` : key, found)
+    }
+  }
+}
+
+// Classification of FlyEnv references that must survive community branding:
+// B = upstream attribution, official licensing or upstream documentation (preserve)
+// C = technical identifiers, helper binaries, certificates, internal compatibility keys (preserve)
+// A message listed here may also brand its own product-identity occurrence in place (see
+// BRANDED_WITHIN_TECHNICAL_MESSAGE) while the technical occurrence itself stays FlyEnv.
+const RETAINED_FLYENV_REFERENCES: Record<string, 'B' | 'C'> = {
+  'ai.brewNotInstall': 'B',
+  'appLog.processListFail': 'C',
+  'base.helperBinaryMissing': 'C',
+  'base.needInstallHelperTips': 'C',
+  'host.sslTips': 'C',
+  'licenses.communityNoLicenseNotice': 'B',
+  'licenses.description': 'B',
+  'licenses.howToObtain.description': 'B',
+  'licenses.howToObtain.methods.0.description': 'B',
+  'licenses.howToObtain.methods.1.description': 'B',
+  'licenses.howToObtain.methods.2.description': 'B',
+  'licenses.oauthSuccessMessage': 'B',
+  'licenses.restrictions.title': 'B',
+  'licenses.trialExpiredTips': 'B',
+  'menu.helperInstallTitle': 'C',
+  'setup.flyenvHelper': 'C',
+  'setup.flyenvHelperFixSuccess': 'C',
+  'setup.flyenvHelperInstallFailTips': 'C',
+  'setup.windowsPrivilege.operations.shellRuntime': 'C',
+  'versionmanager.noBrewFound': 'B'
+}
+
+const BRANDED_WITHIN_TECHNICAL_MESSAGE: Record<string, string> = {
+  'base.helperBinaryMissing':
+    'FlyEnv Helper is missing. Please reinstall EnvForge Community or repair the Helper.'
+}
+
+test('flutter locale strings are community-branded while official messages stay unchanged', () => {
+  const flutterEn = loadEnLocale('flutter')
+
+  const official = applyCommunityBrandingToMessages({ flutter: structuredClone(flutterEn) }, false)
+  assert.deepEqual(official, { flutter: flutterEn })
+
+  const community = applyCommunityBrandingToMessages({ flutter: structuredClone(flutterEn) }, true)
+  assert.equal(
+    community.flutter.androidSdkInstallHint,
+    'EnvForge Community does not install the Android SDK automatically. Install the SDK using Android Studio or the official Android command-line tools.'
+  )
+  assert.equal(
+    community.flutter.androidSdkAfterInstall,
+    'After installing the SDK, return to EnvForge Community, click Refresh, then use Auto-fix to configure the environment.'
+  )
+  assert.equal(community.flutter.sourceFlyenv, 'EnvForge Community managed SDK')
+  for (const key of ['androidSdkInstallHint', 'androidSdkAfterInstall', 'sourceFlyenv']) {
+    assert.doesNotMatch(
+      community.flutter[key],
+      /FlyEnv/,
+      `flutter.${key} should not contain FlyEnv in community mode`
+    )
+  }
+})
+
+test('windows startup permission operations are community-branded while official messages stay unchanged', () => {
+  const setupEn = loadEnLocale('setup')
+
+  const official = applyCommunityBrandingToMessages({ setup: structuredClone(setupEn) }, false)
+  assert.deepEqual(official, { setup: setupEn })
+
+  const community = applyCommunityBrandingToMessages({ setup: structuredClone(setupEn) }, true)
+  assert.equal(
+    community.setup.windowsPrivilege.operations.autoStartEnable,
+    'Enable EnvForge Community startup'
+  )
+  assert.equal(
+    community.setup.windowsPrivilege.operations.autoStartDisable,
+    'Disable EnvForge Community startup'
+  )
+  assert.equal(
+    community.setup.windowsPrivilege.operations.setAutoStartWin,
+    'Update EnvForge Community startup'
+  )
+  assert.ok('autoStartEnable' in community.setup.windowsPrivilege.operations)
+  assert.ok('autoStartDisable' in community.setup.windowsPrivilege.operations)
+})
+
+test('full English locale audit preserves only classified upstream attribution and technical identifiers', () => {
+  const files = readdirSync(resolve('src/lang/en'))
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+  const officialValues = new Map<string, string>()
+  const communityValues = new Map<string, string>()
+
+  for (const file of files) {
+    const namespace = file.replace(/\.json$/, '')
+    const en = JSON.parse(readFileSync(resolve(`src/lang/en/${file}`), 'utf8'))
+
+    const official = applyCommunityBrandingToMessages({ [namespace]: structuredClone(en) }, false)
+    assert.deepEqual(official, { [namespace]: en }, `${file} official messages must stay unchanged`)
+
+    const officialFound = new Map<string, string>()
+    collectFlyEnvPaths(en, namespace, officialFound)
+    for (const [path, value] of officialFound) {
+      officialValues.set(path, value)
+    }
+
+    const community = applyCommunityBrandingToMessages({ [namespace]: structuredClone(en) }, true)
+    collectFlyEnvPaths(community[namespace], namespace, communityValues)
+  }
+
+  const retained = [...communityValues.keys()].sort()
+  assert.deepEqual(
+    retained,
+    Object.keys(RETAINED_FLYENV_REFERENCES).sort(),
+    'every remaining FlyEnv reference must be classified B or C'
+  )
+  for (const path of retained) {
+    if (path in BRANDED_WITHIN_TECHNICAL_MESSAGE) {
+      assert.equal(
+        communityValues.get(path),
+        BRANDED_WITHIN_TECHNICAL_MESSAGE[path],
+        `${path} must keep the FlyEnv helper name while branding the product identity`
+      )
+      continue
+    }
+    assert.equal(
+      communityValues.get(path),
+      officialValues.get(path),
+      `${path} (${RETAINED_FLYENV_REFERENCES[path]}) must stay identical to the official message`
+    )
+  }
+
+  assert.match(communityValues.get('licenses.description') ?? '', /FlyEnv license supports/)
+  assert.match(communityValues.get('licenses.trialExpiredTips') ?? '', /using FlyEnv for \{days\} days/)
+  assert.match(communityValues.get('ai.brewNotInstall') ?? '', /https:\/\/flyenv\.com\/guide\//)
+  assert.match(communityValues.get('versionmanager.noBrewFound') ?? '', /https:\/\/flyenv\.com\/guide\//)
+  assert.equal(communityValues.get('host.sslTips')?.includes('FlyEnv-Root-CA'), true)
+  assert.equal(communityValues.get('setup.flyenvHelper'), 'Fix FlyEnv Helper')
+  assert.equal(
+    communityValues.get('setup.windowsPrivilege.operations.shellRuntime'),
+    'Install the FlyEnv PowerShell script'
+  )
+})
+
+test('MCP branding stays intact across the whole English MCP namespace', () => {
+  const mcpEn = loadEnLocale('mcp')
+
+  const official = applyCommunityBrandingToMessages({ mcp: structuredClone(mcpEn) }, false)
+  assert.deepEqual(official, { mcp: mcpEn })
+
+  const community = applyCommunityBrandingToMessages({ mcp: structuredClone(mcpEn) }, true)
+  assert.equal(
+    JSON.stringify(community).includes('FlyEnv'),
+    false,
+    'community MCP messages should not expose FlyEnv branding'
+  )
+  assert.match(community.mcp.description, /EnvForge Community/)
+  assert.match(community.mcp.addToClientTip, /EnvForge MCP Server/)
+  assert.match(community.mcp.toolDescriptions.list_services, /EnvForge/)
 })
