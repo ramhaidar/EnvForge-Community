@@ -12,5 +12,7 @@
     "starSponsor": "Ha hasznosnak találja a FlyEnv-et, csillagozza meg és támogassa a projektet. Köszönjük!",
     "github": "GitHub:",
     "sponsor": "Támogatás:"
-  }
+  },
+  "savedLocally": "Feedback was saved to the file you chose. Nothing was sent to any server.",
+  "saveReportTitle": "Save feedback report"
 }

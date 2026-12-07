@@ -12,5 +12,7 @@
     "starSponsor": "Jos FlyEnv on sinulle hyödyllinen, anna projektille tähti ja tue sitä. Kiitos!",
     "github": "GitHub:",
     "sponsor": "Sponsoroi:"
-  }
+  },
+  "savedLocally": "Feedback was saved to the file you chose. Nothing was sent to any server.",
+  "saveReportTitle": "Save feedback report"
 }

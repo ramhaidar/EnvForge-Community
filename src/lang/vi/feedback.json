@@ -12,5 +12,7 @@
     "starSponsor": "Nếu FlyEnv hữu ích, hãy đánh dấu sao và ủng hộ dự án. Cảm ơn bạn!",
     "github": "GitHub:",
     "sponsor": "Tài trợ:"
-  }
+  },
+  "savedLocally": "Feedback was saved to the file you chose. Nothing was sent to any server.",
+  "saveReportTitle": "Save feedback report"
 }

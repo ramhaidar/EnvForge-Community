@@ -2,7 +2,30 @@ import { reactive } from 'vue'
 import { MessageError, MessageSuccess } from '@/util/Element'
 import { I18nT } from '@lang/index'
 import IPC from '@/util/IPC'
-import { app } from '@/util/NodeFn'
+import { app, fs as nodeFs } from '@/util/NodeFn'
+import { isCommunityEdition } from '@shared/build-edition'
+
+/**
+ * Community builds never post feedback to the upstream FlyEnv API. The report is
+ * written to a file the user chooses, and the UI says so instead of claiming a
+ * submission that did not happen.
+ */
+const buildLocalReport = (data: {
+  email: string
+  country: string
+  message: string
+  version: string
+}) =>
+  [
+    'EnvForge Community feedback report',
+    `Created: ${new Date().toISOString()}`,
+    `Version: ${data.version}`,
+    `Platform: ${navigator.userAgent}`,
+    `Email: ${data.email || '(not provided)'}`,
+    `Country: ${data.country || '(not provided)'}`,
+    '',
+    data.message
+  ].join('\n')
 
 export const FeedbackStore = reactive({
   email: '',
@@ -54,6 +77,30 @@ export const FeedbackStore = reactive({
         country: this.country,
         message: this.message,
         version
+      }
+
+      if (isCommunityEdition()) {
+        try {
+          const saved = await app.showSaveDialog({
+            title: I18nT('feedback.saveReportTitle'),
+            defaultPath: `envforge-feedback-${Date.now()}.txt`,
+            filters: [{ name: 'Text', extensions: ['txt'] }]
+          })
+          if (!saved || saved.canceled || !saved.filePath) {
+            this.loading = false
+            reject(new Error('Cancel'))
+            return
+          }
+          await nodeFs.writeFile(saved.filePath, buildLocalReport(data))
+          MessageSuccess(I18nT('feedback.savedLocally'))
+          resolve(true)
+        } catch (e) {
+          MessageError(I18nT('base.fail'))
+          reject(e)
+        } finally {
+          this.loading = false
+        }
+        return
       }
       IPC.send('app-fork:app', 'feedback', data).then((key: string, res: any) => {
         IPC.off(key)
