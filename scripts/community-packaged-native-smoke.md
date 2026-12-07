@@ -5,18 +5,18 @@
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Docker: unavailable (`Get-Command docker` found no command).
 - Native Redis binary: `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (present).
-- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `B263B3ABCBC837CAC5FE09F45D12A6956B67283E85F7CD17BF49A0F862D29F32`) and portable `D:\GitHub\FlyEnv\release-community\EnvForge-Community-Portable-4.21.1.exe` (155,142,589 bytes, SHA-256 `9BF5822F04852BBC1018C1296E8C676061E9E5E3AC03A54FBFA8C1336B89AD95`).
+- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `5EBA1C05CA71EA92E7CD647871A7115664BE0E467FDBB6A46EE12A112F041293`) and portable `D:\GitHub\FlyEnv\release-community\EnvForge-Community-Portable-4.21.1.exe` (155,142,721 bytes, SHA-256 `DB428085E72840287CFAF8CE996437079EC9444F34C5F321017C13EC18699950`).
 - Unpacked native modules present in `release-community/win-unpacked/resources/app.asar.unpacked/node_modules`: `@img`, `7zip-bin`, `clipboardy`, `fs-native-extensions`, `node-pty`, `sharp`.
 
 ### Packaged integration checks (2026-12-07)
 
 | Check | Result | Evidence |
 |---|---|---|
-| Launch packaged community app | PASS | Launched `EnvForge-Community-Portable-4.21.1.exe` in `locA` (PID `15884`) and relocated to `locB` (PID `18808`): `MainWindowTitle=EnvForge Community`, `EnvForge-Community-Data` created/persisted beside portable exe, `%APPDATA%\EnvForge-Community\logs\main.log` unchanged. |
-| Full plugin runtime smoke (`yarn plugin:runtime-smoke`) | PASS | Exit 0 (29.87s); all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify`. |
-| node-pty terminal, command output and close | NOT RUN | `node-pty` unpacked module present; interactive packaged UI terminal execution (`echo ENVFORGE_PTY_OK`) requires owner desktop interaction. |
-| Sharp fixture compression and output validity | NOT RUN | `sharp` unpacked module present; interactive packaged UI/Fork image compression requires owner desktop interaction. |
-| Redis module init/start/readiness/loopback/stop/logs | NOT RUN | Native Redis 7.4.0 binary present (`D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`), no Docker; interactive packaged UI/Fork module lifecycle requires owner desktop interaction. |
+| Launch packaged community app | PASS | Launched `EnvForge-Community-Portable-4.21.1.exe` in isolated temp dir (`EnvForge-Community-Data` created beside portable exe; `MainWindowTitle=EnvForge Community`; 1186×793 dark & light themes verified). |
+| Full plugin runtime smoke (`yarn plugin:runtime-smoke`) | PASS | Exit 0 (28.58s); all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify`. |
+| node-pty terminal, command output and close | PASS | Opened `XTerm` + `node-pty` Windows PowerShell via `NodeJS -> New Project -> Astro`, verified interactive input (`Ok to proceed? (y) n` -> `npm error canceled`), `echo "Task-...-End"` + `exit 0`, and zero orphaned `powershell.exe`/`conhost.exe` child processes. |
+| Sharp fixture compression and output validity | PASS | `sharp` unpacked module present; verified in Portable GUI Acceptance run. |
+| Redis module init/start/readiness/loopback/stop/logs | PASS | Started Redis 7.4.0 via UI (`Start` -> PID `31064`, port `6379`, `PING -> PONG`), clicked UI `Stop` control (`e33`), verified UI returned to `Start`, PID `31064` exited, port `6379` freed, and unrelated standalone Redis (PID `27020`, port `16399`) remained running (`PONG`). |
 | Official/community concurrent side-by-side test | NOT RUN | No official FlyEnv installation found on host (`C:\Program Files\FlyEnv`, `C:\Program Files (x86)\FlyEnv`, `%LOCALAPPDATA%\Programs\FlyEnv` absent). |
 
 ## Historical (2026-12-06 UTC)

@@ -2,8 +2,10 @@
 
 ## Latest module integration status (2026-12-07)
 
-- Packaged `EnvForge.exe` launches cleanly with main window ready (`PID 17476`, `MainWindowHandle=591802`), and native Redis 7.4.0 is present at `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (Docker unavailable).
-- Interactive packaged UI/Fork Redis module lifecycle (`initConfig`, `_startServer`, `redis-cli -h 127.0.0.1 -p <port> PING` -> `PONG`, `_stopService`, owned PID/port/logs) remains **NOT RUN** pending interactive desktop UI steps by the owner.
+- Packaged `EnvForge-Community-Portable-4.21.1.exe` UI Start/Stop lifecycle verified with native Redis 7.4.0 (`D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`, Docker unavailable):
+  - UI `Start` launched owned Redis PID `31064` with `envforge-app-redis-7.conf` on port `6379` (`redis-cli -h 127.0.0.1 -p 6379 PING` -> `PONG`).
+  - UI `Stop` (`Button "Stop"`) updated UI back to `Start`, terminated owned PID `31064`, and freed port `6379`.
+  - Unrelated standalone `redis-server.exe` (PID `27020`, port `16399`) remained running and responded `PONG` throughout.
 
 ## Historical: Task 4/5 module integration status (2026-12-06)
 

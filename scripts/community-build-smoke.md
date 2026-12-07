@@ -1,6 +1,24 @@
 # Community build smoke verification
 
-## Latest runtime finalization build & smoke (2026-12-07)
+## Latest UI polish & acceptance build & smoke (2026-12-07)
+
+- Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
+- Targeted regression suites (`exit 0`):
+  - `corepack yarn tsx --test scripts/community-branding-test.ts scripts/startup-group-validation-test.ts scripts/language-projects-table-layout-test.ts`: exit 0 (8/8 pass).
+  - `corepack yarn test:startup-group-runner`: exit 0.
+  - `corepack yarn test:community-edition-policy`: exit 0 (2/2 pass).
+  - `corepack yarn test:community-plugin-ui-policy`: exit 0 (8/8 pass).
+  - `corepack yarn test:language-project-ports`: exit 0.
+  - `git diff --check`: exit 0.
+- `corepack yarn plugin:runtime-smoke`: exit 0 in 28.58s (23/23 checkpoints passed).
+- `corepack yarn build:win:community`: exit 0 in 105.87s (`Unsigned Windows community build completed in 86 s`, building both `nsis` and `portable` x64 targets).
+- Final artifact sizes & SHA-256 (`Get-FileHash -Algorithm SHA256`):
+  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `7FCBF85A94E0F22AEAFB14F5C7D1461AFE561813D9C34C2AEB202176C17568E5`
+  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `5EBA1C05CA71EA92E7CD647871A7115664BE0E467FDBB6A46EE12A112F041293`
+  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,448,495 bytes, `66351CF294627BB6C0BD70C2D171DDB852C0AA2C7E846790B8C695BE418291A8`
+  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,142,721 bytes, `DB428085E72840287CFAF8CE996437079EC9444F34C5F321017C13EC18699950`
+
+## Previous runtime finalization build & smoke (2026-12-07)
 
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Local Electron preflight resolved `D:\GitHub\FlyEnv\node_modules\electron\index.js` (`v39.8.10`) and `node_modules\electron\dist\electron.exe`.
