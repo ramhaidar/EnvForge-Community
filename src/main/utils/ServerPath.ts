@@ -12,6 +12,8 @@ import {
 } from './ServerDirectory'
 import Helper from '../../fork/Helper'
 import { windowsSystemDirectory } from '@shared/WindowsSystemPaths'
+import { isCommunityBuild } from '@shared/community-data-path'
+import { admitsPluginRuntimeSmoke } from '../plugins/SmokeAdmissionPolicy'
 
 let onServerDirectoryPermissionDenied:
   ((reason: DirectoryPermissionFailureReason) => void) | undefined
@@ -118,10 +120,22 @@ export const SetupGlobalPaths = (runpath: string): Promise<boolean> => {
       error
     )
   }
+  const smokeAdmitted = admitsPluginRuntimeSmoke({
+    isPackaged: app.isPackaged,
+    smoke: process.env.FLYENV_PLUGIN_SMOKE
+  })
+  ;(global.Server as any).isCommunity = isCommunityBuild(
+    app.getPath('exe'),
+    process.env,
+    app.isPackaged
+  )
+  ;(global.Server as any).SmokeDisableSystemHosts = smokeAdmitted
   // hosts 路径与 UAC 白名单使用同一个系统目录规则；环境变量无效时明确失败，
   // 不在非 C 盘设备上误读/误写另一份 C:\Windows\System32\drivers\etc\hosts。
   if (isWindows()) {
-    global.Server.WindowsHostsFile = join(windowsSystemDirectory(), 'drivers', 'etc', 'hosts')
+    global.Server.WindowsHostsFile = smokeAdmitted
+      ? join(runpath, 'smoke-hosts')
+      : join(windowsSystemDirectory(), 'drivers', 'etc', 'hosts')
   }
   global.Server.isArmArch = isArmArch()
   global.Server.BaseDir = join(runpath, 'server')

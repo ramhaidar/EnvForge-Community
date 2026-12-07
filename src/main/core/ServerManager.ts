@@ -1,5 +1,6 @@
 import { isMacOS, isWindows } from '@shared/utils'
 import { HostsFileLinux, HostsFileMacOS } from '@shared/PlatFormConst'
+import { removeSystemHostsBlock } from '../../fork/module/Host/SystemHostsBlock'
 import { finishUnixHostsEditing, syncUnixHosts } from '../../fork/module/Host/UnixHosts'
 import { parseProxyConfigCommand } from '@shared/installProxyEnv'
 import { writeFileByRoot, readFileFixed } from '../utils'
@@ -77,6 +78,10 @@ export default class ServerManager {
    * 完成，无需等服务进程退出。权限和 EnvSync 资源仍由 Application 在整组后释放。
    */
   async cleanHosts() {
+    if ((global.Server as any).SmokeDisableSystemHosts) {
+      logServiceStopBoundary('quit.hosts-skipped', { reason: 'smoke-isolated' })
+      return
+    }
     let file = ''
     if (isMacOS()) {
       file = HostsFileMacOS
@@ -101,17 +106,18 @@ export default class ServerManager {
     const hosts = await timeServiceStopBoundary('quit.hosts-read', { file }, () =>
       readFileFixed(file)
     )
-    // 删除全部完整的 FlyEnv 托管块，保留块外内容；没有变化时不能写入或请求 UAC。
-    // 没有完整标记对时不截断文件；块的范围仍沿用既有 FlyEnv 标记协议。
-    const cleaned = hosts.replace(/(#X-HOSTS-BEGIN#)([\s\S]*?)(#X-HOSTS-END#)/g, '')
-    if (cleaned === hosts) {
+    // 删除当前发行版自身完整的托管块，保留其他发行版标记与块外内容；没有变化时不写入或请求 UAC。
+    // 没有完整标记对时不截断文件；块的范围仍沿用对应发行版的标记协议。
+    const owner = (global.Server as any).isCommunity ? 'community' : 'official'
+    const removal = removeSystemHostsBlock(hosts, owner)
+    if (!removal.changed) {
       logServiceStopBoundary('quit.hosts-skipped', { file, reason: 'no-managed-block-change' })
       return
     }
     await timeServiceStopBoundary(
       'quit.hosts-write',
       { file, operation: 'tools.writeFileByRoot' },
-      () => writeFileByRoot(file, cleaned)
+      () => writeFileByRoot(file, removal.content)
     )
     // 文件写入成功后启动刷新即可；不等待结果，不为 DNS 创建提权 broker。
     // 刷新失败由共享执行器记录并返回 false，不否定已完成的文件清理。

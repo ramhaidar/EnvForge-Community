@@ -35,7 +35,11 @@ import { appDebugLog, isMacOS, isWindows } from '@shared/utils'
 import { splitHostAliases } from '@shared/siteRuntime'
 import { HostsFileLinux, HostsFileMacOS } from '@shared/PlatFormConst'
 import { windowsSystemDirectory } from '@shared/WindowsSystemPaths'
-import { reconcileSystemHostsBlock } from './SystemHostsBlock'
+import {
+  formatSystemHostsBlock,
+  reconcileSystemHostsBlock,
+  type HostsBlockOwner
+} from './SystemHostsBlock'
 import { syncUnixHosts } from './UnixHosts'
 import { timeOperation, timeOperationSync } from '@shared/OperationTiming'
 import { launchWindowsDnsRefresh } from '@shared/WindowsDnsRefresh'
@@ -386,7 +390,7 @@ export class Host extends Base {
       } catch (error) {
         void appDebugLog('[Hosts][preview][error]', String(error)).catch(() => {})
       }
-      if (!writeToSystem) {
+      if (!writeToSystem || (global.Server as any).SmokeDisableSystemHosts) {
         resolve(false)
         return
       }
@@ -402,12 +406,10 @@ export class Host extends Base {
       content = (await timeOperation('hosts.read-system-file', () =>
         readFileByRoot(this.hostsFile)
       )) as string
-      let x = ''
-      if (host.length) {
-        x = `#X-HOSTS-BEGIN#\n${host.join('\n')}\n#X-HOSTS-END#`
-      }
+      const owner: HostsBlockOwner = (global.Server as any).isCommunity ? 'community' : 'official'
+      const x = formatSystemHostsBlock(host, owner)
       const result = timeOperationSync('hosts.merge-block', () =>
-        reconcileSystemHostsBlock(content, x)
+        reconcileSystemHostsBlock(content, x, owner)
       )
       if (result.changed) {
         await timeOperation('hosts.write-system-file', () =>
@@ -535,13 +537,14 @@ export class Host extends Base {
         const changed = await this._initHost(appHost, true, ipv6)
         hasChanged = hasChanged || changed
       } else {
-        if (!isWindows()) {
+        if ((global.Server as any).SmokeDisableSystemHosts) {
+          // Smoke sessions never read or modify the live system hosts file.
+        } else if (!isWindows()) {
           hasChanged = await syncUnixHosts()
         } else {
           const hosts = await readFileByRoot(this.hostsFile)
-          // 带 g 的 match 返回完整匹配数组而非捕获组，原 x[2] 会漏判删除变化，
-          // 从而不刷新 DNS。复用已有协调函数，删除全部托管块并保留其他内容。
-          const removal = reconcileSystemHostsBlock(hosts, '')
+          const owner: HostsBlockOwner = (global.Server as any).isCommunity ? 'community' : 'official'
+          const removal = reconcileSystemHostsBlock(hosts, '', owner)
           if (removal.changed) {
             await writeFileByRoot(this.hostsFile, removal.content)
             hasChanged = true
