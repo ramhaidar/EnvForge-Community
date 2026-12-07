@@ -68,4 +68,4 @@ await esbuild({
 if (onWindowsX64 && !existsSync(helperPath)) {
   throw new Error(`Required Windows Go helper is missing before Electron Builder: ${helperRelativePath}`)
 }
-run(process.execPath, ['electron/app-builder-win-community.mjs'])
+run(process.execPath, ['electron/app-builder-win-community.mjs', ...process.argv.slice(2)])

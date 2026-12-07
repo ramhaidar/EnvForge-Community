@@ -20,10 +20,16 @@ const config: Configuration = {
     artifactName,
     // Community builds are distributed unsigned until a separate signing policy exists.
     signExecutable: false,
-    target: {
-      target: 'nsis',
-      arch: ['x64']
-    }
+    target: [
+      {
+        target: 'nsis',
+        arch: ['x64']
+      },
+      {
+        target: 'portable',
+        arch: ['x64']
+      }
+    ]
   },
   nsis: {
     ...productionConfig.nsis,
