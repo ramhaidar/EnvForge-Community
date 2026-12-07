@@ -54,6 +54,14 @@ const config: Configuration = {
     artifactName: 'EnvForge-Community-Portable-${version}.${ext}',
     unpackDirName: 'EnvForge-Community-Portable-${version}'
   },
+  // Notices travel with the application, not only with the release page: the installed
+  // and portable builds must carry the same material the attachments carry.
+  extraResources: [
+    { from: 'LICENSE', to: 'legal/LICENSE' },
+    { from: 'THIRD_PARTY_NOTICES.md', to: 'legal/THIRD_PARTY_NOTICES.md' },
+    { from: 'docs/release/license-inventory.md', to: 'legal/license-inventory.md' },
+    { from: 'build/legal', to: 'legal/licenses' }
+  ],
   // Community builds never poll the official FlyEnv update feed.
   publish: [],
   // electron-builder still emits resources/app-update.yml for the inherited publish
