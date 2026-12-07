@@ -8,6 +8,10 @@ import {
   communityMcpServerLabel,
   defaultTestHostPrefix
 } from '../src/shared/community-branding'
+import {
+  BRANDED_WITHIN_TECHNICAL_MESSAGE,
+  RETAINED_FLYENV_REFERENCES
+} from './fixtures/branding-classification'
 
 test('community branding helpers return EnvForge labels when community=true and FlyEnv when false', () => {
   assert.equal(communityMcpServerLabel(true), 'EnvForge MCP Server')
@@ -220,38 +224,10 @@ function collectFlyEnvPaths(node: unknown, path: string, found: Map<string, stri
   }
 }
 
-// Classification of FlyEnv references that must survive community branding:
-// B = upstream attribution, official licensing or upstream documentation (preserve)
-// C = technical identifiers, helper binaries, certificates, internal compatibility keys (preserve)
-// A message listed here may also brand its own product-identity occurrence in place (see
-// BRANDED_WITHIN_TECHNICAL_MESSAGE) while the technical occurrence itself stays FlyEnv.
-const RETAINED_FLYENV_REFERENCES: Record<string, 'B' | 'C'> = {
-  'ai.brewNotInstall': 'B',
-  'appLog.processListFail': 'C',
-  'base.helperBinaryMissing': 'C',
-  'base.needInstallHelperTips': 'C',
-  'host.sslTips': 'C',
-  'licenses.communityNoLicenseNotice': 'B',
-  'licenses.description': 'B',
-  'licenses.howToObtain.description': 'B',
-  'licenses.howToObtain.methods.0.description': 'B',
-  'licenses.howToObtain.methods.1.description': 'B',
-  'licenses.howToObtain.methods.2.description': 'B',
-  'licenses.oauthSuccessMessage': 'B',
-  'licenses.restrictions.title': 'B',
-  'licenses.trialExpiredTips': 'B',
-  'menu.helperInstallTitle': 'C',
-  'setup.flyenvHelper': 'C',
-  'setup.flyenvHelperFixSuccess': 'C',
-  'setup.flyenvHelperInstallFailTips': 'C',
-  'setup.windowsPrivilege.operations.shellRuntime': 'C',
-  'versionmanager.noBrewFound': 'B'
-}
+// Classification of FlyEnv references that must survive community branding lives in
+// scripts/fixtures/branding-classification.ts so the English and all-locale audits
+// share one policy.
 
-const BRANDED_WITHIN_TECHNICAL_MESSAGE: Record<string, string> = {
-  'base.helperBinaryMissing':
-    'FlyEnv Helper is missing. Please reinstall EnvForge Community or repair the Helper.'
-}
 
 test('flutter locale strings are community-branded while official messages stay unchanged', () => {
   const flutterEn = loadEnLocale('flutter')
