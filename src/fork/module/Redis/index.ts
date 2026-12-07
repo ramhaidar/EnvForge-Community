@@ -33,7 +33,12 @@ import {
   redisWindowsAppConfName,
   resolveRedisRunConfigPath
 } from './RedisProcessOwnership'
-import { reconcileRelocatedRedisConfig } from './RedisConfigRelocation'
+import {
+  buildRedisManagedPathsMetadata,
+  readRedisManagedPathsMetadata,
+  reconcileRelocatedRedisConfig,
+  writeRedisManagedPathsMetadata
+} from './RedisConfigRelocation'
 
 class Redis extends Base {
   private _redisCommanderRuntime?: RedisCommanderRuntime
@@ -115,18 +120,28 @@ class Redis extends Base {
         await writeFile(confFile, content)
         const defaultFile = join(global.Server.RedisDir!, `redis-${v}-default.conf`)
         await writeFile(defaultFile, content)
+        await writeRedisManagedPathsMetadata(
+          global.Server.RedisDir!,
+          v,
+          buildRedisManagedPathsMetadata(global.Server.RedisDir!, v)
+        )
         on({
           'APP-On-Log': AppLog('info', I18nT('appLog.confInitSuccess', { file: confFile }))
         })
       } else {
         const existing = await readFile(confFile, 'utf-8')
+        const previousMetadata = readRedisManagedPathsMetadata(global.Server.RedisDir!, v)
         const reconciled = reconcileRelocatedRedisConfig(existing, {
           redisDir: global.Server.RedisDir!,
-          major: v
+          major: v,
+          previousMetadata
         })
         if (reconciled.changed) {
           await mkdirp(dbDir)
           await writeFile(confFile, reconciled.content)
+        }
+        if (reconciled.changed || !previousMetadata) {
+          await writeRedisManagedPathsMetadata(global.Server.RedisDir!, v, reconciled.metadata)
         }
       }
       resolve(confFile)
