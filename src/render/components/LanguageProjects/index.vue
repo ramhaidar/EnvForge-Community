@@ -30,15 +30,15 @@
         :data="tableData"
         :row-class-name="tableRowClassName"
       >
-        <el-table-column prop="path">
+        <el-table-column prop="path" min-width="180">
           <template #header>
-            <span class="truncate" style="padding: 2px 12px 2px 24px; display: block">{{
+            <span class="truncate" style="padding: 2px 12px 2px 16px; display: block">{{
               I18nT('common.label.path')
             }}</span>
           </template>
           <template #default="scope">
             <span
-              style="padding: 2px 12px 2px 24px"
+              style="padding: 2px 12px 2px 16px"
               class="truncate cursor-pointer hover:text-yellow-500 project-list-cell-id"
               :data-project-id="scope.row.id"
               @click.stop="shell.openPath(scope.row.path)"
@@ -46,7 +46,7 @@
             >
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('base.links')" width="300px">
+        <el-table-column :label="I18nT('base.links')" min-width="200">
           <template #default="scope">
             <template v-if="scope.row.isService">
               <template
@@ -122,7 +122,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('common.label.port')" width="100px">
+        <el-table-column :label="I18nT('common.label.port')" width="90px">
           <template #default="scope">
             <template v-if="scope.row.isService">
               <template v-if="scope.row.id === quickEdit?.id">
@@ -142,7 +142,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('base.version')" :prop="null" width="160px">
+        <el-table-column :label="I18nT('base.version')" :prop="null" width="150px">
           <template #default="scope">
             <template v-if="quickEdit?.id === scope.row.id">
               <el-select v-model="quickEdit!.binBin">
@@ -159,7 +159,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('common.label.comment')" prop="comment">
+        <el-table-column :label="I18nT('common.label.comment')" prop="comment" min-width="140">
           <template #header>
             <span class="truncate">{{ I18nT('common.label.comment') }}</span>
           </template>
@@ -188,7 +188,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('base.service')" :prop="null" width="110px">
+        <el-table-column :label="I18nT('base.service')" :prop="null" width="100px">
           <template #default="scope">
             <template
               v-if="scope.row.isService && !scope?.row?.deling && quickEdit?.id !== scope.row.id"
@@ -231,7 +231,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="I18nT('base.operation')" :prop="null" width="110px" align="center">
+        <el-table-column :label="I18nT('base.operation')" :prop="null" width="100px" align="center">
           <template #header>
             <span class="truncate">{{ I18nT('base.operation') }}</span>
           </template>
