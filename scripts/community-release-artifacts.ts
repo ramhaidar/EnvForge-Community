@@ -154,6 +154,18 @@ export const validateMetadata = (paths: string[]): { problems: string[]; note: s
   })
   const parsed = JSON.parse(raw)
   const rows = Array.isArray(parsed) ? parsed : [parsed]
+  return {
+    problems: metadataProblems(rows, readVersion()),
+    note: 'metadata verified for ' + rows.map((r: any) => r.file).join(', ')
+  }
+}
+
+/**
+ * The version resource inside the artifact, its company, its product and its copyright
+ * must agree with package.json. A build whose FileVersion differs from the declared
+ * version would be published under a name and a title that describe different software.
+ */
+export const metadataProblems = (rows: Array<Record<string, any>>, version: string): string[] => {
   const problems: string[] = []
   for (const row of rows) {
     if (!row.company || !/EnvForge/i.test(row.company)) {
@@ -168,8 +180,12 @@ export const validateMetadata = (paths: string[]): { problems: string[]; note: s
     if (/Pengfei|FlyEnv/i.test(row.company ?? '')) {
       problems.push(`${row.file}: publisher metadata still names the upstream author`)
     }
+    const fileVersion = String(row.version ?? '').trim()
+    if (fileVersion !== version) {
+      problems.push(`${row.file}: FileVersion is "${fileVersion}", not ${version}`)
+    }
   }
-  return { problems, note: 'metadata verified for ' + rows.map((r: any) => r.file).join(', ') }
+  return problems
 }
 
 export const sha256File = (path: string): string =>

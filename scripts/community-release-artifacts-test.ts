@@ -19,6 +19,7 @@ import {
   expectedArtifacts,
   sha256File,
   validateArtifactNames,
+  metadataProblems,
   validateNoUnusedCrypto,
   validateNoUpdaterConfig,
   validateNotices,
@@ -175,4 +176,19 @@ test('a clean packaged tree passes and a missing asar is reported', () => {
   const empty = join(workDir, 'crypto-empty')
   mkdirSync(empty, { recursive: true })
   assert.match(validateNoUnusedCrypto(empty)[0], /app.asar is missing/)
+})
+
+test('packaged metadata must agree with the declared version', () => {
+  const good = {
+    file: 'EnvForge-Community-Setup-4.21.1.exe',
+    company: 'EnvForge Community contributors',
+    product: 'EnvForge Community',
+    copyright: 'Copyright 2026 EnvForge Community contributors',
+    version: '4.21.1'
+  }
+  assert.deepEqual(metadataProblems([good], '4.21.1'), [])
+  const stale = { ...good, version: '4.21.0' }
+  assert.match(metadataProblems([stale], '4.21.1').join(' '), /FileVersion/)
+  const upstream = { ...good, company: 'Pengfei Xu' }
+  assert.match(metadataProblems([upstream], '4.21.1').join(' '), /upstream author/)
 })
