@@ -249,8 +249,8 @@ test('publication re-verifies checksums and attaches every required asset', () =
     'release-evidence.txt',
     'known-issues.md',
     '--notes-file artifacts/RELEASE-NOTES.md',
-    'EnvForge-Community-Setup-*.exe',
-    'EnvForge-Community-Portable-*.exe'
+    'EnvForge-Community-Setup-${RELEASE_VERSION}.exe',
+    'EnvForge-Community-Portable-${RELEASE_VERSION}.exe'
   ]) {
     assert.ok(text.includes(asset), `${asset} must be attached to the release`)
   }

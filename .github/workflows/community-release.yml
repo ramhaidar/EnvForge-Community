@@ -155,6 +155,14 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # The single version number behind the artifact names, the version resource and the
+      # release title. Checked before any dependency is installed or anything is built.
+      - name: Require the requested version to match package.json
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
+        run: node scripts/release-version-preflight.mjs --version "${REQUESTED_VERSION}"
+
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -363,13 +371,26 @@ jobs:
 
       - name: Re-verify the recorded checksums and required assets
         working-directory: artifacts
+        env:
+          SETUP_NAME: EnvForge-Community-Setup-${{ needs.guard.outputs.version }}.exe
+          PORTABLE_NAME: EnvForge-Community-Portable-${{ needs.guard.outputs.version }}.exe
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
           for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md; do
             test -s "${required}"
           done
+          # Exact version-specific names: a wildcard would also accept a stale or renamed file.
+          for expected in "${SETUP_NAME}" "${PORTABLE_NAME}"; do
+            test -s "${expected}" || { echo "::error::missing ${expected}"; exit 1; }
+          done
           test "$(ls -1 ./*.exe | wc -l)" -eq 2
+          for produced in ./*.exe; do
+            case "${produced}" in
+              "./${SETUP_NAME}"|"./${PORTABLE_NAME}") ;;
+              *) echo "::error::unexpected executable in the artifact set: ${produced}"; exit 1 ;;
+            esac
+          done
 
       - name: Publish the release
         env:
@@ -379,8 +400,8 @@ jobs:
           # Explicit target repository: gh must never guess from the runner's git remote.
           export GH_REPO="${GITHUB_REPOSITORY}"
           gh release create "v${RELEASE_VERSION}" \
-            artifacts/EnvForge-Community-Setup-*.exe \
-            artifacts/EnvForge-Community-Portable-*.exe \
+            "artifacts/EnvForge-Community-Setup-${RELEASE_VERSION}.exe" \
+            "artifacts/EnvForge-Community-Portable-${RELEASE_VERSION}.exe" \
             artifacts/SHA256SUMS.txt \
             artifacts/LICENSE \
             artifacts/THIRD_PARTY_NOTICES.md \
