@@ -19,6 +19,7 @@ import {
   type FlyEnvPluginManifest
 } from '@shared/plugin/PluginManifest'
 import { verifyLicenseCode } from '@shared/license'
+import { admitsPluginRuntimeSmoke } from './SmokeAdmissionPolicy'
 import {
   OFFICIAL_PLUGIN_REGISTRY_URLS,
   assertCommunityCatalogEntryInstallable,
@@ -99,8 +100,12 @@ export type PluginManagerOptions = {
   secretProtect?: PluginSecretProtection | (() => PluginSecretProtection | undefined)
   /** Explicit official registry allowlist for tests. Replaces the fixed default list. */
   officialRegistryUrls?: readonly string[]
-  /** Override packaged-build detection; packaged builds reject direct URL installs. */
+  /** Authoritative Electron packaging state; unknown defaults to packaged. */
   isPackaged?: boolean
+  /** Permit HTTP only for an explicitly admitted loopback smoke fixture. */
+  allowLoopbackSmokeTransport?: boolean
+  smokeFixtureRegistryUrl?: string
+  disableOfficialCatalogForSmoke?: boolean
 }
 
 export type PluginCatalogInstallInput = {
@@ -125,9 +130,9 @@ export type ResolvedPluginCatalogInstall = {
 function detectPackagedBuild(): boolean {
   try {
     const electron = require('electron') as { app?: { isPackaged?: boolean } }
-    return electron?.app?.isPackaged === true
+    return electron?.app?.isPackaged !== false
   } catch {
-    return false
+    return true
   }
 }
 
@@ -187,7 +192,8 @@ function validateFetchUrl(value: string, allowLoopbackHttp: boolean) {
 
 export function createProxiedPluginFetch(
   packagedBuild = detectPackagedBuild(),
-  request: typeof axios = axios
+  request: typeof axios = axios,
+  allowLoopbackHttp = false
 ): typeof fetch {
   return async (input, init) => {
     let url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -195,7 +201,7 @@ export function createProxiedPluginFetch(
     const seen = new Set<string>()
     for (let redirects = 0; ; redirects += 1) {
       if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
-      const parsed = validateFetchUrl(url, !packagedBuild)
+      const parsed = validateFetchUrl(url, !packagedBuild && allowLoopbackHttp)
       if (seen.has(parsed.href)) throw new Error('Plugin redirect loop detected')
       seen.add(parsed.href)
       const response = await request({
@@ -213,7 +219,7 @@ export function createProxiedPluginFetch(
         } catch {
           throw new Error('Plugin redirect URL is invalid')
         }
-        url = validateFetchUrl(next.href, !packagedBuild).href
+        url = validateFetchUrl(next.href, !packagedBuild && allowLoopbackHttp).href
         continue
       }
       const rawHeaders: Record<string, unknown> =
@@ -232,8 +238,6 @@ export function createProxiedPluginFetch(
   }
 }
 
-const proxiedFetch = createProxiedPluginFetch()
-
 export class PluginManager {
   private plugins = new Map<string, FlyEnvPluginRecord>()
   private moduleToPlugin = new Map<string, FlyEnvPluginRecord>()
@@ -247,6 +251,9 @@ export class PluginManager {
   private readonly secretProtect?: PluginManagerOptions['secretProtect']
   private readonly officialRegistryUrlsOverride?: readonly string[]
   private readonly packagedBuild: boolean
+  private readonly allowLoopbackSmokeTransport: boolean
+  private readonly smokeFixtureRegistryUrl?: string
+  private readonly disableOfficialCatalogForSmoke: boolean
   private readonly operations = new Map<string, Promise<unknown>>()
   private operationTail: Promise<void> = Promise.resolve()
   private stateLoaded = false
@@ -265,34 +272,40 @@ export class PluginManager {
   constructor(options: PluginManagerOptions = {}) {
     this.rootOverride = options.pluginsRoot
     this.stateOverride = options.statePath
-    this.fetchImpl = options.fetchImpl ?? proxiedFetch
+    this.packagedBuild = options.isPackaged ?? detectPackagedBuild()
+    const smokeAdmitted = admitsPluginRuntimeSmoke({ isPackaged: this.packagedBuild, smoke: process.env.FLYENV_PLUGIN_SMOKE })
+    this.allowLoopbackSmokeTransport = !this.packagedBuild && options.allowLoopbackSmokeTransport === true
+    this.smokeFixtureRegistryUrl = smokeAdmitted && this.allowLoopbackSmokeTransport ? options.smokeFixtureRegistryUrl : undefined
+    this.disableOfficialCatalogForSmoke = smokeAdmitted && this.allowLoopbackSmokeTransport && options.disableOfficialCatalogForSmoke === true
+    this.fetchImpl = options.fetchImpl ?? createProxiedPluginFetch(this.packagedBuild, axios, this.allowLoopbackSmokeTransport)
     this.stopPluginServices = options.stopPluginServices
     this.recoverPluginRuntime = options.recoverPluginRuntime
     this.licenseCheck = options.licenseCheck ?? (() => verifyLicenseCode(global.Server.Licenses))
     this.secretProtect = options.secretProtect
     this.officialRegistryUrlsOverride = options.officialRegistryUrls
-    this.packagedBuild = options.isPackaged ?? detectPackagedBuild()
   }
 
   private officialRegistryUrls(): readonly string[] {
     if (this.officialRegistryUrlsOverride) return this.officialRegistryUrlsOverride
     const urls = [...OFFICIAL_PLUGIN_REGISTRY_URLS]
     const override = process.env.FLYENV_PLUGIN_REGISTRY_URL?.trim()
-    // The runtime smoke runner points this at a loopback fixture. It may only
-    // replace official status in a non-packaged build; a packaged app never
-    // lets an environment variable reclassify a community registry.
-    if (!this.packagedBuild && override && !urls.includes(override)) urls.unshift(override)
+    if (this.smokeAdmitted() && override && !urls.includes(override) && !this.allowLoopbackSmokeTransport) urls.unshift(override)
     return urls
   }
 
   private primaryOfficialRegistryUrl(): string {
     if (this.officialRegistryUrlsOverride?.length) return this.officialRegistryUrlsOverride[0]
     const override = process.env.FLYENV_PLUGIN_REGISTRY_URL?.trim()
-    if (!this.packagedBuild && override) return override
+    if (this.smokeAdmitted() && override && !this.allowLoopbackSmokeTransport) return override
     return OFFICIAL_PLUGIN_REGISTRY_URLS[0]
   }
 
+  private smokeAdmitted(): boolean {
+    return admitsPluginRuntimeSmoke({ isPackaged: this.packagedBuild, smoke: process.env.FLYENV_PLUGIN_SMOKE })
+  }
+
   private isOfficialRegistry(url: string): boolean {
+    if (this.smokeAdmitted() && this.smokeFixtureRegistryUrl === url) return false
     if (!this.packagedBuild && this.officialRegistryUrlsOverride?.includes(url)) return true
     return classifyPluginSource(url, this.officialRegistryUrls()) === 'official'
   }
@@ -302,9 +315,9 @@ export class PluginManager {
    * HTTP fixtures while running from an unpackaged development/test build.
    */
   private assertSourceTransport(url: string, kind: 'registry' | 'artifact') {
-    const parsed = validateFetchUrl(url, !this.packagedBuild)
+    const parsed = validateFetchUrl(url, this.allowLoopbackSmokeTransport)
     if (parsed.protocol === 'https:') return
-    if (parsed.protocol === 'http:' && !this.packagedBuild && isLoopbackHostname(parsed.hostname)) return
+    if (parsed.protocol === 'http:' && this.allowLoopbackSmokeTransport && isLoopbackHostname(parsed.hostname)) return
     throw new Error(kind === 'registry' ? 'Plugin sources must use HTTPS' : 'Plugin artifact URLs must use HTTPS')
   }
 
@@ -928,7 +941,8 @@ export class PluginManager {
   async listCatalog() {
     const catalogs: Array<{ catalog: FlyEnvPluginCatalog; source: string; official: boolean }> = []
     const sources = [
-      this.primaryOfficialRegistryUrl(),
+      ...(this.disableOfficialCatalogForSmoke ? [] : [this.primaryOfficialRegistryUrl()]),
+      ...(this.smokeFixtureRegistryUrl ? [this.smokeFixtureRegistryUrl] : []),
       ...(await this.listSources()).map((item) => item.url)
     ]
     for (const source of sources) {
@@ -955,6 +969,7 @@ export class PluginManager {
               ...item,
               compatible: isPluginApiSupported(item.apiVersion),
               source,
+              sourceUrl: source,
               official,
               installed: current?.version ?? null,
               enabled: current?.enabled ?? false
@@ -1008,12 +1023,21 @@ export class PluginManager {
         official.pathname === selected.pathname
       )
     })
-    const sourceUrl = officialUrl ?? this.state.sources.find((candidate) => {
+    const sourceUrl = (this.smokeAdmitted() && this.smokeFixtureRegistryUrl === input.source ? this.smokeFixtureRegistryUrl : undefined) ?? officialUrl ?? this.state.sources.find((candidate) => {
       const identity = normalizePluginSourceUrl(candidate)
       return identity === selectedIdentity
     })
     if (!sourceUrl) throw new Error('Plugin source is not registered or allowlisted')
     const sourceKind: PluginSourceKind = officialUrl ? 'official' : 'community'
+    if (this.smokeAdmitted() && this.smokeFixtureRegistryUrl === sourceUrl) {
+      if (!this.allowLoopbackSmokeTransport) throw new Error('Smoke fixture transport is not admitted')
+      const catalog = await this.loadCatalog(sourceUrl)
+      const fixture = catalog.plugins.find((candidate) => candidate.id === id)
+      const fixtureArtifact = fixture?.artifact ?? fixture?.package
+      if (!fixture || fixture.version !== input.version || fixtureArtifact?.url !== input.url || fixtureArtifact.sha256?.toLowerCase() !== sha256.toLowerCase()) throw new Error('Smoke fixture install details do not match the registered catalog')
+      if (!fixture.license || !fixture.licenseUrl) throw new Error('Smoke fixture catalog entry requires valid license metadata')
+      return { item: fixture, sourceUrl, sourceKind: 'community', artifact: fixtureArtifact, license: fixture.license }
+    }
     this.assertSourceTransport(sourceUrl, 'registry')
     const catalog = await this.loadCatalog(sourceUrl)
     const item = catalog.plugins.find((candidate) => candidate.id === id)
@@ -1295,7 +1319,7 @@ export class PluginManager {
         apiVersion: item.apiVersion,
         url: item.artifact.url,
         sha256: item.artifact.sha256,
-        source: item.official ? 'official' : item.source
+        source: item.sourceUrl
       })
     })
   }

@@ -1,0 +1,1 @@
+{"schemaVersion":1,"plugins":[{"id":"runtime-smoke-plugin","name":"Runtime Smoke","version":"1.0.0","apiVersion":1,"license":"MIT","licenseUrl":"https://opensource.org/licenses/MIT","artifact":{"url":"http://127.0.0.1:43127/runtime-smoke-plugin.zip","sha256":"9d36aa2b7f4bd72cb0a12907a2368749b881aa6ca2c079cc33c804e871779d1a"}}]}

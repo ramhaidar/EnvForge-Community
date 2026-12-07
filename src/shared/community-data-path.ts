@@ -1,4 +1,6 @@
-import { basename, join, resolve, win32 } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve, win32, posix } from 'node:path'
+import { existsSync, realpathSync, statSync } from 'node:fs'
+import { admitsPluginRuntimeSmoke } from '../main/plugins/SmokeAdmissionPolicy'
 
 /**
  * Community distribution data isolation.
@@ -60,15 +62,49 @@ export interface RuntimeRootOptions {
   env?: NodeJS.ProcessEnv
 }
 
+function isWithin(pathApi: typeof import('node:path').win32 | undefined, candidate: string, parent: string): boolean {
+  const rel = (pathApi ?? posix).relative(parent, candidate)
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${pathApi ? '\\\\' : '/'}`) && !(pathApi ? /^[A-Za-z]:/.test(rel) : rel.startsWith('/')))
+}
+
+function validateSmokeRoot(root: string, env: NodeJS.ProcessEnv, windows: boolean): string {
+  const pathApi = windows ? win32 : undefined
+  const normalize = (value: string) => pathApi ? pathApi.resolve(value) : resolve(value)
+  const isAbsoluteForPlatform = (value: string) => pathApi ? pathApi.isAbsolute(value) : isAbsolute(value)
+  const dataRoot = normalize(root)
+  const fixtureRootValue = env.FLYENV_SMOKE_ROOT
+  if (!fixtureRootValue || !isAbsoluteForPlatform(root) || !isAbsoluteForPlatform(fixtureRootValue)) throw new Error('Smoke data root must be an absolute path inside an owned fixture.')
+  const fixtureRoot = normalize(fixtureRootValue)
+  const marker = join(fixtureRoot, '.flyenv-smoke-root')
+  if (!existsSync(marker) || !statSync(marker).isFile() || !isWithin(pathApi, normalize(realpathSync(marker)), normalize(realpathSync(fixtureRoot)))) throw new Error('Smoke fixture ownership marker is missing or redirected.')
+  if (!isWithin(pathApi, dataRoot, fixtureRoot) || dataRoot === fixtureRoot) throw new Error('Smoke data root must be a child of its fixture root.')
+  const realFixtureRoot = normalize(realpathSync(fixtureRoot))
+  if (existsSync(dataRoot) && !isWithin(pathApi, normalize(realpathSync(dataRoot)), realFixtureRoot)) throw new Error('Smoke data root resolves outside the owned fixture.')
+  const officialNames = new Set(['flyenv-data', 'phpwebstudy-data', 'flyenv', 'phpwebstudy'])
+  if (officialNames.has((pathApi ? pathApi.basename(dataRoot) : basename(dataRoot)).toLowerCase())) throw new Error('Smoke data root collides with a protected official or legacy root.')
+  const protectedRoots = [
+    ...(env.FLYENV_OFFICIAL_DATA_ROOT ? [env.FLYENV_OFFICIAL_DATA_ROOT] : []),
+    ...(env.PHPWEBSTUDY_DATA_ROOT ? [env.PHPWEBSTUDY_DATA_ROOT] : [])
+  ].map(normalize)
+  if (protectedRoots.some((protectedRoot) => isWithin(pathApi, dataRoot, protectedRoot) || isWithin(pathApi, protectedRoot, dataRoot))) {
+    throw new Error('Smoke data root overlaps a protected official or legacy root.')
+  }
+  return dataRoot
+}
+
 export function resolveRuntimeRoot({ baseDir, community, packaged, env = process.env }: RuntimeRootOptions): string {
   const pathApi = baseDir.includes('\\') ? win32 : undefined
   const normalize = (value: string) => pathApi ? pathApi.resolve(value) : resolve(value)
   const officialRoot = normalize(join(baseDir, OFFICIAL_RUNTIME_DATA_DIR))
   const communityOverride = env.ENVFORGE_COMMUNITY_DATA_ROOT
-  let selected: string
+  const smokeAdmitted = admitsPluginRuntimeSmoke({ isPackaged: packaged, smoke: env.FLYENV_PLUGIN_SMOKE })
+  if (smokeAdmitted) {
+    if (!env.FLYENV_DATA_ROOT) throw new Error('Smoke data root is empty.')
+    return validateSmokeRoot(env.FLYENV_DATA_ROOT, env, Boolean(pathApi))
+  }
 
   if (community) {
-    selected = packaged && communityOverride
+    const selected = packaged && communityOverride
       ? normalize(communityOverride)
       : normalize(resolveRuntimeDataRoot(baseDir, true))
     if (packaged && communityOverride && selected.toLowerCase() === officialRoot.toLowerCase()) {
@@ -77,8 +113,6 @@ export function resolveRuntimeRoot({ baseDir, community, packaged, env = process
     return selected
   }
 
-  if (env.FLYENV_DATA_ROOT && (!packaged || env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
-    return normalize(env.FLYENV_DATA_ROOT)
-  }
+  if (!packaged && env.FLYENV_DATA_ROOT) return normalize(env.FLYENV_DATA_ROOT)
   return normalize(resolveRuntimeDataRoot(baseDir, false))
 }

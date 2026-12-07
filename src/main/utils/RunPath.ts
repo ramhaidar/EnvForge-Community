@@ -3,6 +3,7 @@ import { resolve, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { isMacOS, isWindows } from '@shared/utils'
 import { isCommunityBuild, resolveRuntimeRoot } from '@shared/community-data-path'
+import { admitsPluginRuntimeSmoke } from '../plugins/SmokeAdmissionPolicy'
 import is from 'electron-is'
 
 /**
@@ -73,6 +74,10 @@ export const DetermineRunPath = (): string => {
   const community = isCommunityBuild(app.getPath('exe'))
   if (!isMacOS() && !isWindows()) {
     const baseDir = resolve(app.getPath('userData'), '../FlyEnv')
+    return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })
+  }
+  if (admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE })) {
+    const baseDir = process.env.PORTABLE_EXECUTABLE_DIR ?? resolve(app.getPath('exe'), '../..')
     return resolveRuntimeRoot({ baseDir, community, packaged: app.isPackaged })
   }
   if (is.dev()) return getWindowsRunPath(community)

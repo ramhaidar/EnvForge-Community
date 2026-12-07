@@ -63,6 +63,7 @@ type SetupOptions = {
   isPackaged?: boolean
   artifactUrls?: string[]
   registryOverride?: string
+  allowLoopbackSmokeTransport?: boolean
 }
 
 async function setup(options: SetupOptions = {}) {
@@ -107,8 +108,9 @@ async function setup(options: SetupOptions = {}) {
     statePath,
     fetchImpl,
     licenseCheck,
-    ...(options.registryOverride ? {} : { officialRegistryUrls: [OFFICIAL_REGISTRY] }),
-    isPackaged: options.isPackaged ?? false
+    isPackaged: options.isPackaged ?? false,
+    allowLoopbackSmokeTransport: options.allowLoopbackSmokeTransport,
+    officialRegistryUrls: options.registryOverride ? [options.registryOverride] : [OFFICIAL_REGISTRY]
   })
   return {
     dir,
@@ -445,7 +447,8 @@ test('development localhost fixtures remain usable in test mode', async () => {
       entry(archive.sha256, { artifact: { url: LOOPBACK_ARTIFACT_URL, sha256: archive.sha256 } })
     ],
     stateSources: [LOOPBACK_REGISTRY],
-    artifactUrls: [LOOPBACK_ARTIFACT_URL]
+    artifactUrls: [LOOPBACK_ARTIFACT_URL],
+    allowLoopbackSmokeTransport: true
   })
   try {
     const installed = await f.manager.install({
@@ -475,6 +478,7 @@ test('development registry override from FLYENV_PLUGIN_REGISTRY_URL stays offici
       }
     ],
     registryOverride: LOOPBACK_REGISTRY,
+    allowLoopbackSmokeTransport: true,
     license: async () => true,
     artifactUrls: [LOOPBACK_ARTIFACT_URL]
   })

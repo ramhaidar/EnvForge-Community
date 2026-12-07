@@ -11,10 +11,10 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "clean:dev": "npx rimraf dist",
-    "clean": "npx rimraf node_modules/node-pty/build",
+    "clean:dev": "rimraf dist",
+    "clean": "rimraf node_modules/node-pty/build",
     "fix-flyenv-helper": "sudo xattr -dr \"com.apple.quarantine\" ./build/bin/arm/flyenv-helper && sudo xattr -dr \"com.apple.quarantine\" ./build/bin/x86/flyenv-helper",
-    "build-dev-runner": "npx esbuild --platform=node --bundle --packages=external --inject:scripts/shim-dynamic-require.mjs --format=esm scripts/dev-runner.ts --outfile=electron/dev-runner.mjs",
+    "build-dev-runner": "esbuild --platform=node --bundle --packages=external --inject:scripts/shim-dynamic-require.mjs --format=esm scripts/dev-runner.ts --outfile=electron/dev-runner.mjs",
     "test:homebrew-upgrade": "tsx scripts/homebrew-upgrade-catalog-test.ts && tsx scripts/homebrew-upgrade-query-failure-test.ts && tsx scripts/homebrew-upgrade-admission-test.ts && tsx scripts/homebrew-package-runner-test.ts && tsx scripts/homebrew-upgrade-controller-test.ts && tsx scripts/homebrew-upgrade-transport-test.ts && tsx scripts/homebrew-upgrade-refresh-test.ts && tsx scripts/homebrew-upgrade-ui-test.ts && tsx scripts/homebrew-upgrade-lifecycle-test.ts && tsx scripts/homebrew-upgrade-php-stop-test.ts && tsx scripts/homebrew-extension-package-test.ts",
     "test:homebrew-upgrade:app-smoke": "tsx scripts/homebrew-upgrade-app-smoke.ts",
     "test:renderer-operation-boundaries": "tsx scripts/renderer-operation-boundaries-test.ts",
@@ -70,6 +70,8 @@
     "test:community-data-isolation": "tsx --test scripts/community-data-isolation-test.ts",
     "test:community-updater-isolation": "tsx --test scripts/community-updater-isolation-test.ts",
     "test:community-runtime-root": "tsx --test scripts/community-runtime-root-test.ts",
+    "test:smoke-runtime-root": "tsx --test scripts/smoke-runtime-root-test.ts",
+    "test:smoke-runner-lifecycle": "tsx --test scripts/smoke-runner-lifecycle-test.ts",
     "test:community-build-entrypoint": "tsx --test scripts/community-build-entrypoint-test.ts",
     "test:community-helper-build": "tsx --test scripts/community-helper-build-test.ts"
   },

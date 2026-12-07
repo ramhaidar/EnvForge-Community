@@ -23,8 +23,8 @@ import {
 import { WINDOWS_ELEVATION_CHOICE_VERSION } from '@shared/WindowsHelperState'
 import ScreenManager from './core/ScreenManager'
 import AppLog from './core/AppLog'
-import { join, resolve } from 'node:path'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve, sep } from 'node:path'
+import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import AppNodeFnManager from './core/AppNodeFn'
 import ServiceProcessManager from './core/ServiceProcess'
 import ServiceVersionManager from './core/ServiceVersionManager'
@@ -58,6 +58,7 @@ import {
 import { getElectronResourcePath } from './utils/AppRuntimePath'
 import type { TrayAction, TrayPopupSide } from '@shared/Tray'
 import PluginManager from './plugins/PluginManager'
+import { admitsPluginRuntimeSmoke } from './plugins/SmokeAdmissionPolicy'
 import { appDebugLog, isLinux, isWindows } from '@shared/utils'
 import { randomUUID } from 'node:crypto'
 import {
@@ -149,7 +150,10 @@ export default class Application extends EventEmitter {
       stopPluginServices: (moduleId) => this.stopPluginServices(moduleId),
       recoverPluginRuntime: (moduleId) =>
         this.forkManager?.reopenPluginWorker(moduleId) ?? Promise.resolve(),
-      licenseCheck: process.env.FLYENV_PLUGIN_SMOKE === '1' ? async () => true : undefined,
+      isPackaged: app.isPackaged,
+      allowLoopbackSmokeTransport: admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE }),
+      smokeFixtureRegistryUrl: admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE }) ? process.env.FLYENV_PLUGIN_REGISTRY_URL : undefined,
+      disableOfficialCatalogForSmoke: admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE }),
       // OS account keychain (Keychain / DPAPI / system keyring) encryption for
       // the plugin install secret, so copying the secret file to another
       // machine yields undecryptable ciphertext. Falls back to plain storage
@@ -212,7 +216,7 @@ export default class Application extends EventEmitter {
     for (const diagnostic of this.pluginManager.getDiagnostics()) {
       logger.warn('[PluginManager] plugin skipped at startup', diagnostic)
     }
-    if (process.env.FLYENV_PLUGIN_SMOKE === '1') {
+    if (this.pluginRuntimeSmokeAdmitted()) {
       await this.preparePluginRuntimeSmoke()
     }
     ;(global.Server as any).Plugins = this.pluginManager.getForkSnapshot()
@@ -252,7 +256,7 @@ export default class Application extends EventEmitter {
     this.initFontAccessPermission()
     this.initAppHelper()
     this.initForkManager()
-    if (process.env.FLYENV_PLUGIN_SMOKE === '1') {
+    if (this.pluginRuntimeSmokeAdmitted()) {
       void this.runPluginRuntimeSmoke()
     }
 
@@ -334,44 +338,48 @@ export default class Application extends EventEmitter {
     return { stopped: true }
   }
 
+  private pluginRuntimeSmokeAdmitted() {
+    return admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE })
+  }
+
   private async preparePluginRuntimeSmoke() {
-    if (process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'install') return
+    if (!this.pluginRuntimeSmokeAdmitted() || process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'install') return
     const resultPath = process.env.FLYENV_PLUGIN_SMOKE_RESULT
     try {
       const item = (await this.pluginManager.listCatalog()).find(
         (candidate) => candidate.id === 'runtime-smoke-plugin'
       )
-      if (!item?.artifact.sha256) throw new Error('runtime smoke catalog item is missing checksum')
+      if (!item?.artifact.sha256 || !item.license || !item.licenseUrl) throw new Error('runtime smoke catalog item is missing license metadata or checksum')
       await this.pluginManager.install({
         id: item.id,
         version: item.version,
         url: item.artifact.url,
         sha256: item.artifact.sha256,
-        source: 'official'
+        source: item.sourceUrl
       })
       const dataPath = join(global.Server.BaseDir!, 'plugins-data/runtime-smoke-plugin/state.txt')
+      const actualStoragePaths = { BaseDir: global.Server.BaseDir!, pluginsRoot: this.pluginManager.pluginsRoot, pluginsJson: this.pluginManager.statePath, installSecret: join(dirname(this.pluginManager.statePath), '.plugin-install-secret'), pluginData: resolve(dataPath, '..') }
+      const smokeRoot = process.env.FLYENV_SMOKE_ROOT!
+      if (Object.values(actualStoragePaths).some((value) => !resolve(value).startsWith(`${resolve(smokeRoot)}${sep}`))) throw new Error('Runtime smoke storage path escaped the fixture root')
+      console.log('SMOKE_STORAGE_PATHS', JSON.stringify(actualStoragePaths))
       await mkdir(resolve(dataPath, '..'), { recursive: true })
       await writeFile(dataPath, 'preserve-me\n')
-      if (resultPath) {
-        await writeFile(
-          resultPath,
-          JSON.stringify({ ok: true, phase: 'installed', checkpoints: ['install'] })
-        )
-      }
+      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: true, phase: 'installed', checkpoints: ['install'] })
       setTimeout(() => app.quit(), 250)
     } catch (error) {
-      if (resultPath) {
-        await writeFile(
-          resultPath,
-          JSON.stringify({ ok: false, phase: 'install', checkpoints: [], error: String(error) })
-        )
-      }
+      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: false, phase: 'install', checkpoints: [], error: String(error) })
       setTimeout(() => app.quit(), 250)
     }
   }
 
+  private async writePluginSmokeResult(resultPath: string, result: unknown) {
+    const temporary = `${resultPath}.${process.pid}.tmp`
+    await writeFile(temporary, JSON.stringify(result))
+    await rename(temporary, resultPath)
+  }
+
   private async runPluginRuntimeSmoke() {
-    if (process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'verify') return
+    if (!this.pluginRuntimeSmokeAdmitted() || process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'verify') return
     const resultPath = process.env.FLYENV_PLUGIN_SMOKE_RESULT
     const checkpoints: string[] = ['install', 'relaunch']
     try {
@@ -514,13 +522,9 @@ export default class Application extends EventEmitter {
         throw new Error('plugin runtime data was not preserved')
       }
       checkpoints.push('runtime-data-preserved')
-      if (resultPath) await writeFile(resultPath, JSON.stringify({ ok: true, checkpoints }))
+      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: true, checkpoints })
     } catch (error) {
-      if (resultPath)
-        await writeFile(
-          resultPath,
-          JSON.stringify({ ok: false, checkpoints, error: String(error) })
-        )
+      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: false, checkpoints, error: String(error) })
     } finally {
       setTimeout(() => app.quit(), 250)
     }

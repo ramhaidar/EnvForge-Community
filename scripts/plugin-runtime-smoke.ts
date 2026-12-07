@@ -4,10 +4,11 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { delimiter } from 'node:path'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile, rename } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getLocalElectronExecutable, stopOwnedChild, waitForSmokeResult } from './smoke-runner-lifecycle'
 
 const require = createRequire(import.meta.url)
 const sevenZip = require('7zip-min-electron') as {
@@ -15,9 +16,19 @@ const sevenZip = require('7zip-min-electron') as {
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const smokeRoot = await mkdtemp(path.join(tmpdir(), 'flyenv-plugin-runtime-smoke-'))
+const markerPath = path.join(smokeRoot, '.flyenv-smoke-root')
+await writeFile(markerPath, JSON.stringify({ owner: 'plugin-runtime-smoke', createdAt: new Date().toISOString() }), { flag: 'wx' })
 const resultPath = path.join(smokeRoot, 'result.json')
 const dataRoot = path.join(smokeRoot, 'data')
 let runner: ReturnType<typeof spawn> | undefined
+const fixtureCatalogPath = path.join(smokeRoot, 'community-fixture-catalog.json')
+const storagePaths = {
+  BaseDir: dataRoot,
+  pluginsRoot: path.join(smokeRoot, 'plugins'),
+  pluginsJson: path.join(smokeRoot, 'plugins.json'),
+  installSecret: path.join(smokeRoot, '.plugin-install-secret'),
+  pluginData: path.join(dataRoot, 'plugins-data', 'runtime-smoke-plugin')
+}
 
 function packageManagerCommand() {
   const envPath = process.env.npm_execpath ?? process.env.YARN_CLI_PATH
@@ -28,12 +39,12 @@ function packageManagerCommand() {
       .find((file) => {
         try { return require('node:fs').existsSync(file) } catch { return false }
       })
-    if (yarnCmd) return { command: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `""${yarnCmd}" build-dev-runner"`], complete: true }
+    if (yarnCmd) return { command: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `""${yarnCmd}" run build-dev-runner"`], complete: true }
   }
   if (envPath && path.isAbsolute(envPath) && path.extname(envPath).toLowerCase() === '.js') {
-    return { command: process.execPath, args: [envPath, 'build-dev-runner'], complete: true }
+    return { command: process.execPath, args: [envPath, 'run', 'build-dev-runner'], complete: true }
   }
-  return { command: process.env.npm_config_user_agent?.startsWith('yarn/') ? 'yarn' : 'corepack', args: ['yarn', 'build-dev-runner'] }
+  return { command: process.env.npm_config_user_agent?.startsWith('yarn/') ? 'yarn' : 'corepack', args: ['yarn', 'run', 'build-dev-runner'] }
 }
 
 const pack = (source: string, target: string) =>
@@ -93,28 +104,14 @@ export default {
   return { bytes, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
 
-const waitForResult = async (timeoutMs: number) => {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    try {
-      return JSON.parse(await readFile(resultPath, 'utf8')) as {
-        ok: boolean
-        checkpoints: string[]
-        error?: string
-      }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250))
-  }
-  throw new Error('Timed out waiting for the Electron plugin runtime smoke result')
+const writeResult = async (value: unknown) => {
+  const temporary = `${resultPath}.${process.pid}.tmp`
+  await writeFile(temporary, JSON.stringify(value), { flag: 'w' })
+  await rename(temporary, resultPath)
 }
 
-const stopRunner = () => {
-  if (!runner?.pid) return
-  try {
-    process.kill(-runner.pid, 'SIGTERM')
-  } catch {
-    runner.kill('SIGTERM')
-  }
+const stopRunner = async () => {
+  if (runner) await stopOwnedChild(runner)
 }
 
 const v1 = await createPackage('1.0.0')
@@ -134,6 +131,9 @@ const server = createServer((request, response) => {
             id: 'runtime-smoke-plugin',
             name: 'Runtime Smoke Plugin',
             version,
+            apiVersion: 1,
+            license: 'MIT',
+            licenseUrl: 'https://opensource.org/licenses/MIT',
             artifact: {
               url: `http://127.0.0.1:${(server.address() as any).port}/runtime-smoke-${version}.flyenv-plugin`,
               sha256: artifact.sha256
@@ -163,9 +163,13 @@ try {
     server.listen(0, '127.0.0.1', resolve)
   })
   const port = (server.address() as any).port
+  const registryUrl = `http://127.0.0.1:${port}/registry.json`
+  process.env.FLYENV_PLUGIN_REGISTRY_URL = registryUrl
+  await writeFile(fixtureCatalogPath, JSON.stringify({ schemaVersion: 1, plugins: [{ id: 'runtime-smoke-plugin', name: 'Runtime Smoke Plugin', version: '1.0.0', apiVersion: 1, license: 'MIT', licenseUrl: 'https://opensource.org/licenses/MIT', artifact: { url: `http://127.0.0.1:${port}/runtime-smoke-1.0.0.flyenv-plugin`, sha256: v1.sha256 } }] }))
+  await getLocalElectronExecutable(require)
   await new Promise<void>((resolve, reject) => {
     const manager = packageManagerCommand()
-    const build = spawn(manager.command, manager.complete ? manager.args : [...manager.args, 'build-dev-runner'], {
+    const build = spawn(manager.command, manager.args, {
       cwd: root,
       stdio: 'inherit',
       windowsVerbatimArguments: process.platform === 'win32' && (manager.command === (process.env.ComSpec ?? 'cmd.exe') || manager.command === 'corepack')
@@ -187,7 +191,8 @@ try {
         ...process.env,
         NODE_ENV: 'development',
         FLYENV_DATA_ROOT: dataRoot,
-        FLYENV_PLUGIN_REGISTRY_URL: `http://127.0.0.1:${port}/registry.json`,
+        FLYENV_SMOKE_ROOT: smokeRoot,
+        FLYENV_PLUGIN_REGISTRY_URL: registryUrl,
         FLYENV_PLUGIN_SMOKE: '1',
         FLYENV_PLUGIN_SMOKE_PHASE: smokePhase,
         FLYENV_PLUGIN_SMOKE_RESULT: resultPath
@@ -198,11 +203,16 @@ try {
     }
     runner.stdout?.on('data', collect)
     runner.stderr?.on('data', collect)
-    const result = await waitForResult(90_000).catch((error) => {
+    const result = await waitForSmokeResult({ child: runner!, resultPath, timeoutMs: 90_000 }).catch((error) => {
       throw new Error(`${error instanceof Error ? error.message : String(error)}\n${output}`)
     })
-    stopRunner()
-    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    const emittedPaths = output.match(/SMOKE_STORAGE_PATHS\s+(\{[^\r\n]+\})/)
+    assert.ok(emittedPaths, 'Electron must report actual plugin storage paths')
+    const actualPaths = JSON.parse(emittedPaths[1]) as Record<string, string>
+    const underFixture = (value: string) => path.resolve(value).toLowerCase().startsWith(`${path.resolve(smokeRoot)}${path.sep}`.toLowerCase())
+    for (const [name, value] of Object.entries(actualPaths)) assert.ok(underFixture(value), `${name} escaped fixture: ${value}`)
+    assert.ok(underFixture(storagePaths.pluginData), 'plugin runtime data must be under fixture')
+    await stopRunner()
     return result
   }
 
@@ -235,7 +245,7 @@ try {
   assert.deepEqual(result.checkpoints, expected)
   console.log(`plugin runtime smoke passed: ${result.checkpoints.join(', ')}`)
 } finally {
-  stopRunner()
+  await stopRunner()
   await new Promise<void>((resolve) => server.close(() => resolve()))
   await rm(smokeRoot, { recursive: true, force: true })
 }
