@@ -25,9 +25,15 @@ import { serviceStartSpawn } from '../../util/ServiceStart'
 import { ForkPromise } from '@shared/ForkPromise'
 import TaskQueue from '../../TaskQueue'
 import { isWindows, pathFixedToUnix } from '@shared/utils'
-import { ProcessListSearch } from '@shared/Process.win'
+import { ProcessListFetch } from '@shared/Process'
 import { RedisCommanderRuntime, type RedisCommanderOpenResult } from './RedisCommander'
-import { isWindowsRedisOwnedProcess, redisWindowsAppConfName } from './RedisProcessOwnership'
+import {
+  filterWindowsRedisOwnedProcesses,
+  isWindowsRedisOwnedProcess,
+  redisWindowsAppConfName,
+  resolveRedisRunConfigPath
+} from './RedisProcessOwnership'
+import { reconcileRelocatedRedisConfig } from './RedisConfigRelocation'
 
 class Redis extends Base {
   private _redisCommanderRuntime?: RedisCommanderRuntime
@@ -91,12 +97,12 @@ class Redis extends Base {
     return new ForkPromise(async (resolve, reject, on) => {
       const v = version?.version?.split('.')?.[0] ?? ''
       const confFile = join(global.Server.RedisDir!, `redis-${v}.conf`)
+      const dbDir = join(global.Server.RedisDir!, `db-${v}`)
       if (!existsSync(confFile)) {
         on({
           'APP-On-Log': AppLog('info', I18nT('appLog.confInit'))
         })
         const tmplFile = join(global.Server.Static!, 'tmpl/redis.conf')
-        const dbDir = join(global.Server.RedisDir!, `db-${v}`)
         await mkdirp(dbDir)
         try {
           await chmod(dbDir, '0755')
@@ -112,6 +118,16 @@ class Redis extends Base {
         on({
           'APP-On-Log': AppLog('info', I18nT('appLog.confInitSuccess', { file: confFile }))
         })
+      } else {
+        const existing = await readFile(confFile, 'utf-8')
+        const reconciled = reconcileRelocatedRedisConfig(existing, {
+          redisDir: global.Server.RedisDir!,
+          major: v
+        })
+        if (reconciled.changed) {
+          await mkdirp(dbDir)
+          await writeFile(confFile, reconciled.content)
+        }
       }
       resolve(confFile)
     })
@@ -155,8 +171,9 @@ class Redis extends Base {
         version?.version,
         Boolean((global.Server as any).isCommunity)
       )
-      const targets = await this.windowsServiceTargets(version, [appConfName], (item) =>
-        isWindowsRedisOwnedProcess(item, appConfName)
+      const canonicalRunConf = resolveRedisRunConfigPath(global.Server.RedisDir!, appConfName)
+      const targets = await this.windowsServiceTargets(version, [canonicalRunConf], (item) =>
+        isWindowsRedisOwnedProcess(item, canonicalRunConf)
       )
       const arr = targets.pids
       // 原树退出确认和文件清理复用共享的最终列表，避免同一停止再开 CIM。
@@ -197,10 +214,10 @@ class Redis extends Base {
           version?.version,
           Boolean((global.Server as any).isCommunity)
         )
-        const runConf = join(baseDir, appConfName)
+        const runConf = resolveRedisRunConfigPath(baseDir, appConfName)
         await copyFile(conf, runConf)
 
-        const execArgs = [appConfName]
+        const execArgs = [runConf]
 
         try {
           const res = await serviceStartSpawn({
@@ -216,13 +233,13 @@ class Redis extends Base {
         } catch (e: any) {
           console.log('-k start err: ', e)
           // daemonize yes 时 redis 自后台化、初始进程秒退, serviceStartSpawn 会误判失败.
-          // 回退: 按命令行特征 (含 appConfName) 查找真实运行的 redis 进程确认是否启动成功.
+          // 回退: 按规范绝对配置路径查找真实运行的 redis 进程确认是否启动成功.
           // 不依赖 pidfile 的 PID —— msys2 版 redis daemonize 会多次 fork, pidfile 记录的 PID
           // 可能是已退出的中间进程, 与最终工作进程不一致 (与 _stopServer 用同样的查找方式).
           let started = false
           let realPid = ''
           for (let i = 0; i < 10; i++) {
-            const list = await ProcessListSearch(appConfName, false)
+            const list = filterWindowsRedisOwnedProcesses(await ProcessListFetch(), runConf)
             if (list.length > 0) {
               started = true
               realPid = list[0].PID
