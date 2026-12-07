@@ -178,11 +178,23 @@ async function runElectronApp() {
 
 async function shutdown(error?: Error) {
   for (const watcher of watchers.splice(0)) watcher.close()
-  for (const server of viteServers.splice(0)) await server.close()
+  await Promise.allSettled(viteServers.splice(0).map((server) => server.close()))
+  if (smokeMode && electronProcess && electronProcess.exitCode === null && electronProcess.signalCode === null) {
+    try {
+      await ElectronKill(electronProcess)
+    } catch (killErr) {
+      console.error('Failed to stop owned Electron process:', killErr)
+    }
+  }
   if (error) {
     console.error(error)
     process.exitCode = 1
   }
+}
+
+if (smokeMode) {
+  process.once('SIGINT', () => void shutdown())
+  process.once('SIGTERM', () => void shutdown())
 }
 
 Promise.all([launchViteDevServer(), buildMainProcess()])

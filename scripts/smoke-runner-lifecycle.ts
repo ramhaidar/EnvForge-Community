@@ -8,15 +8,76 @@ export function resolveElectronExecutable(input: { packagePath: string; exists: 
   return input.packagePath
 }
 
+export async function verifyElectronBinaryVersion(
+  executablePath: string,
+  options: { expectedVersion?: string; timeoutMs?: number; args?: string[] } = {}
+): Promise<string> {
+  const expectedVersion = options.expectedVersion ?? 'v39.8.10'
+  const timeoutMs = options.timeoutMs ?? 5000
+  const args = options.args ?? ['--version']
+  return new Promise<string>((resolve, reject) => {
+    let settled = false
+    let stdout = ''
+    let stderr = ''
+    const child = spawn(executablePath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const finish = (error?: Error, version?: string) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.removeListener('error', onError)
+      child.removeListener('close', onClose)
+      if (error) reject(error)
+      else resolve(version!)
+    }
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString()
+    })
+    const onError = (error: Error) => {
+      finish(new Error(`Electron binary check failed: ${error.message}`))
+    }
+    const onClose = (code: number | null) => {
+      const actual = stdout.trim()
+      if (code !== 0) {
+        finish(new Error(`Electron --version exited ${code}: ${stderr.trim() || actual}`))
+        return
+      }
+      if (actual !== expectedVersion) {
+        finish(new Error(`Expected Electron binary ${expectedVersion}, got ${actual || 'empty'}`))
+        return
+      }
+      finish(undefined, actual)
+    }
+    const timer = setTimeout(() => {
+      try {
+        if (process.platform === 'win32' && child.pid) {
+          taskkillOwnedPid(child.pid)
+        } else {
+          child.kill('SIGKILL')
+        }
+      } catch {}
+      finish(new Error(`Timed out verifying Electron binary version after ${timeoutMs}ms`))
+    }, timeoutMs)
+    child.once('error', onError)
+    child.once('close', onClose)
+  })
+}
+
 export async function getLocalElectronExecutable(require: NodeRequire) {
   const packagePath = require('electron') as string
   const version = `v${(require('electron/package.json') as { version: string }).version}`
   return resolveElectronExecutable({ packagePath, exists: (file) => require('node:fs').existsSync(file), version })
 }
 
-export type SmokeResult = { ok: boolean; checkpoints: string[]; error?: string }
-
-export async function waitForSmokeResult(input: { child: ChildProcess; resultPath: string; timeoutMs: number }): Promise<SmokeResult> {
+export async function waitForSmokeResult(input: {
+  child: ChildProcess
+  resultPath: string
+  timeoutMs: number
+  expectedRunId?: string
+  expectedPhase?: SmokePhase
+}): Promise<SmokeResult> {
   let stderr = ''
   input.child.stderr?.on('data', (chunk: Buffer) => { stderr = `${stderr}${chunk.toString()}`.slice(-20_000) })
   input.child.stdout?.on('data', (chunk: Buffer) => { stderr = `${stderr}${chunk.toString()}`.slice(-20_000) })
@@ -59,28 +120,48 @@ export async function waitForSmokeResult(input: { child: ChildProcess; resultPat
   })
 }
 
-export async function stopOwnedChild(child: ChildProcess) {
+export async function stopOwnedChild(child: ChildProcess, timeoutMs = 5000) {
   if (child.exitCode !== null || child.signalCode !== null) return
   if (process.platform === 'win32' && child.pid) {
-    await waitForChildExit(child, 5000)
+    await waitForChildExit(child, timeoutMs)
     if (child.exitCode === null && child.signalCode === null) {
       const killer = taskkillOwnedPid(child.pid)
       await new Promise<void>((resolve, reject) => {
         killer.once('error', reject)
-        killer.once('exit', (code) => code === 0 ? resolve() : reject(new Error(`taskkill exited ${code}`)))
+        killer.once('exit', (code) =>
+          code === 0 ? resolve() : reject(new Error(`taskkill exited ${code}`))
+        )
       })
+      await waitForChildExit(child, timeoutMs)
+      if (child.exitCode === null && child.signalCode === null) {
+        throw new Error(`Owned child PID ${child.pid} did not terminate after taskkill`)
+      }
     }
   } else if (child.pid) {
     try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill('SIGTERM') }
+    await waitForChildExit(child, timeoutMs)
+    if (child.exitCode === null && child.signalCode === null) {
+      try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
+      await waitForChildExit(child, timeoutMs)
+    }
   }
-  await waitForChildExit(child, 5000)
 }
 
 function waitForChildExit(child: ChildProcess, timeoutMs: number) {
   return new Promise<void>((resolve) => {
     if (child.exitCode !== null || child.signalCode !== null) return resolve()
-    child.once('exit', () => resolve())
-    setTimeout(resolve, timeoutMs)
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.removeListener('exit', done)
+      child.removeListener('close', done)
+      resolve()
+    }
+    const timer = setTimeout(done, timeoutMs)
+    child.once('exit', done)
+    child.once('close', done)
   })
 }
 

@@ -63,8 +63,23 @@ test('Windows cleanup targets the owned PID and its descendants', () => {
   assert.match(source, /\/T/)
 })
 
-test('installed Electron package resolves to the expected binary/version', () => {
+test('installed Electron package resolves to the expected binary/version and verifies binary --version', async () => {
+  const { verifyElectronBinaryVersion } = await import('./smoke-runner-lifecycle')
   const electronPath = require('electron') as string
   assert.equal(path.basename(electronPath), 'electron.exe')
   assert.equal(require('electron/package.json').version, '39.8.10')
+
+  const okScript = 'console.log("v39.8.10")'
+  assert.equal(
+    await verifyElectronBinaryVersion(process.execPath, { args: ['-e', okScript], timeoutMs: 3000 }),
+    'v39.8.10'
+  )
+  await assert.rejects(
+    verifyElectronBinaryVersion(process.execPath, { args: ['-e', 'console.log("v39.8.9")'], timeoutMs: 3000 }),
+    /v39\.8\.10/
+  )
+  await assert.rejects(
+    verifyElectronBinaryVersion(process.execPath, { args: ['-e', 'setInterval(() => {}, 1000)'], timeoutMs: 100 }),
+    /Timed out/
+  )
 })
