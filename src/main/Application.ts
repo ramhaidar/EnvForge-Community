@@ -59,6 +59,8 @@ import { getElectronResourcePath } from './utils/AppRuntimePath'
 import type { TrayAction, TrayPopupSide } from '@shared/Tray'
 import PluginManager from './plugins/PluginManager'
 import { admitsPluginRuntimeSmoke } from './plugins/SmokeAdmissionPolicy'
+import { validateSmokeResult, type SmokeResult, type SmokeStoragePaths } from '@shared/plugin-smoke-result'
+import { isAbsolute, relative } from 'node:path'
 import { appDebugLog, isLinux, isWindows } from '@shared/utils'
 import { randomUUID } from 'node:crypto'
 import {
@@ -342,14 +344,41 @@ export default class Application extends EventEmitter {
     return admitsPluginRuntimeSmoke({ isPackaged: app.isPackaged, smoke: process.env.FLYENV_PLUGIN_SMOKE })
   }
 
+  private collectPluginSmokeStoragePaths(pluginDataRoot?: string): SmokeStoragePaths {
+    const smokeRoot = process.env.FLYENV_SMOKE_ROOT
+    if (!smokeRoot) throw new Error('FLYENV_SMOKE_ROOT is not configured')
+    const resolvedSmokeRoot = resolve(smokeRoot)
+    const storagePaths: SmokeStoragePaths = {
+      userData: app.getPath('userData'),
+      sessionData: app.getPath('sessionData'),
+      logs: app.getPath('logs'),
+      runtimeRoot: dirname(global.Server.BaseDir!),
+      BaseDir: global.Server.BaseDir!,
+      pluginsRoot: this.pluginManager.pluginsRoot,
+      pluginsJson: this.pluginManager.statePath,
+      installSecret: join(dirname(this.pluginManager.statePath), '.plugin-install-secret'),
+      ...(pluginDataRoot ? { pluginData: pluginDataRoot } : {})
+    }
+    for (const [name, value] of Object.entries(storagePaths)) {
+      if (!value) continue
+      const rel = relative(resolvedSmokeRoot, resolve(value))
+      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+        throw new Error(`Runtime smoke storage path ${name} escaped the fixture root: ${value}`)
+      }
+    }
+    return storagePaths
+  }
+
   private async preparePluginRuntimeSmoke() {
     if (!this.pluginRuntimeSmokeAdmitted() || process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'install') return
     const resultPath = process.env.FLYENV_PLUGIN_SMOKE_RESULT
+    const runId = process.env.FLYENV_PLUGIN_SMOKE_RUN_ID ?? ''
     try {
-      const item = (await this.pluginManager.listCatalog()).find(
-        (candidate) => candidate.id === 'runtime-smoke-plugin'
-      )
-      if (!item?.artifact.sha256 || !item.license || !item.licenseUrl) throw new Error('runtime smoke catalog item is missing license metadata or checksum')
+      const catalog = await this.pluginManager.listCatalog()
+      const item = catalog.find((candidate) => candidate.id === 'runtime-smoke-plugin')
+      if (!item?.artifact.sha256 || !item.license || !item.licenseUrl) {
+        throw new Error('runtime smoke catalog item is missing license metadata or checksum')
+      }
       await this.pluginManager.install({
         id: item.id,
         version: item.version,
@@ -357,22 +386,54 @@ export default class Application extends EventEmitter {
         sha256: item.artifact.sha256,
         source: item.sourceUrl
       })
+      const dedicatedItem = catalog.find((candidate) => candidate.id === 'runtime-smoke-dedicated-plugin')
+      if (!dedicatedItem?.artifact.sha256 || !dedicatedItem.license || !dedicatedItem.licenseUrl) {
+        throw new Error('dedicated runtime smoke catalog item is missing license metadata or checksum')
+      }
+      await this.pluginManager.install({
+        id: dedicatedItem.id,
+        version: dedicatedItem.version,
+        url: dedicatedItem.artifact.url,
+        sha256: dedicatedItem.artifact.sha256,
+        source: dedicatedItem.sourceUrl
+      })
+      await this.pluginManager.refresh()
+      const snapshot = this.pluginManager.getForkSnapshot()
+      const dedicatedDataRoot = snapshot['runtime-smoke-dedicated-plugin']?.dataRoot
+      if (!dedicatedDataRoot) {
+        throw new Error('dedicated runtime smoke plugin snapshot is missing dataRoot')
+      }
       const dataPath = join(global.Server.BaseDir!, 'plugins-data/runtime-smoke-plugin/state.txt')
-      const actualStoragePaths = { BaseDir: global.Server.BaseDir!, pluginsRoot: this.pluginManager.pluginsRoot, pluginsJson: this.pluginManager.statePath, installSecret: join(dirname(this.pluginManager.statePath), '.plugin-install-secret'), pluginData: resolve(dataPath, '..') }
-      const smokeRoot = process.env.FLYENV_SMOKE_ROOT!
-      if (Object.values(actualStoragePaths).some((value) => !resolve(value).startsWith(`${resolve(smokeRoot)}${sep}`))) throw new Error('Runtime smoke storage path escaped the fixture root')
+      const actualStoragePaths = this.collectPluginSmokeStoragePaths(dedicatedDataRoot)
       console.log('SMOKE_STORAGE_PATHS', JSON.stringify(actualStoragePaths))
       await mkdir(resolve(dataPath, '..'), { recursive: true })
       await writeFile(dataPath, 'preserve-me\n')
-      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: true, phase: 'installed', checkpoints: ['install'] })
+      if (resultPath) {
+        await this.writePluginSmokeResult(resultPath, {
+          runId,
+          phase: 'install',
+          ok: true,
+          checkpoints: ['install'],
+          storagePaths: actualStoragePaths
+        })
+      }
       setTimeout(() => app.quit(), 250)
     } catch (error) {
-      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: false, phase: 'install', checkpoints: [], error: String(error) })
+      if (resultPath) {
+        await this.writePluginSmokeResult(resultPath, {
+          runId,
+          phase: 'install',
+          ok: false,
+          checkpoints: [],
+          error: error instanceof Error ? (error.stack ?? error.message) : String(error)
+        })
+      }
       setTimeout(() => app.quit(), 250)
     }
   }
 
-  private async writePluginSmokeResult(resultPath: string, result: unknown) {
+  private async writePluginSmokeResult(resultPath: string, result: SmokeResult) {
+    validateSmokeResult(result)
     const temporary = `${resultPath}.${process.pid}.tmp`
     await writeFile(temporary, JSON.stringify(result))
     await rename(temporary, resultPath)
@@ -381,6 +442,7 @@ export default class Application extends EventEmitter {
   private async runPluginRuntimeSmoke() {
     if (!this.pluginRuntimeSmokeAdmitted() || process.env.FLYENV_PLUGIN_SMOKE_PHASE !== 'verify') return
     const resultPath = process.env.FLYENV_PLUGIN_SMOKE_RESULT
+    const runId = process.env.FLYENV_PLUGIN_SMOKE_RUN_ID ?? ''
     const checkpoints: string[] = ['install', 'relaunch']
     try {
       await new Promise<void>((resolveReady) => {
@@ -522,22 +584,111 @@ export default class Application extends EventEmitter {
         throw new Error('plugin runtime data was not preserved')
       }
       checkpoints.push('runtime-data-preserved')
-      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: true, checkpoints })
+
+      // API 2 dedicated exclusive runtime fixture verification using real worker I/O and snapshot dataRoot.
+      const dedicatedSnapshot = this.pluginManager.getForkSnapshot()['runtime-smoke-dedicated-plugin']
+      const dedicatedDataRoot = dedicatedSnapshot?.dataRoot
+      if (!dedicatedDataRoot) {
+        throw new Error('dedicated runtime smoke plugin is missing snapshot dataRoot')
+      }
+      const payloadToken = `dedicated-${runId || 'smoke'}`
+      const writeRes = await this.runPluginModuleForkArgs('runtime-smoke-dedicated-plugin', 'write', {
+        token: payloadToken
+      })
+      if (writeRes?.outcome !== 'success' || writeRes?.data?.token !== payloadToken || writeRes?.data?.version !== '1.0.0') {
+        throw new Error(`dedicated worker write failed: ${JSON.stringify(writeRes)}`)
+      }
+      if (resolve(writeRes.data.dataRoot) !== resolve(dedicatedDataRoot)) {
+        throw new Error(`dedicated worker dataRoot mismatch: ${writeRes.data.dataRoot} vs ${dedicatedDataRoot}`)
+      }
+      const dedicatedStateFile = join(dedicatedDataRoot, 'dedicated-state.json')
+      const legacyDedicatedDir = join(global.Server.BaseDir!, 'plugins-data', 'runtime-smoke-dedicated-plugin')
+      const diskAfterWrite = JSON.parse(await readFile(dedicatedStateFile, 'utf8'))
+      if (diskAfterWrite.token !== payloadToken) {
+        throw new Error(`dedicated state file mismatch after write: ${JSON.stringify(diskAfterWrite)}`)
+      }
+      checkpoints.push('dedicated-write')
+
+      await this.pluginManager.update('runtime-smoke-dedicated-plugin')
+      await this.syncPlugins()
+      const readAfterUpdate = await this.runPluginModuleForkArgs('runtime-smoke-dedicated-plugin', 'read')
+      if (
+        readAfterUpdate?.outcome !== 'success' ||
+        readAfterUpdate?.data?.token !== payloadToken ||
+        readAfterUpdate?.data?.version !== '2.0.0'
+      ) {
+        throw new Error(`dedicated worker read after update failed: ${JSON.stringify(readAfterUpdate)}`)
+      }
+      checkpoints.push('dedicated-update')
+
+      await this.pluginManager.setEnabled('runtime-smoke-dedicated-plugin', false)
+      await this.syncPlugins()
+      await this.expectPluginModuleForkRejected('runtime-smoke-dedicated-plugin', 'read')
+      await this.pluginManager.setEnabled('runtime-smoke-dedicated-plugin', true)
+      await this.syncPlugins()
+      const readAfterReenable = await this.runPluginModuleForkArgs('runtime-smoke-dedicated-plugin', 'read')
+      if (
+        readAfterReenable?.outcome !== 'success' ||
+        readAfterReenable?.data?.token !== payloadToken ||
+        readAfterReenable?.data?.version !== '2.0.0'
+      ) {
+        throw new Error(`dedicated worker read after re-enable failed: ${JSON.stringify(readAfterReenable)}`)
+      }
+      checkpoints.push('dedicated-disable-reenable')
+
+      await this.pluginManager.uninstall('runtime-smoke-dedicated-plugin')
+      await this.syncPlugins()
+      await this.expectPluginModuleForkRejected('runtime-smoke-dedicated-plugin', 'read')
+      const diskAfterUninstall = JSON.parse(await readFile(dedicatedStateFile, 'utf8'))
+      if (diskAfterUninstall.token !== payloadToken) {
+        throw new Error(`dedicated state file did not survive uninstall: ${JSON.stringify(diskAfterUninstall)}`)
+      }
+      try {
+        await readFile(join(legacyDedicatedDir, 'dedicated-state.json'), 'utf8')
+        throw new Error('dedicated plugin wrote to legacy server/plugins-data')
+      } catch (err: any) {
+        if (err?.code !== 'ENOENT') throw err
+      }
+      checkpoints.push('dedicated-uninstall-data-preserved')
+
+      const actualStoragePaths = this.collectPluginSmokeStoragePaths(dedicatedDataRoot)
+      console.log('SMOKE_STORAGE_PATHS', JSON.stringify(actualStoragePaths))
+      if (resultPath) {
+        await this.writePluginSmokeResult(resultPath, {
+          runId,
+          phase: 'verify',
+          ok: true,
+          checkpoints,
+          storagePaths: actualStoragePaths
+        })
+      }
     } catch (error) {
-      if (resultPath) await this.writePluginSmokeResult(resultPath, { ok: false, checkpoints, error: String(error) })
+      if (resultPath) {
+        await this.writePluginSmokeResult(resultPath, {
+          runId,
+          phase: 'verify',
+          ok: false,
+          checkpoints,
+          error: error instanceof Error ? (error.stack ?? error.message) : String(error)
+        })
+      }
     } finally {
       setTimeout(() => app.quit(), 250)
     }
   }
 
   private runPluginRuntimeFork(fn: string, item: unknown) {
-    return this.runPluginRuntimeForkArgs(fn, item)
+    return this.runPluginModuleForkArgs('runtime-smoke-plugin', fn, item)
   }
 
   private runPluginRuntimeForkArgs(fn: string, ...args: unknown[]) {
+    return this.runPluginModuleForkArgs('runtime-smoke-plugin', fn, ...args)
+  }
+
+  private runPluginModuleForkArgs(moduleId: string, fn: string, ...args: unknown[]) {
     if (!this.forkManager) return Promise.reject(new Error('Fork manager is not initialized'))
     return new Promise<any>((resolveFork, rejectFork) => {
-      this.forkManager!.send('runtime-smoke-plugin', fn, ...args)
+      this.forkManager!.send(moduleId, fn, ...args)
         .on(() => {})
         .then((result: any) => {
           if (result?.code === 0) {
@@ -549,13 +700,17 @@ export default class Application extends EventEmitter {
   }
 
   private async expectPluginSmokeForkRejected(fn: string) {
+    return this.expectPluginModuleForkRejected('runtime-smoke-plugin', fn, { runtime: true })
+  }
+
+  private async expectPluginModuleForkRejected(moduleId: string, fn: string, ...args: unknown[]) {
     let resolved = false
     try {
-      await this.runPluginRuntimeFork(fn, { runtime: true })
+      await this.runPluginModuleForkArgs(moduleId, fn, ...args)
       resolved = true
     } catch {}
     if (resolved) {
-      throw new Error(`Fork ${fn} unexpectedly resolved after the plugin was disabled/removed`)
+      throw new Error(`Fork ${moduleId}.${fn} unexpectedly resolved after the plugin was disabled/removed`)
     }
   }
 

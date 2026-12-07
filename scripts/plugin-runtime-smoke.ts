@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { delimiter } from 'node:path'
-import { mkdtemp, mkdir, readFile, rm, writeFile, rename } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile, rename, copyFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getLocalElectronExecutable, stopOwnedChild, waitForSmokeResult } from './smoke-runner-lifecycle'
+import {
+  getLocalElectronExecutable,
+  stopOwnedChild,
+  verifyElectronBinaryVersion,
+  waitForSmokeResult
+} from './smoke-runner-lifecycle'
+import { REQUIRED_SMOKE_STORAGE_KEYS, type SmokeStoragePaths } from '../src/shared/plugin-smoke-result'
 
 const require = createRequire(import.meta.url)
 const sevenZip = require('7zip-min-electron') as {
@@ -16,8 +23,9 @@ const sevenZip = require('7zip-min-electron') as {
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const smokeRoot = await mkdtemp(path.join(tmpdir(), 'flyenv-plugin-runtime-smoke-'))
+const smokeNonce = randomUUID()
 const markerPath = path.join(smokeRoot, '.flyenv-smoke-root')
-await writeFile(markerPath, JSON.stringify({ owner: 'plugin-runtime-smoke', createdAt: new Date().toISOString() }), { flag: 'wx' })
+await writeFile(markerPath, JSON.stringify({ owner: 'plugin-runtime-smoke', nonce: smokeNonce, createdAt: new Date().toISOString() }), { flag: 'wx' })
 const resultPath = path.join(smokeRoot, 'result.json')
 const dataRoot = path.join(smokeRoot, 'data')
 let runner: ReturnType<typeof spawn> | undefined
@@ -27,7 +35,7 @@ const storagePaths = {
   pluginsRoot: path.join(smokeRoot, 'plugins'),
   pluginsJson: path.join(smokeRoot, 'plugins.json'),
   installSecret: path.join(smokeRoot, '.plugin-install-secret'),
-  pluginData: path.join(dataRoot, 'plugins-data', 'runtime-smoke-plugin')
+  pluginData: path.join(dataRoot, 'plugin-data', 'runtime-smoke-dedicated-plugin')
 }
 
 function packageManagerCommand() {
@@ -104,6 +112,69 @@ export default {
   return { bytes, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
 
+const createDedicatedPackage = async (version: string) => {
+  const packageRoot = path.join(smokeRoot, `runtime-smoke-dedicated-${version}`)
+  await mkdir(path.join(packageRoot, 'render'), { recursive: true })
+  await mkdir(path.join(packageRoot, 'fork'), { recursive: true })
+  await writeFile(
+    path.join(packageRoot, 'plugin.json'),
+    JSON.stringify({
+      apiVersion: 2,
+      id: 'runtime-smoke-dedicated-plugin',
+      name: 'Runtime Smoke Dedicated Plugin',
+      version,
+      module: {
+        typeFlag: 'runtime-smoke-dedicated-plugin',
+        moduleType: 'other',
+        label: 'Runtime Smoke Dedicated',
+        isService: false
+      },
+      entry: { render: 'render/index.mjs', fork: 'fork/index.mjs' },
+      runtime: { mode: 'dedicated', dataAccess: 'exclusive' }
+    })
+  )
+  await writeFile(
+    path.join(packageRoot, 'render/index.mjs'),
+    `const Smoke = { template: '<div data-runtime-smoke-dedicated="ready">runtime-smoke-dedicated</div>' }
+export default { typeFlag: 'runtime-smoke-dedicated-plugin', label: 'Runtime Smoke Dedicated', asideIndex: 998, index: Smoke, aside: Smoke, version: ${JSON.stringify(version)} }`
+  )
+  await writeFile(
+    path.join(packageRoot, 'fork/index.mjs'),
+    `import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+class DedicatedSmokeWorker {
+  constructor() {
+    this.file = ''
+    this.dataRoot = ''
+  }
+  async initialize(descriptor) {
+    this.dataRoot = descriptor.dataRoot
+    this.file = join(descriptor.dataRoot, 'dedicated-state.json')
+  }
+  async exec(method, input = {}) {
+    if (method === 'write') {
+      const payload = { token: input.token, version: ${JSON.stringify(version)} }
+      await writeFile(this.file, JSON.stringify(payload), 'utf8')
+      return { outcome: 'success', data: { ...payload, dataRoot: this.dataRoot } }
+    }
+    if (method === 'read') {
+      const raw = JSON.parse(await readFile(this.file, 'utf8'))
+      return { outcome: 'success', data: { ...raw, version: ${JSON.stringify(version)}, dataRoot: this.dataRoot } }
+    }
+    throw new Error('invalid_method:' + method)
+  }
+  async close() {}
+}
+export default new DedicatedSmokeWorker()
+`
+  )
+  const archivePath = path.join(smokeRoot, `runtime-smoke-dedicated-${version}.flyenv-plugin`)
+  await pack(packageRoot, archivePath)
+  const bytes = await readFile(archivePath)
+  return { bytes, sha256: createHash('sha256').update(bytes).digest('hex') }
+}
+
 const writeResult = async (value: unknown) => {
   const temporary = `${resultPath}.${process.pid}.tmp`
   await writeFile(temporary, JSON.stringify(value), { flag: 'w' })
@@ -116,12 +187,17 @@ const stopRunner = async () => {
 
 const v1 = await createPackage('1.0.0')
 const v2 = await createPackage('2.0.0')
+const dv1 = await createDedicatedPackage('1.0.0')
+const dv2 = await createDedicatedPackage('2.0.0')
 let phase = 1
+let dedicatedPhase = 1
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1')
   if (url.pathname === '/registry.json') {
     const version = phase === 1 ? '1.0.0' : '2.0.0'
     const artifact = phase === 1 ? v1 : v2
+    const dVersion = dedicatedPhase === 1 ? '1.0.0' : '2.0.0'
+    const dArtifact = dedicatedPhase === 1 ? dv1 : dv2
     response.setHeader('content-type', 'application/json')
     response.end(
       JSON.stringify({
@@ -138,6 +214,18 @@ const server = createServer((request, response) => {
               url: `http://127.0.0.1:${(server.address() as any).port}/runtime-smoke-${version}.flyenv-plugin`,
               sha256: artifact.sha256
             }
+          },
+          {
+            id: 'runtime-smoke-dedicated-plugin',
+            name: 'Runtime Smoke Dedicated Plugin',
+            version: dVersion,
+            apiVersion: 2,
+            license: 'MIT',
+            licenseUrl: 'https://opensource.org/licenses/MIT',
+            artifact: {
+              url: `http://127.0.0.1:${(server.address() as any).port}/runtime-smoke-dedicated-${dVersion}.flyenv-plugin`,
+              sha256: dArtifact.sha256
+            }
           }
         ]
       })
@@ -153,10 +241,21 @@ const server = createServer((request, response) => {
     response.end(v2.bytes)
     return
   }
+  if (url.pathname === '/runtime-smoke-dedicated-1.0.0.flyenv-plugin') {
+    dedicatedPhase = 2
+    response.end(dv1.bytes)
+    return
+  }
+  if (url.pathname === '/runtime-smoke-dedicated-2.0.0.flyenv-plugin') {
+    response.end(dv2.bytes)
+    return
+  }
   response.statusCode = 404
   response.end('not found')
 })
 
+let primaryError: Error | undefined
+const phaseLogFiles: string[] = []
 try {
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
@@ -166,7 +265,8 @@ try {
   const registryUrl = `http://127.0.0.1:${port}/registry.json`
   process.env.FLYENV_PLUGIN_REGISTRY_URL = registryUrl
   await writeFile(fixtureCatalogPath, JSON.stringify({ schemaVersion: 1, plugins: [{ id: 'runtime-smoke-plugin', name: 'Runtime Smoke Plugin', version: '1.0.0', apiVersion: 1, license: 'MIT', licenseUrl: 'https://opensource.org/licenses/MIT', artifact: { url: `http://127.0.0.1:${port}/runtime-smoke-1.0.0.flyenv-plugin`, sha256: v1.sha256 } }] }))
-  await getLocalElectronExecutable(require)
+  const electronExe = await getLocalElectronExecutable(require)
+  await verifyElectronBinaryVersion(electronExe)
   await new Promise<void>((resolve, reject) => {
     const manager = packageManagerCommand()
     const build = spawn(manager.command, manager.args, {
@@ -180,9 +280,33 @@ try {
     )
   })
 
+  const isStrictDescendant = (candidate: string, parent: string) => {
+    const resolvedCandidate = path.resolve(candidate)
+    const resolvedParent = path.resolve(parent)
+    const rel = path.relative(resolvedParent, resolvedCandidate)
+    return Boolean(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
+  }
+
+  const assertStoragePathsLayout = (actualPaths: SmokeStoragePaths) => {
+    for (const key of REQUIRED_SMOKE_STORAGE_KEYS) {
+      assert.ok(actualPaths[key], `missing storagePaths.${key}`)
+      assert.ok(isStrictDescendant(actualPaths[key], smokeRoot), `${key} escaped fixture: ${actualPaths[key]}`)
+    }
+    assert.equal(path.resolve(actualPaths.runtimeRoot), path.resolve(dataRoot))
+    assert.equal(path.resolve(actualPaths.BaseDir), path.resolve(dataRoot, 'server'))
+    assert.equal(path.resolve(actualPaths.pluginsRoot), path.resolve(dataRoot, 'plugins'))
+    assert.equal(path.resolve(actualPaths.pluginsJson), path.resolve(dataRoot, 'plugins.json'))
+    assert.equal(path.resolve(actualPaths.installSecret), path.resolve(dataRoot, '.plugin-install-secret'))
+    assert.ok(actualPaths.pluginData, 'missing storagePaths.pluginData for dedicated fixture')
+    assert.ok(isStrictDescendant(actualPaths.pluginData, smokeRoot), `pluginData escaped fixture: ${actualPaths.pluginData}`)
+    assert.equal(path.resolve(actualPaths.pluginData), path.resolve(storagePaths.pluginData))
+  }
+
   const launchPhase = async (smokePhase: 'install' | 'verify') => {
     await rm(resultPath, { force: true })
-    let output = ''
+    const runId = randomUUID()
+    let stdoutLog = ''
+    let stderrLog = ''
     runner = spawn(process.execPath, ['electron/dev-runner.mjs'], {
       cwd: root,
       detached: true,
@@ -192,35 +316,54 @@ try {
         NODE_ENV: 'development',
         FLYENV_DATA_ROOT: dataRoot,
         FLYENV_SMOKE_ROOT: smokeRoot,
+        FLYENV_SMOKE_NONCE: smokeNonce,
         FLYENV_PLUGIN_REGISTRY_URL: registryUrl,
         FLYENV_PLUGIN_SMOKE: '1',
         FLYENV_PLUGIN_SMOKE_PHASE: smokePhase,
+        FLYENV_PLUGIN_SMOKE_RUN_ID: runId,
         FLYENV_PLUGIN_SMOKE_RESULT: resultPath
       }
     })
-    const collect = (chunk: Buffer) => {
-      output = `${output}${chunk.toString()}`.slice(-100_000)
-    }
-    runner.stdout?.on('data', collect)
-    runner.stderr?.on('data', collect)
-    const result = await waitForSmokeResult({ child: runner!, resultPath, timeoutMs: 90_000 }).catch((error) => {
-      throw new Error(`${error instanceof Error ? error.message : String(error)}\n${output}`)
+    runner.stdout?.on('data', (chunk: Buffer) => {
+      stdoutLog = `${stdoutLog}${chunk.toString()}`.slice(-100_000)
     })
-    const emittedPaths = output.match(/SMOKE_STORAGE_PATHS\s+(\{[^\r\n]+\})/)
-    assert.ok(emittedPaths, 'Electron must report actual plugin storage paths')
-    const actualPaths = JSON.parse(emittedPaths[1]) as Record<string, string>
-    const underFixture = (value: string) => path.resolve(value).toLowerCase().startsWith(`${path.resolve(smokeRoot)}${path.sep}`.toLowerCase())
-    for (const [name, value] of Object.entries(actualPaths)) assert.ok(underFixture(value), `${name} escaped fixture: ${value}`)
-    assert.ok(underFixture(storagePaths.pluginData), 'plugin runtime data must be under fixture')
-    await stopRunner()
+    runner.stderr?.on('data', (chunk: Buffer) => {
+      stderrLog = `${stderrLog}${chunk.toString()}`.slice(-100_000)
+    })
+    let result
+    try {
+      result = await waitForSmokeResult({
+        child: runner!,
+        resultPath,
+        timeoutMs: 90_000,
+        expectedRunId: runId,
+        expectedPhase: smokePhase
+      })
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\n${stdoutLog}\n${stderrLog}`)
+    } finally {
+      const stdoutFile = path.join(smokeRoot, `${smokePhase}.stdout.log`)
+      const stderrFile = path.join(smokeRoot, `${smokePhase}.stderr.log`)
+      await writeFile(stdoutFile, stdoutLog).catch(() => {})
+      await writeFile(stderrFile, stderrLog).catch(() => {})
+      phaseLogFiles.push(stdoutFile, stderrFile)
+      await stopRunner()
+    }
+    assert.equal(result.ok, true, result.ok ? undefined : result.error ?? `Smoke phase ${smokePhase} failed`)
+    assertStoragePathsLayout(result.storagePaths)
     return result
   }
 
   const installed = await launchPhase('install')
-  assert.equal(installed.ok, true, installed.error)
   assert.deepEqual(installed.checkpoints, ['install'])
   const result = await launchPhase('verify')
-  assert.equal(result.ok, true, result.error)
+  for (const key of REQUIRED_SMOKE_STORAGE_KEYS) {
+    assert.equal(
+      path.resolve(result.storagePaths[key]),
+      path.resolve(installed.storagePaths[key]),
+      `storagePaths.${key} differed between install and verify`
+    )
+  }
   const expected = [
     'install',
     'relaunch',
@@ -240,12 +383,58 @@ try {
     'uninstall',
     'hot-uninstall',
     'pending-cleanup',
-    'runtime-data-preserved'
+    'runtime-data-preserved',
+    'dedicated-write',
+    'dedicated-update',
+    'dedicated-disable-reenable',
+    'dedicated-uninstall-data-preserved'
   ]
   assert.deepEqual(result.checkpoints, expected)
+  const dedicatedStateFile = path.join(storagePaths.pluginData, 'dedicated-state.json')
+  assert.equal(existsSync(dedicatedStateFile), true, 'dedicated plugin data must survive uninstall on disk')
+  const dedicatedDisk = JSON.parse(await readFile(dedicatedStateFile, 'utf8'))
+  assert.match(String(dedicatedDisk.token), /^dedicated-/)
+  assert.equal(existsSync(path.join(dataRoot, 'server', 'plugins-data', 'runtime-smoke-dedicated-plugin')), false, 'dedicated plugin data must not be written to server/plugins-data')
   console.log(`plugin runtime smoke passed: ${result.checkpoints.join(', ')}`)
+} catch (error) {
+  primaryError = error instanceof Error ? error : new Error(String(error))
 } finally {
-  await stopRunner()
-  await new Promise<void>((resolve) => server.close(() => resolve()))
-  await rm(smokeRoot, { recursive: true, force: true })
+  const cleanupErrors: string[] = []
+  try {
+    await stopRunner()
+  } catch (err) {
+    cleanupErrors.push(`stopRunner: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  try {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  } catch (err) {
+    cleanupErrors.push(`server.close: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  if (primaryError) {
+    try {
+      const evidenceDir = await mkdtemp(path.join(tmpdir(), 'flyenv-smoke-evidence-'))
+      for (const file of [...phaseLogFiles, resultPath]) {
+        if (existsSync(file)) {
+          await copyFile(file, path.join(evidenceDir, path.basename(file)))
+        }
+      }
+      console.error(`Smoke failed; diagnostic logs preserved (without secrets) at: ${evidenceDir}`)
+    } catch (err) {
+      cleanupErrors.push(`preserve-evidence: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  try {
+    await rm(smokeRoot, { recursive: true, force: true })
+  } catch (err) {
+    cleanupErrors.push(`rm(smokeRoot): ${err instanceof Error ? err.message : String(err)}`)
+  }
+  if (primaryError) {
+    if (cleanupErrors.length) {
+      primaryError.message = `${primaryError.message}\n[Cleanup errors]: ${cleanupErrors.join('; ')}`
+    }
+    throw primaryError
+  }
+  if (cleanupErrors.length) {
+    throw new Error(`Smoke cleanup failed: ${cleanupErrors.join('; ')}`)
+  }
 }

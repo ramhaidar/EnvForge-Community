@@ -1,6 +1,9 @@
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { access, readFile } from 'node:fs/promises'
+import { validateSmokeResult, type SmokePhase, type SmokeResult } from '../src/shared/plugin-smoke-result'
+
+export type { SmokePhase, SmokeResult }
 
 export function resolveElectronExecutable(input: { packagePath: string; exists: (path: string) => boolean; version: string }) {
   if (!input.exists(input.packagePath)) throw new Error(`Local Electron binary is missing: ${input.packagePath}`)
@@ -95,7 +98,11 @@ export async function waitForSmokeResult(input: {
     }
     const readResult = async () => {
       try {
-        const result = JSON.parse(await readFile(input.resultPath, 'utf8')) as SmokeResult
+        const parsed = JSON.parse(await readFile(input.resultPath, 'utf8')) as unknown
+        const result = validateSmokeResult(parsed, {
+          runId: input.expectedRunId,
+          phase: input.expectedPhase
+        })
         finish(undefined, result)
       } catch (error) {
         if (error instanceof SyntaxError || (error instanceof Error && 'code' in error && error.code === 'ENOENT')) return

@@ -26,14 +26,130 @@ test('lifecycle reports launch errors and nonzero exit promptly with captured st
   })
 })
 
-test('lifecycle accepts result written before successful child exit', async () => {
+test('lifecycle accepts result written before successful child exit with empty or delayed stdout', async () => {
+  const { waitForSmokeResult } = await import('./smoke-runner-lifecycle')
+  const root = await mkdtemp(path.join(tmpdir(), 'smoke-lifecycle-'))
+  const resultPath = path.join(root, 'result.json')
+  const validStoragePaths = {
+    userData: path.join(root, 'electron-user-data'),
+    sessionData: path.join(root, 'electron-session-data'),
+    logs: path.join(root, 'logs'),
+    runtimeRoot: path.join(root, 'data'),
+    BaseDir: path.join(root, 'data', 'server'),
+    pluginsRoot: path.join(root, 'data', 'plugins'),
+    pluginsJson: path.join(root, 'data', 'plugins.json'),
+    installSecret: path.join(root, 'data', '.plugin-install-secret')
+  }
+  try {
+    const validResult = {
+      runId: 'run-123',
+      phase: 'install' as const,
+      ok: true as const,
+      checkpoints: ['install'],
+      storagePaths: validStoragePaths
+    }
+    await writeFile(resultPath, JSON.stringify(validResult))
+    const emptyStdoutChild = spawn(process.execPath, ['-e', 'process.exit(0)'])
+    assert.deepEqual(
+      await waitForSmokeResult({
+        child: emptyStdoutChild,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-123',
+        expectedPhase: 'install'
+      }),
+      validResult
+    )
+
+    const delayedStdoutChild = spawn(process.execPath, [
+      '-e',
+      "setTimeout(() => { console.log('delayed stdout'); process.exit(0) }, 150)"
+    ])
+    assert.deepEqual(
+      await waitForSmokeResult({
+        child: delayedStdoutChild,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-123',
+        expectedPhase: 'install'
+      }),
+      validResult
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('lifecycle preserves failed install result error and rejects mismatched or malformed results', async () => {
   const { waitForSmokeResult } = await import('./smoke-runner-lifecycle')
   const root = await mkdtemp(path.join(tmpdir(), 'smoke-lifecycle-'))
   const resultPath = path.join(root, 'result.json')
   try {
-    await writeFile(resultPath, JSON.stringify({ ok: true, checkpoints: ['install'] }))
-    const child = spawn(process.execPath, ['-e', 'process.exit(0)'])
-    assert.deepEqual(await waitForSmokeResult({ child, resultPath, timeoutMs: 3000 }), { ok: true, checkpoints: ['install'] })
+    const failedResult = {
+      runId: 'run-fail',
+      phase: 'install' as const,
+      ok: false as const,
+      checkpoints: ['install'],
+      error: 'Error: checksum mismatch'
+    }
+    await writeFile(resultPath, JSON.stringify(failedResult))
+    const child1 = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 200)'])
+    assert.deepEqual(
+      await waitForSmokeResult({
+        child: child1,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-fail',
+        expectedPhase: 'install'
+      }),
+      failedResult
+    )
+
+    const child2 = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 200)'])
+    await assert.rejects(
+      waitForSmokeResult({
+        child: child2,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-other',
+        expectedPhase: 'install'
+      }),
+      /runId mismatch/
+    )
+
+    const child3 = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 200)'])
+    await assert.rejects(
+      waitForSmokeResult({
+        child: child3,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-fail',
+        expectedPhase: 'verify'
+      }),
+      /phase mismatch/
+    )
+
+    await writeFile(
+      resultPath,
+      JSON.stringify({
+        runId: 'run-bad',
+        phase: 'verify',
+        ok: true,
+        checkpoints: ['install'],
+        storagePaths: { userData: 'only-one-key' }
+      })
+    )
+    const child4 = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 200)'])
+    await assert.rejects(
+      waitForSmokeResult({
+        child: child4,
+        resultPath,
+        timeoutMs: 3000,
+        expectedRunId: 'run-bad',
+        expectedPhase: 'verify'
+      }),
+      /missing storagePaths\./
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }
