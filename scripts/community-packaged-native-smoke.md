@@ -5,14 +5,14 @@
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Docker: unavailable (`Get-Command docker` found no command).
 - Native Redis binary: `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (present).
-- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `21697BFBA64E4A257C070F22728CED4E4A3662B8DC93926A73D17BE3CC9E291C`).
+- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `46BBA7CF940262EB2E8ACD519DA3C460CFFF0B41534FD99B49AC1AAF512C9333`).
 - Unpacked native modules present in `release-community/win-unpacked/resources/app.asar.unpacked/node_modules`: `@img`, `7zip-bin`, `clipboardy`, `fs-native-extensions`, `node-pty`, `sharp`.
 
 ### Packaged integration checks (2026-12-07)
 
 | Check | Result | Evidence |
 |---|---|---|
-| Launch packaged community app | PASS | Launched `release-community/win-unpacked/EnvForge.exe` (PID `17476`) with test env vars cleared; after 8s `HAS_EXITED=False`, `MainWindowHandle=591802`, `MainWindowTitle=FlyEnv`, `%APPDATA%\EnvForge-Community\logs\main.log` created. |
+| Launch packaged community app | PASS | Launched `release-community/win-unpacked/EnvForge.exe` (PID `3012`) with test env vars cleared; after 8s `HAS_EXITED=False`, `MainWindowHandle=199666`, `MainWindowTitle=EnvForge Community`, `%APPDATA%\EnvForge-Community\logs\main.log` created. |
 | Full plugin runtime smoke (`yarn plugin:runtime-smoke`) | PASS | Exit 0 (29.87s); all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify`. |
 | node-pty terminal, command output and close | NOT RUN | `node-pty` unpacked module present; interactive packaged UI terminal execution (`echo ENVFORGE_PTY_OK`) requires owner desktop interaction. |
 | Sharp fixture compression and output validity | NOT RUN | `sharp` unpacked module present; interactive packaged UI/Fork image compression requires owner desktop interaction. |
