@@ -1,52 +1,64 @@
-# Acceptance Matrix
+# Follow-up Acceptance Matrix
 
-Use this as the final test checklist. “Unlimited” means the application no longer imposes its former cap; it does not override operating-system or provider quotas.
+| ID | Area | Scenario | Expected result | Evidence |
+|---|---|---|---|---|
+| PLUG-01 | Provenance | Official install request while official registry is down and community registry has identical entry | Fails; no community artifact download | PluginManager test |
+| PLUG-02 | Provenance | Community install request from exact registered source | Succeeds without FlyEnv license if entry validates | PluginManager test |
+| PLUG-03 | Provenance | Renderer sends `source: "official"` sentinel | Rejected as invalid source | PluginManager test |
+| PLUG-04 | Provenance | Renderer falsifies `official` boolean | Main process still derives source from allowlist | PluginManager test |
+| PLUG-05 | Provenance | Unregistered community source | Rejected before registry fetch | PluginManager test |
+| PLUG-06 | Provenance | Same ID in two registries | UI shows conflict; selected source is the only source fetched for install | UI + main test |
+| PLUG-07 | URL identity | Official registry with query/fragment/trailing slash | Still classified official, or rejected as noncanonical; never classified community | Source policy test |
+| PLUG-08 | URL identity | Lookalike host / alternate path / credentials | Not official; credentials rejected | Source policy test |
+| REDIR-01 | Redirect | HTTPS registry redirects to HTTP | Rejected | Redirect test |
+| REDIR-02 | Redirect | HTTPS artifact redirects to HTTP | Rejected | Redirect test |
+| REDIR-03 | Redirect | HTTPS cross-origin redirect to valid artifact host | Accepted when otherwise valid | Redirect test |
+| REDIR-04 | Redirect | Unsupported scheme, credentials, loop, or too many hops | Rejected | Redirect test |
+| REDIR-05 | Cleanup | Abort during redirect/download | Response streams and temporary files cleaned | Redirect test |
+| URL-01 | License link | `licenseUrl` absent | Community entry may still be installable if `license` and checksum valid | Policy test |
+| URL-02 | License link | HTTP/malformed/credentialed `licenseUrl` | Not installable and never opened | Policy + UI test |
+| UPDATE-01 | Updater | Community startup with persisted `autoCheck: true` | No official update request | Updater test |
+| UPDATE-02 | Updater | Community manual update click | No official update request | Renderer test |
+| UPDATE-03 | Updater | Direct Fork update IPC in community edition | Fails closed before network | Fork test |
+| UPDATE-04 | Updater | No community feed configured | Update action hidden/disabled with accurate copy | UI test |
+| UPDATE-05 | Branding | About screen | Does not present community build as official FlyEnv | Renderer test |
+| DATA-01 | Data root | Packaged community with `FLYENV_DATA_ROOT` set | Generic override ignored | Path test |
+| DATA-02 | Data root | Packaged community with `ENVFORGE_COMMUNITY_DATA_ROOT` | Uses community override | Path test |
+| DATA-03 | Data root | Community override equals official root | Startup fails with actionable error | Path test |
+| DATA-04 | Edition | Packaged official executable with `FLYENV_COMMUNITY_BUILD=1` | Remains official | Path/edition test |
+| DATA-05 | Plugin storage | Community plugin root/state/secret/plugin-data | All resolve under community runtime root | Runtime path report |
+| DATA-06 | Concurrent apps | Official and community apps launched simultaneously | Separate userData/runtime/plugin paths; neither writes the other's files | Windows smoke |
+| BUILD-01 | Edition | Run `yarn build:win` in community-only fork | Routes to community build or fails clearly; never creates FlyEnv-branded artifact | Build entrypoint test |
+| BUILD-02 | Helper | Clean checkout without `src/helper-go/dist` | Build creates helper or fails early with actionable prerequisite message | Clean build test |
+| BUILD-03 | Installer | Windows 11 x64 community build | Separate EnvForge Community installer and app identity | Build log/config |
+| PLUG-08 | Legacy plugins | Tokenless v1 plugin | Disabled and preserved; reinstall notice visible | Migration/UI test |
+| PLUG-09 | Legacy updates | Source-less record with duplicate registry IDs | Fails closed; user selects source | PluginManager test |
+| PLUG-10 | Sticky updates | Record with `sourceUrl` | Update only from recorded source | PluginManager test |
+| SMOKE-01 | Plugin runtime | Full install/relaunch/update/disable/re-enable/uninstall smoke | All checkpoints pass on Windows | `yarn plugin:runtime-smoke` |
+| NATIVE-01 | node-pty | Packaged app creates terminal and executes command | Output received; terminal closes cleanly | Packaged smoke |
+| NATIVE-02 | Sharp | Packaged app compresses fixture image | Valid output image created | Packaged smoke |
+| REDIS-01 | Redis | Actual Redis module initializes config and starts service | Ready process/listening loopback port | Packaged Redis smoke |
+| REDIS-02 | Redis | Actual Redis module stops service | Graceful stop and process exit | Packaged Redis smoke |
+| REDIS-03 | Redis | Docker unavailable | All core Redis tests still pass | Windows smoke |
+| RELEASE-01 | Legal | BSD/MIT scope and third-party rights | Cleared by project owner/legal review | Release gate |
+| RELEASE-02 | Branding | App name/icon/links/notices | Independently cleared and not misleading | Release gate |
 
-| Area | Scenario | Expected result | Evidence |
-|---|---|---|---|
-| Hosts | Add more than three local sites | No community entitlement lock | Renderer + Fork test |
-| Hosts safety | Add a site with duplicate name/port | Existing validation still rejects conflict | Host regression test |
-| Language projects | Add more than three projects in one language collection | No community entitlement lock | Renderer test |
-| Cron | Add more than one job | No community entitlement lock | Renderer test |
-| Cloudflare | Add more than one tunnel | No FlyEnv one-tunnel lock; provider quotas still apply | Renderer test |
-| Cloudflare DNS | Add more than one DNS record to a tunnel | No FlyEnv one-record lock; provider quotas still apply | Renderer test |
-| Startup groups | Add more than one group | No community entitlement lock | Store/UI test |
-| Custom modules | Add more than three custom modules | No community entitlement lock | Renderer test |
-| Custom module entries | Add more than three execution entries to a module | No community entitlement lock | Renderer test |
-| Code library | Add more than three snippets | No community entitlement lock | Renderer test |
-| Ollama | Chat after a persisted trial timestamp older than 72 hours | Local chat still works without a FlyEnv license | Fork/IPC test |
-| Image compression | Compress after a persisted trial timestamp older than 72 hours | Local compression still works without a FlyEnv license | Fork/IPC test |
-| Screenshot | Capture after a persisted trial timestamp older than 72 hours | Capture and config updates remain available | UI + IPC smoke |
-| License lifecycle | Launch the community app | No automatic license/activation request or seven-day popup | Startup test/network observation |
-| Optional official license | User explicitly opens official-license flow | Official license refresh still works if retained | License lifecycle test |
-| Official plugin catalog | Install without a valid official license | Rejected | PluginManager test |
-| Official plugin catalog | Install with a valid official license | Allowed if catalog and artifact validate | PluginManager test |
-| Community registry | Install from user-added HTTPS source without FlyEnv license | Allowed after acknowledgement and validation | PluginManager test |
-| Community registry | Install from unregistered source | Rejected | PluginManager test |
-| Community registry | Renderer mislabels official source as community | Rejected | PluginManager test |
-| Community registry | Missing or incorrect SHA-256 | Rejected before activation | PluginManager test |
-| Community registry | Missing license metadata | Not installable | Catalog validation test |
-| Plugin integrity | Tamper with plugin manifest/install token | Plugin rejected | Existing plugin startup test |
-| Plugin integrity | Unsafe archive path/symlink/oversized archive | Rejected | PluginManager test |
-| Legacy plugins | Version-1 state lacks install token | Disabled, files/state preserved, reinstall notice shown | Migration test |
-| Redis | Install/configure/start/stop Redis on Windows 11 x64 with Docker unavailable | Native Redis lifecycle works | Manual smoke report |
-| App identity | Install official FlyEnv and community build together | Both install and launch independently | Windows smoke report |
-| Data isolation | Modify community settings | Official FlyEnv settings remain unchanged | Windows smoke report |
-| Build | Run community build on Windows 11 x64 | Separate NSIS installer produced | Build log |
-| Official build | Run or validate existing official `build:win` config | No community change leaks into official identity/config | Build/config test |
-| Legal | Root license and package metadata discrepancy | Resolved before public distribution | Owner/legal review |
-| Redistribution | Every plugin/binary/runtime asset reviewed | No unlicensed artifact is bundled or rehosted | Release checklist |
+## Required commands
 
-## Required existing regression commands
-
-Run the relevant subset after implementation:
+Run the relevant existing tests:
 
 ```powershell
-yarn test:renderer-operation-boundaries
+yarn test:community-plugin-install
+yarn test:plugin-source-policy
+yarn test:community-plugin-migration
+yarn test:community-data-isolation
+yarn test:community-builder-config
+yarn test:community-license-lifecycle
 yarn plugin:test
 yarn plugin:runtime-smoke
 yarn test:helper:contract
 yarn test:helper:go
+npx tsx scripts/helper-version-sync-test.ts
 ```
 
-Run the new community test scripts added by the plans. Run the actual `yarn build:win:community` command on Windows 11 x64; do not substitute a Linux/macOS build.
+Run new tests added by the plan. Run `yarn build:win:community` on Windows 11 x64 from a clean checkout. Record exact exit codes and logs.
