@@ -10,9 +10,10 @@ import { DoFix } from './fix'
 import { fileURLToPath } from 'node:url'
 import { dirname } from 'node:path'
 import { createRequire } from 'node:module'
-import { ElectronKill, ElectronKillWin } from './electron-process-kill'
+import { ElectronKill } from './electron-process-kill'
 import { isLinux, isMacOS, isWindows } from '../src/shared/utils'
 import { buildLanguageAssets } from './build-language-assets'
+import { getLocalElectronExecutable } from './smoke-runner-lifecycle'
 
 const require = createRequire(import.meta.url)
 
@@ -22,8 +23,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 
 const { copySync } = _fs
 
+const smokeMode = process.env.FLYENV_PLUGIN_SMOKE === '1'
 let restart = false
-let electronProcess: ChildProcess | null
+let electronProcess: ChildProcess | null = null
+const viteServers: Awaited<ReturnType<typeof createServer>>[] = []
+const watchers: ReturnType<typeof _fs.watch>[] = []
 
 async function launchViteDevServer(openInBrowser = false) {
   const config = openInBrowser ? viteConfig.serveConfig : viteConfig.serverConfig
@@ -32,6 +36,7 @@ async function launchViteDevServer(openInBrowser = false) {
     configFile: false
   })
   await server.listen()
+  viteServers.push(server)
 }
 
 let building = false
@@ -71,7 +76,7 @@ function buildMainProcess() {
     } else if (isWindows()) {
       console.log('isWindows !!!')
       const config = (await import('../configs/esbuild.config.win')).default
-      promise = Promise.all([build(config.dev), build(config.devFork), ElectronKillWin()])
+      promise = Promise.all([build(config.dev), build(config.devFork), ElectronKill(electronProcess)])
     }
     if (!promise) {
       building = false
@@ -120,7 +125,8 @@ function logPrinter(data: string[]) {
   }
 }
 
-function runElectronApp() {
+async function runElectronApp() {
+  const executable = await getLocalElectronExecutable(require)
   const args = [
     ...(process.env.FLYENV_PLUGIN_SMOKE ? [] : ['--inspect=5858']),
     ...(process.env.FLYENV_DATA_ROOT
@@ -128,9 +134,9 @@ function runElectronApp() {
       : []),
     'dist/electron/main.mjs'
   ]
-  electronProcess = spawn('electron', args, {
+  electronProcess = spawn(executable, args, {
     stdio: 'pipe',
-    shell: isWindows()
+    shell: false
   })
   electronProcess?.stderr?.on('data', (data) => {
     // console.log('electronProcess error', data.toString())
@@ -144,27 +150,41 @@ function runElectronApp() {
   electronProcess.on('error', (err) => {
     console.error('electronProcess error: ')
     console.error(err)
+    if (smokeMode) void shutdown(err)
   })
 
-  electronProcess.on('close', () => {
+  electronProcess.on('close', (code, signal) => {
     console.log('electronProcess close !!!')
+    if (smokeMode) {
+      void shutdown(code === 0 ? undefined : new Error(`Electron exited ${code ?? signal ?? 'unknown'}`))
+      return
+    }
     if (restart) {
       restart = false
-      runElectronApp()
+      void runElectronApp()
     }
   })
 }
 
+async function shutdown(error?: Error) {
+  for (const watcher of watchers.splice(0)) watcher.close()
+  for (const server of viteServers.splice(0)) await server.close()
+  if (error) {
+    console.error(error)
+    process.exitCode = 1
+  }
+}
+
 Promise.all([launchViteDevServer(), buildMainProcess()])
-  .then(() => {
-    runElectronApp()
-  })
+  .then(() => runElectronApp())
   .catch((err) => {
     console.log('vite or build error: ')
     console.error(err)
+    void shutdown(err instanceof Error ? err : new Error(String(err)))
   })
 
-// Watch for changes in main files
+// Smoke runs own their Electron process and never watch/restart it.
+if (!smokeMode) {
 let preveMd5 = ''
 let fsWait = false
 const next = (base: string, file?: string | null) => {
@@ -195,7 +215,7 @@ const next = (base: string, file?: string | null) => {
   }
 }
 const mainPath = _path.resolve(__dirname, '../src/main/')
-_fs.watch(
+watchers.push(_fs.watch(
   mainPath,
   {
     recursive: true
@@ -203,10 +223,10 @@ _fs.watch(
   (event, filename) => {
     next(mainPath, filename)
   }
-)
+))
 
 const forkPath = _path.resolve(__dirname, '../src/fork/')
-_fs.watch(
+watchers.push(_fs.watch(
   forkPath,
   {
     recursive: true
@@ -214,15 +234,15 @@ _fs.watch(
   (event, filename) => {
     next(forkPath, filename)
   }
-)
+))
 
 const langPath = _path.resolve(__dirname, '../src/lang/')
-_fs.watch(langPath, { recursive: true }, (event, filename) => {
+watchers.push(_fs.watch(langPath, { recursive: true }, (event, filename) => {
   next(langPath, filename)
-})
+}))
 
 const staticPath = _path.resolve(__dirname, '../static/')
-_fs.watch(
+watchers.push(_fs.watch(
   staticPath,
   {
     recursive: true
@@ -251,4 +271,5 @@ _fs.watch(
       }, 500)
     }
   }
-)
+))
+}
