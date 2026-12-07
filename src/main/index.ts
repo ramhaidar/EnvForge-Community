@@ -3,7 +3,7 @@ import path from 'path'
 import { existsSync } from 'node:fs'
 import is from 'electron-is'
 import { isLinux } from '@shared/utils'
-import { isCommunityBuild, resolveUserDataPath, validateSmokeFixtureLayout } from '@shared/community-data-path'
+import { isCommunityBuild, resolveEffectiveUserDataPath, validateSmokeFixtureLayout } from '@shared/community-data-path'
 import { admitsPluginRuntimeSmoke } from './plugins/SmokeAdmissionPolicy'
 import { getElectronResourcePath } from './utils/AppRuntimePath'
 
@@ -22,15 +22,24 @@ if (smokeAdmitted) {
   app.setPath('sessionData', layout.sessionData)
   app.setPath('logs', layout.logs)
 } else if (is.production() && !isLinux()) {
+  const portableDir = process.env?.PORTABLE_EXECUTABLE_DIR?.trim()
   if (community) {
     // Community builds never read, copy, or migrate official FlyEnv/PhpWebStudy data.
-    const communityUserData = resolveUserDataPath(app.getPath('appData'), true)
+    const communityUserData = resolveEffectiveUserDataPath({
+      appDataRoot: app.getPath('appData'),
+      community: true,
+      portableExecutableDir: portableDir
+    })
     app.setName('EnvForge Community')
     app.setPath('userData', communityUserData)
     app.setPath('sessionData', communityUserData)
     app.setPath('logs', path.join(communityUserData, 'logs'))
-  } else if (process.env?.PORTABLE_EXECUTABLE_DIR) {
-    const portableDataPath = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'FlyEnv-Data')
+  } else if (portableDir) {
+    const portableDataPath = resolveEffectiveUserDataPath({
+      appDataRoot: app.getPath('appData'),
+      community: false,
+      portableExecutableDir: portableDir
+    })
     app.setPath('userData', portableDataPath)
     app.setPath('sessionData', portableDataPath)
   } else {

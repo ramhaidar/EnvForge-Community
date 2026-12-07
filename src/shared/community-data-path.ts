@@ -56,6 +56,21 @@ export function resolveUserDataPath(appDataRoot: string, community: boolean): st
 }
 
 /**
+ * Resolves the effective Electron userData directory, keeping portable data beside PORTABLE_EXECUTABLE_DIR.
+ */
+export function resolveEffectiveUserDataPath(options: {
+  appDataRoot: string
+  community: boolean
+  portableExecutableDir?: string
+}): string {
+  const portableDir = options.portableExecutableDir?.trim()
+  if (portableDir) {
+    return resolveRuntimeDataRoot(portableDir, options.community)
+  }
+  return resolveUserDataPath(options.appDataRoot, options.community)
+}
+
+/**
  * Resolves the runtime data root (runtime binaries, services, plugin data).
  */
 export function resolveRuntimeDataRoot(baseDir: string, community: boolean): string {

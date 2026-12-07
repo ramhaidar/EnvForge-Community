@@ -94,8 +94,8 @@ test('community userData path is set before Launcher and ConfigManager read user
   assert.match(head, /if \(community\)/, 'community userData assignment must remain guarded by the detected edition')
   assert.match(
     head,
-    /resolveUserDataPath\([^\n]*\btrue\)/,
-    'community userData must be resolved through resolveUserDataPath(appData, true)'
+    /resolveEffectiveUserDataPath\(/,
+    'community userData must be resolved through resolveEffectiveUserDataPath'
   )
 
   const launcherImport = index.search(/await\s+import\(['"]\.\/Launcher['"]\)/)
@@ -149,4 +149,33 @@ test('RunPath uses the community runtime folder instead of the hardcoded FlyEnv-
   )
   assert.match(runPath, /FLYENV_DATA_ROOT|resolveRuntimeRoot/, 'runtime root policy must preserve the official override')
   assert.match(runPath, /if\s*\(!community/, 'legacy PhpWebStudy-Data detection must be skipped for community builds')
+})
+
+test('portable community edition resolves userData and runtimeRoot beside PORTABLE_EXECUTABLE_DIR', async () => {
+  const mod = await loadHelper()
+  const portableDir = 'D:\\PortableApps\\EnvForge'
+  assert.equal(
+    mod.resolveEffectiveUserDataPath({
+      appDataRoot: WINDOWS_APPDATA,
+      community: true,
+      portableExecutableDir: portableDir
+    }),
+    join(portableDir, 'EnvForge-Community-Data')
+  )
+  assert.equal(
+    mod.resolveEffectiveUserDataPath({
+      appDataRoot: WINDOWS_APPDATA,
+      community: true
+    }),
+    join(WINDOWS_APPDATA, 'EnvForge-Community')
+  )
+  assert.equal(
+    mod.resolveRuntimeRoot({
+      baseDir: portableDir,
+      community: true,
+      packaged: true,
+      env: { PORTABLE_EXECUTABLE_DIR: portableDir }
+    }),
+    join(portableDir, 'EnvForge-Community-Data')
+  )
 })
