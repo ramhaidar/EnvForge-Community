@@ -1036,7 +1036,16 @@ export class PluginManager {
       const fixtureArtifact = fixture?.artifact ?? fixture?.package
       if (!fixture || fixture.version !== input.version || fixtureArtifact?.url !== input.url || fixtureArtifact.sha256?.toLowerCase() !== sha256.toLowerCase()) throw new Error('Smoke fixture install details do not match the registered catalog')
       if (!fixture.license || !fixture.licenseUrl) throw new Error('Smoke fixture catalog entry requires valid license metadata')
-      return { item: fixture, sourceUrl, sourceKind: 'community', artifact: fixtureArtifact, license: fixture.license }
+      if (!fixtureArtifact.sha256) throw new Error('Plugin catalog installs require a SHA-256 checksum')
+      return {
+        id: fixture.id,
+        version: fixture.version,
+        apiVersion: fixture.apiVersion,
+        url: fixtureArtifact.url,
+        sha256: fixtureArtifact.sha256,
+        sourceUrl,
+        sourceKind: 'community'
+      }
     }
     this.assertSourceTransport(sourceUrl, 'registry')
     const catalog = await this.loadCatalog(sourceUrl)
