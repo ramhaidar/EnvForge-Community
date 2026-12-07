@@ -8,6 +8,7 @@
  * source/tag identity, artifact validation, publication requirements and the dry-run mode.
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -124,7 +125,7 @@ test('CI is read-only, secret-free, linted and installs from the locked tree', (
     text,
     /go install "github\.com\/rhysd\/actionlint\/cmd\/actionlint@v\$\{ACTIONLINT_VERSION\}"/
   )
-  assert.match(text, /yarn install --immutable/)
+  assert.match(text, /yarn install --frozen-lockfile/)
   assert.doesNotMatch(text, /cache: yarn/, 'the yarn cache must not run before yarn exists')
   assert.match(text, /git diff --exit-code -- yarn\.lock/)
 })
@@ -288,4 +289,221 @@ test('no upstream identity, signing service, or feed remains in automation', () 
     assert.doesNotMatch(text, /FlyEnv-Setup/)
     assert.doesNotMatch(text, /one-env\.com/)
   }
+})
+
+type Step = { name?: string; id?: string; run?: string; uses?: string; if?: string; env?: Record<string, string> }
+
+function jobSteps(doc: Workflow, job: string): Step[] {
+  return (doc.jobs[job]?.steps ?? []) as Step[]
+}
+
+function indexOfStep(steps: Step[], needle: string): number {
+  return steps.findIndex((s) => typeof s.run === 'string' && s.run.includes(needle))
+}
+
+function runNodeScript(script: string, args: string[], env: Record<string, string> = {}) {
+  return spawnSync(process.execPath, [resolve(script), ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env }
+  })
+}
+
+test('the requested version is compared with package.json before anything is installed', () => {
+  const { doc } = load('community-release.yml')
+  const steps = jobSteps(doc, 'build')
+  const preflight = indexOfStep(steps, 'release-version-preflight.mjs')
+  const install = indexOfStep(steps, 'yarn install')
+  assert.ok(preflight >= 0, 'the build must run the version preflight script')
+  assert.ok(install >= 0, 'the build must install dependencies')
+  assert.ok(preflight < install, 'the version check must run before dependencies are installed')
+  assert.ok(preflight < indexOfStep(steps, 'yarn build:win:community'))
+  assert.doesNotMatch(steps[preflight].run ?? '', /yarn /, 'the preflight must not need dependencies')
+})
+
+test('the preflight rejects a version that differs from package.json', () => {
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  const mismatch = runNodeScript('scripts/release-version-preflight.mjs', ['--version', '9.9.9'])
+  assert.equal(mismatch.status, 1, 'a mismatched version must fail the run')
+  assert.match(mismatch.stdout + mismatch.stderr, /9\.9\.9/)
+  assert.match(mismatch.stdout + mismatch.stderr, new RegExp(version.replace(/\./g, '\.')))
+  assert.match(mismatch.stdout + mismatch.stderr, /package\.json/)
+
+  const match = runNodeScript('scripts/release-version-preflight.mjs', ['--version', version])
+  assert.equal(match.status, 0, 'the declared version must pass')
+  assert.match(match.stdout, new RegExp(`version=${version.replace(/\./g, '\.')}`))
+  assert.match(match.stdout, new RegExp(`tag=v${version.replace(/\./g, '\.')}`))
+})
+
+test('the preflight rejects a malformed version and a missing argument', () => {
+  const bad = runNodeScript('scripts/release-version-preflight.mjs', ['--version', '4.21'])
+  assert.equal(bad.status, 1)
+  const missing = runNodeScript('scripts/release-version-preflight.mjs', [])
+  assert.equal(missing.status, 1)
+})
+
+test('publish re-checks the remote tag against the built commit before creating the release', () => {
+  const { doc } = load('community-release.yml')
+  const steps = jobSteps(doc, 'publish')
+  const remote = indexOfStep(steps, 'git ls-remote')
+  const publish = indexOfStep(steps, 'gh release create')
+  assert.ok(remote >= 0, 'the publish job must read the remote tag')
+  assert.ok(publish >= 0)
+  assert.ok(remote < publish, 'the remote tag must be verified before publication')
+  assert.match(steps[remote].run ?? '', /SOURCE_COMMIT/)
+})
+
+test('publication attaches exact version-specific artifacts, never a wildcard', () => {
+  const { doc } = load('community-release.yml')
+  const steps = jobSteps(doc, 'publish')
+  const publish = steps.find((s) => (s.run ?? '').includes('gh release create'))
+  assert.ok(publish?.run)
+  assert.doesNotMatch(publish.run, /\.\/\*\.exe/, 'no wildcard executable arguments')
+  assert.match(publish.run, /EnvForge-Community-Setup-\$\{RELEASE_VERSION\}\.exe/)
+  assert.match(publish.run, /EnvForge-Community-Portable-\$\{RELEASE_VERSION\}\.exe/)
+})
+
+test('installation uses Yarn Classic frozen-lockfile semantics', () => {
+  const { text } = load('community-release.yml')
+  assert.match(text, /yarn install --frozen-lockfile/)
+  assert.doesNotMatch(text, /--immutable/, '--immutable is a Yarn Berry flag and fails on Classic')
+})
+
+test('a build-only mode exists and never uploads executables', () => {
+  const { doc } = load('community-release.yml')
+  const modes = triggers(doc).workflow_dispatch.inputs.mode.options
+  assert.ok(modes.includes('validate'), 'a build-and-validate mode must be selectable')
+  const result = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'validate',
+    REPO_VISIBILITY: 'private',
+    LEGAL_CLEARANCE: 'false',
+    OWNER_APPROVAL: ''
+  })
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /allow_binaries=false/)
+})
+
+test('binary upload admission fails closed when visibility is unknown', () => {
+  const result = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'publish',
+    REPO_VISIBILITY: 'unknown',
+    LEGAL_CLEARANCE: 'true',
+    OWNER_APPROVAL: 'APPROVED'
+  })
+  assert.equal(result.status, 1, 'an unknown visibility must abort the run')
+  assert.match(result.stderr, /visibility/, 'the abort must name the visibility it could not read')
+  assert.doesNotMatch(result.stdout, /allow_binaries=true/, 'an unknown visibility never allows binaries')
+})
+
+test('public binaries need clearance; private ones do not', () => {
+  const denied = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'dry-run',
+    REPO_VISIBILITY: 'public',
+    LEGAL_CLEARANCE: 'false',
+    OWNER_APPROVAL: ''
+  })
+  assert.equal(denied.status, 0, 'a refusal is not a crash')
+  assert.match(denied.stdout, /allow_binaries=false/)
+
+  const privateOk = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'dry-run',
+    REPO_VISIBILITY: 'private',
+    LEGAL_CLEARANCE: 'false',
+    OWNER_APPROVAL: ''
+  })
+  assert.match(privateOk.stdout, /allow_binaries=true/)
+
+  const cleared = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'publish',
+    REPO_VISIBILITY: 'public',
+    LEGAL_CLEARANCE: 'true',
+    OWNER_APPROVAL: 'APPROVED'
+  })
+  assert.match(cleared.stdout, /allow_binaries=true/)
+
+  const uncleared = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'publish',
+    REPO_VISIBILITY: 'public',
+    LEGAL_CLEARANCE: 'false',
+    OWNER_APPROVAL: 'APPROVED'
+  })
+  assert.match(uncleared.stdout, /allow_binaries=false/)
+})
+
+test('every run step that expands a shell variable declares a POSIX shell', () => {
+  // windows-latest defaults to pwsh, where "${VAR}" is a PowerShell variable and silently
+  // becomes an empty string. A step that relies on bash must say so, or its command runs
+  // with empty arguments and the guard it implements can never pass.
+  const offenders: string[] = []
+  for (const name of workflowFiles()) {
+    const { doc } = load(name)
+    for (const [jobName, job] of Object.entries<any>(doc.jobs ?? {})) {
+      const runner = String(job['runs-on'] ?? '')
+      const defaultShell = runner.includes('windows') ? 'pwsh' : 'bash'
+      for (const step of job.steps ?? []) {
+        if (typeof step.run !== 'string') continue
+        const withoutExpressions = step.run.replace(/\$\{\{[^}]*\}\}/g, '')
+        if (!/\$\{[A-Za-z_]/.test(withoutExpressions)) continue
+        const shell = String(step.shell ?? defaultShell)
+        if (!shell.startsWith('bash')) {
+          offenders.push(`${name}:${jobName}:${step.name ?? '(unnamed)'} (shell=${shell})`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], `shell variables need bash: ${offenders.join(', ')}`)
+})
+
+test('the acceptance totals match the matrix rows and the verdict', () => {
+  const matrix = readFileSync('docs/release/release-acceptance-matrix.md', 'utf8')
+  const verdict = readFileSync('docs/release/final-verdict.md', 'utf8')
+  const vocabulary = ['PASS', 'FAIL', 'NOT RUN', 'BLOCKED', 'ACCEPTED (unsigned)']
+  const normalise = (cell: string) => cell.trim().replace(/\*\*/g, '')
+
+  const counted: Record<string, number> = {}
+  let total = 0
+  for (const line of matrix.split('\n')) {
+    if (!line.startsWith('| K') && !/^\| [0-9]/.test(line)) continue
+    const cells = line.split('|').map((c) => normalise(c))
+    const status = line.startsWith('| K') ? cells[3] : cells[cells.length - 2]
+    if (!vocabulary.includes(status)) continue
+    counted[status] = (counted[status] ?? 0) + 1
+    total += 1
+  }
+
+  const block = matrix.split('<!-- totals:start -->')[1]?.split('<!-- totals:end -->')[0] ?? ''
+  const declared: Record<string, number> = {}
+  let declaredTotal = 0
+  for (const line of block.split('\n')) {
+    const cells = line.split('|').map((c) => normalise(c))
+    const label = cells[1]
+    const value = Number(cells[2])
+    if (!Number.isFinite(value)) continue
+    if (label === 'Total rows') declaredTotal = value
+    else if (label) declared[label] = value
+  }
+
+  assert.equal(total, declaredTotal, 'the declared total must equal the rows in the matrix')
+  for (const status of vocabulary) {
+    assert.equal(
+      declared[status] ?? 0,
+      counted[status] ?? 0,
+      `the declared ${status} count must equal the rows in the matrix`
+    )
+  }
+
+  const quoted = verdict.match(
+    /(\d+) rows — (\d+) PASS, (\d+) NOT RUN, (\d+) BLOCKED, (\d+) ACCEPTED, (\d+) FAIL/
+  )
+  assert.ok(quoted, 'the verdict must quote the matrix totals')
+  const [, rows, pass, notRun, blocked, accepted, fail] = quoted!.map(Number)
+  assert.equal(rows, declaredTotal, 'the verdict row count must match the matrix')
+  assert.equal(pass, declared.PASS ?? 0, 'the verdict PASS count must match the matrix')
+  assert.equal(notRun, declared['NOT RUN'] ?? 0, 'the verdict NOT RUN count must match the matrix')
+  assert.equal(blocked, declared.BLOCKED ?? 0, 'the verdict BLOCKED count must match the matrix')
+  assert.equal(
+    accepted,
+    declared['ACCEPTED (unsigned)'] ?? 0,
+    'the verdict ACCEPTED count must match the matrix'
+  )
+  assert.equal(fail, declared.FAIL ?? 0, 'the verdict FAIL count must match the matrix')
 })
