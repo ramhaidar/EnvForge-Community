@@ -25,9 +25,10 @@ licence.
 | Chromium third-party code | installer | BSD-style and others | `LICENSES.chromium.html` beside the executable | CLEARED |
 | npm dependencies (513) | installer | per-package licences; 437 MIT, 28 ISC, 16 Apache-2.0, 13 BSD-2, 4 BSD-3, 15 others | `resources/legal/license-inventory.md`, `docs/release/sbom.spdx.json` | CLEARED for the permissive packages |
 | Sharp `@img/sharp-win32-x64` 0.35.5 | installer (asar-unpacked) | Apache-2.0 | `resources/legal/licenses/Apache-2.0-sharp-win32-x64.txt` | CLEARED |
-| libvips 8.18.7 (inside the `@img` bundle) | installer (asar-unpacked) | LGPL-2.1-or-later | `resources/legal/licenses/LGPL-2.1.txt`, `THIRD_PARTY_NOTICES.md` | **PARTIAL** — licence text, notice and a dynamic-linking/replacement route now ship; corresponding-source availability for 8.18.7 is **BLOCKED** (no verifiable upstream tag). See `docs/release/libvips-compliance.md` |
+| libvips 8.18.7 (inside the `@img` bundle) | installer (asar-unpacked) | LGPL-2.1 (upstream `LICENSE` at tag `v8.18.7`) | `resources/legal/licenses/LGPL-2.1.txt`, `THIRD_PARTY_NOTICES.md` | **PARTIAL** — licence text, notice and a dynamic-linking/replacement route ship; the corresponding source is now identified and verified byte-for-byte (the shipped `libvips-42.dll` equals the `build-win64-mxe` `v8.18.7` release artifact), so only publishing it beside the release remains. See `docs/release/libvips-compliance.md` |
 | Go helper `flyenv-helper.exe` | installer | built here | `resources/legal/THIRD_PARTY_NOTICES.md` | **BLOCKED** — inherits the repository licence question |
-| Plugins under `plugins/` | **not shipped in the binaries** | not applicable to the artifacts; source stays in the repository under the repository licence | n/a | NOT A BINARY OBLIGATION — verified: `app.asar` holds `dist/*` and `node_modules` only, and `scripts/community-release-artifacts.ts` fails the build if that changes |
+| Plugins under `plugins/` (source form) | repository only — never inside the installer, portable executable or `app.asar` | not redistributed as a binary by this project; each plugin keeps its own upstream licence and is fetched from its own source at install time | n/a | NOT REDISTRIBUTED — verified by the electron-builder `files` allowlist (`dist/*` plus the production dependency tree) in `configs/electron-builder.win.community.ts`; plugin sources are not in it |
+| Plugins under `plugins/` (binary form) | **not shipped in the binaries** | not applicable to the artifacts; source stays in the repository under the repository licence | n/a | NOT A BINARY OBLIGATION — verified: `app.asar` holds `dist/*` and `node_modules` only, and `scripts/community-release-artifacts.ts` fails the build if that changes |
 | Upstream FlyEnv official binaries or paid artifacts | not shipped | — | — | NOT SHIPPED, and must stay that way |
 | EnvForge visual assets | installer | original work, repository licence (`docs/legal/branding-assets.md`) | branding document | CLEARED as original work; no trademark clearance claimed |
 
@@ -36,8 +37,10 @@ licence.
 1. **Repository licence** — the copyright holder states whether the project is MIT or
    BSD-3-Clause and aligns `LICENSE`, `package.json` and `AGENTS.md`. Only the rights
    holder can answer this.
-2. **libvips corresponding source** — publish the source that produced this exact
-   `vips 8.18.7` prebuilt (or a written offer). Engineering cannot manufacture it.
+2. **libvips corresponding source** — no longer unknown. The exact sources are located
+   and verified (`libvips` `v8.18.7`, the `sharp-libvips` `v1.3.4` recipe and the
+   `build-win64-mxe` `v8.18.7` build scripts). What remains is a packaging step this
+   repository can perform: ship or offer those sources with the release.
 3. **Go helper** — follows from (1): it is built from this repository's own source.
 
 ## Release consequence

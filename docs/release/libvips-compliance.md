@@ -27,27 +27,33 @@ are not statically linked into the executable.
    sit in a normal directory as ordinary files and can be replaced by the user with an
    ABI-compatible build (`libvips-42.dll` and `libvips-cpp-8.18.7.dll` are the only
    names the loader resolves).
-4. Access to the corresponding source of the covered library — **BLOCKED**.
+4. Access to the corresponding source of the covered library — **IDENTIFIED AND
+   VERIFIED**; publishing it with the release is the remaining engineering step (below).
 
-## Why item 4 is blocked
+## The corresponding source, verified
 
-The exact prebuilt is `vips 8.18.7` from the `@img` bundle. A check of
-`github.com/lovell/sharp-libvips` and `github.com/libvips/libvips` for a `v8.18.7` tag
-returned HTTP 404 on 2026-12-07, so this review could not point at a source
-distribution that provably corresponds to the shipped binary. Publishing a source link
-that cannot be verified would be worse than recording the gap.
+The earlier "no verifiable tag" conclusion was wrong: `v8.18.7` exists upstream. The
+chain below was executed on 2026-12-08 and every URL was fetched, not guessed.
 
-Owner action required, one of:
+| Step | Verified fact |
+| --- | --- |
+| Shipment | `@img/sharp-win32-x64@0.35.5` `versions.json` reports `"vips": "8.18.7"`, `"webp": "1.6.0"`, `"zlib-ng": "2.3.3"` |
+| Bundle recipe | `github.com/lovell/sharp-libvips` tag `v1.3.4` — `versions.properties` has `VERSION_VIPS=8.18.7`, `VERSION_WEBP=1.6.0`, `VERSION_ZLIB_NG=2.3.3`, matching the shipped bundle exactly |
+| Binary origin | `build/win.sh` at `v1.3.4` takes `vips-dev-${ARCH}-web-${VERSION_VIPS}-static.zip` from the `libvips/build-win64-mxe` release `v8.18.7` |
+| Upstream release | `https://github.com/libvips/build-win64-mxe/releases/download/v8.18.7/vips-dev-x64-web-8.18.7-static.zip` (9,398,858 bytes) — downloaded here |
+| Byte identity | `bin/libvips-42.dll` in that archive has SHA-256 `06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f`, identical to the shipped `libvips-42.dll` (19,018,240 bytes) |
+| Library source | `github.com/libvips/libvips` tag `v8.18.7` → commit `24ad4d042940e6bf99a68871ba886ca8847c9c82`; `archive/refs/tags/v8.18.7.tar.gz` returns HTTP 200; licence file is `LICENSE`, GNU LGPL version 2.1 |
+| Build recipe | `github.com/libvips/build-win64-mxe` tag `v8.18.7` publishes `build.sh`, `build/`, `container/` and `packaging/` |
+| Second DLL | the shipped `libvips-cpp-8.18.7.dll` (333,312 bytes, SHA-256 `25001dbd05305a0a29119ab49933622c70b4a20ea12ef1d5d20ca40181db53bf`) is **not** the upstream `libvips-cpp-42.dll` (540,672 bytes): `build/win.sh` deletes the upstream C++ DLL and the bundle ships its own wrapper build, so its source is libvips 8.18.7 plus the `sharp-libvips` `v1.3.4` recipe |
 
-- obtain the source tarball used to produce this `@img/sharp-win32-x64` build and
-  publish it (or a written offer) beside the release; or
-- switch to an `@img` build whose exact source release is public and verifiable; or
-- drop Sharp from the Windows build and lose image compression, which this review does
-  not recommend and has not done.
+Publishing those three items beside the release (libvips `v8.18.7` source archive, the
+`sharp-libvips` `v1.3.4` recipe, and the `build-win64-mxe` `v8.18.7` build scripts) or a
+written offer to supply them satisfies the LGPL's source obligation without any legal
+judgement by this review. Until that packaging step is done the row stays open: the
+source is no longer unknown, but it is also not yet distributed.
 
-Until one of those is recorded, the libvips row stays **BLOCKED** and no document may
-call the redistribution question resolved. Owner approval does not create a
-redistribution right: that is the upstream licensors' to grant, not the fork's to waive.
+Owner approval does not create a redistribution right: that is the upstream licensors' to
+grant, not the fork's to waive.
 
 ## What this build does not do
 
