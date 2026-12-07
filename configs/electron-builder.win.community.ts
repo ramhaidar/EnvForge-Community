@@ -1,4 +1,6 @@
 import type { Configuration } from 'electron-builder'
+import { existsSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
 import productionConfig from './electron-builder.win'
 
 const artifactName = 'EnvForge-Community-Setup-${version}.${ext}'
@@ -48,7 +50,18 @@ const config: Configuration = {
     unpackDirName: 'EnvForge-Community-Portable-${version}'
   },
   // Community builds never poll the official FlyEnv update feed.
-  publish: []
+  publish: [],
+  // electron-builder still emits resources/app-update.yml for the inherited publish
+  // provider. A community build must not carry any update endpoint at all, so the
+  // file is removed after the app directory is packed and before the targets are
+  // built into the installer and portable exe.
+  afterPack: async (context) => {
+    const file = join(context.appOutDir, 'resources', 'app-update.yml')
+    if (existsSync(file)) {
+      unlinkSync(file)
+      console.log('community build: removed foreign resources/app-update.yml')
+    }
+  }
 }
 
 export default config
