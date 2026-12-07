@@ -341,6 +341,7 @@
   import { join } from '@/util/path-browserify'
   import { dialog, fs } from '@/util/NodeFn'
   import { uuid } from '@/util/Index'
+  import { defaultTestHostPrefix } from '@shared/community-branding'
   import { ensureDataDirectoryReady } from '@/core/DataDirectoryStartup'
 
   const { show, onClosed, onSubmit, closedFn } = AsyncComponentSetup()
@@ -365,7 +366,7 @@
   const item = ref<HostEditForm>({
     id: new Date().getTime(),
     type: 'php',
-    name: `flyenv-test-${uuid(8)}.test`.toLowerCase(),
+    name: `${defaultTestHostPrefix()}-test-${uuid(8)}.test`.toLowerCase(),
     alias: '',
     useSSL: false,
     autoSSL: false,

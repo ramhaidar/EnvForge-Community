@@ -1,10 +1,11 @@
 import { defineAsyncComponent } from 'vue'
 import type { AppModuleItem } from '@/core/type'
+import { communityMcpServerLabel } from '@shared/community-branding'
 
 const module: AppModuleItem = {
   moduleType: 'ai',
   typeFlag: 'mcp',
-  label: 'FlyEnv MCP Server',
+  label: communityMcpServerLabel(),
   icon: import('@/svg/mcp.svg?raw'),
   iconPadding: 3,
   index: defineAsyncComponent(() => import('./Index.vue')),

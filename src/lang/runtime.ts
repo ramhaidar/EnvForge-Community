@@ -2,6 +2,7 @@ import { createI18n } from 'vue-i18n'
 import { FALLBACK_LOCALE } from './catalog'
 import type { LangKey } from './types'
 import type { LanguageRuntimePayload } from '@shared/LanguageProtocol'
+import { applyCommunityBrandingToMessages } from '@shared/community-branding'
 
 const i18n = createI18n({
   legacy: true,
@@ -25,8 +26,12 @@ export const releaseLocalePayload = (locale: string) => {
 
 export const applyLanguagePayload = (payload: LanguageRuntimePayload) => {
   const previousLocale = activeLocale
-  i18n.global.setLocaleMessage(payload.fallbackLocale, payload.fallbackMessages)
-  i18n.global.setLocaleMessage(payload.locale, payload.messages)
+  const fallbackMessages = applyCommunityBrandingToMessages(
+    structuredClone(payload.fallbackMessages)
+  )
+  const messages = applyCommunityBrandingToMessages(structuredClone(payload.messages))
+  i18n.global.setLocaleMessage(payload.fallbackLocale, fallbackMessages)
+  i18n.global.setLocaleMessage(payload.locale, messages)
   i18n.global.fallbackLocale = payload.fallbackLocale
   i18n.global.locale = payload.locale
   activeLocale = payload.locale

@@ -2,6 +2,7 @@ import IPC from '@/util/IPC'
 import { reactiveBind } from '@/util/Index'
 import { syncRendererPluginModules } from '@/core/AppModules'
 import { AppI18n } from '@lang/index'
+import { isCommunityEdition } from '@shared/build-edition'
 import {
   assertCommunityRegistryUrl,
   findPluginCatalogConflicts,
@@ -166,7 +167,11 @@ class PluginMarketControllerState {
 
   async install(item: PluginCatalogItem, acknowledged = false) {
     if (!isPluginApiSupported(item.apiVersion))
-      throw new Error('Update FlyEnv to install this plugin')
+      throw new Error(
+        isCommunityEdition()
+          ? 'Update EnvForge Community to install this plugin'
+          : 'Update FlyEnv to install this plugin'
+      )
     if (!acknowledged && requiresCommunityPluginAcknowledgement(item, this.acknowledgedSources)) {
       throw new Error('Third-party plugin acknowledgement is required')
     }

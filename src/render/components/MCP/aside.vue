@@ -8,7 +8,7 @@
       <div class="icon-block" :class="{ run: serviceRunning }">
         <yb-icon :svg="import('@/svg/mcp.svg?raw')" style="padding: 3px" width="28" height="28" />
       </div>
-      <span class="title">FlyEnv {{ I18nT('mcp.title') }}</span>
+      <span class="title">{{ mcpPrefix }} {{ I18nT('mcp.title') }}</span>
     </div>
     <ServiceSwitch
       v-model="serviceRunning"
@@ -23,7 +23,10 @@
 <script lang="ts" setup>
   import ServiceSwitch from '@/components/Aside/ServiceSwitch.vue'
   import { I18nT } from '@lang/index'
+  import { communityMcpAsidePrefix } from '@shared/community-branding'
   import { AsideSetup } from './ASide'
+
+  const mcpPrefix = communityMcpAsidePrefix()
 
   const {
     showItem,
