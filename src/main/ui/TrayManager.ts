@@ -49,8 +49,14 @@ export default class TrayManager extends EventEmitter {
   constructor() {
     super()
     this.active = false
-    this.normalIcon = nativeImage.createFromPath(join(global.__static, '32x32.png'))
-    this.activeIcon = nativeImage.createFromPath(join(global.__static, '32x32_active.png'))
+    // The 32x32@1x/@2x pair is the shipped asset name; the previous unprefixed
+    // '32x32.png' never existed, so the tray image was empty. Community builds use
+    // their own mark, official builds keep the upstream one.
+    const trayIconDir = isCommunityBuild(app.getPath('exe'), process.env, app.isPackaged)
+      ? join(global.__static, 'envforge')
+      : global.__static
+    this.normalIcon = nativeImage.createFromPath(join(trayIconDir, '32x32@1x.png'))
+    this.activeIcon = nativeImage.createFromPath(join(trayIconDir, '32x32_active@1x.png'))
     const size = isWindows() ? 9 : 10
     this.stopIcon = nativeImage
       .createFromPath(join(__static, 'stop.png'))

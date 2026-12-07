@@ -2954,6 +2954,10 @@ body {
       background-size: 128px 128px;
       width: 128px;
       height: 128px;
+
+      &--envforge {
+        background-image: url('@/assets/envforge-256.png');
+      }
     }
     .engine-info {
       margin: 24px 35% 0 0;

@@ -18,6 +18,8 @@ const config: Configuration = {
   win: {
     ...productionConfig.win,
     artifactName,
+    // Community builds ship their own original mark, never the upstream icon.
+    icon: 'build/icons/envforge/envforge.ico',
     // Community builds are distributed unsigned until a separate signing policy exists.
     signExecutable: false,
     target: [
@@ -33,7 +35,12 @@ const config: Configuration = {
   },
   nsis: {
     ...productionConfig.nsis,
-    artifactName
+    artifactName,
+    installerIcon: 'build/icons/envforge/envforge.ico',
+    uninstallerIcon: 'build/icons/envforge/envforge.ico',
+    installerHeaderIcon: 'build/icons/envforge/envforge.ico',
+    installerSidebar: 'build/icons/envforge/installerSidebar.bmp',
+    installerHeader: 'build/icons/envforge/installerHeader.bmp'
   },
   portable: {
     ...productionConfig.portable,

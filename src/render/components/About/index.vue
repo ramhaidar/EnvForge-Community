@@ -9,7 +9,7 @@
     <div class="about-panel">
       <div class="app-info">
         <div class="flex justify-center">
-          <div class="app-icon" @click.stop="onIconClick"></div>
+          <div class="app-icon" :class="{ 'app-icon--envforge': community }" @click.stop="onIconClick"></div>
         </div>
         <p class="mt-5">
           EnvForge Community — based on FlyEnv; not endorsed by upstream.
@@ -38,6 +38,9 @@
   import { AsyncComponentShow } from '@/util/AsyncComponent'
   import { app } from '@/util/NodeFn'
   import IPC from '@/util/IPC'
+  import { isCommunityEdition } from '@shared/build-edition'
+
+  const community = isCommunityEdition()
 
   const version = ref('')
 
