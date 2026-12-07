@@ -187,7 +187,7 @@ class Redis extends Base {
         const confName = `redis-${v}.conf`
         const conf = join(global.Server.RedisDir!, confName)
         const appConfName = `pws-app-redis-${v}.conf`
-        const runConf = join(dirname(bin), appConfName)
+        const runConf = join(baseDir, appConfName)
         await copyFile(conf, runConf)
 
         const execArgs = [appConfName]
@@ -197,6 +197,7 @@ class Redis extends Base {
             version,
             pidPath: this.pidPath,
             baseDir,
+            cwd: baseDir,
             bin,
             execArgs,
             on
