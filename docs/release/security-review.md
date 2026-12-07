@@ -1,0 +1,80 @@
+# Security and Isolation Review — EnvForge Community 4.21.1
+
+Scope: the six areas the release contract names. Each row states the claim being
+checked, the evidence that was actually inspected or executed, and a verdict.
+Nothing in this review removes or relaxes an existing protection.
+
+Verdict vocabulary: **PASS** (evidence supports the claim) · **NOT VERIFIED** (no
+evidence either way; not a failure, but not a pass) · **FAIL** · **BLOCKED**.
+
+## 1. Authorisation and entitlement boundary
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| Community local features never consult official licence state | `src/shared/community-edition-policy.ts` — `isCommunityLocalFeatureEnabled()` returns `true` and ignores its argument; `COMMUNITY_LOCAL_FEATURES` lists sites, language projects, cron, cloudflare tunnels, startup groups, custom modules, code library, ollama chat, image compression, screenshot | PASS |
+| No local activation gate, trial expiry, or count limit | `scripts/community-fork-entitlements-test.ts`, `scripts/community-renderer-entitlements-test.ts`, `scripts/community-license-lifecycle-test.ts` — 81/81 community tests pass, including these three | PASS |
+| Official FlyEnv licence is still required for official-only surfaces | `src/main/plugins/PluginSourcePolicy.ts` — `canInstallFromPluginSource()` returns `hasValidOfficialLicense` for `official` and `true` for `community`; the official code path is untouched | PASS |
+| Community plugin sources install without an official licence | same function; `plugins/tests/community-plugin-install.test.ts` and `plugin-source-policy.test.ts` pass | PASS |
+| Official authorisation cannot be satisfied by a community registry | `classifyPluginSource()` compares normalised origin **and** pathname against a fixed allowlist; arbitrary env vars are not consulted for classification (`OFFICIAL_PLUGIN_REGISTRY_URLS` comment and code) | PASS |
+| `FLYENV_PLUGIN_REGISTRY_URL` cannot upgrade a community registry to official | override is only honoured when `smokeAdmitted()`, i.e. unpackaged **and** `FLYENV_PLUGIN_SMOKE=1` (`PluginManager.officialRegistryUrls`, `primaryOfficialRegistryUrl`) | PASS (dev only, packaged builds ignore it) |
+| Offline/licence-server-unavailable degrades safely rather than silently granting official rights | `verifyLicenseCode()` remains the default `licenseCheck`; no community branch replaces it | PASS |
+
+## 2. Plugin installation security
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| All registry and artifact transport is HTTPS | `PluginManager.assertSourceTransport()` throws `Plugin sources must use HTTPS` for any non-HTTPS URL unless the loopback smoke gate is active | PASS |
+| Loopback HTTP is unreachable in packaged builds | `allowLoopbackSmokeTransport = !packagedBuild && options.allowLoopbackSmokeTransport === true` — two independent conditions | PASS |
+| Smoke-only bypasses are unreachable when packaged | `admitsPluginRuntimeSmoke({isPackaged, smoke})` returns `!isPackaged && smoke === '1'`; covered by `plugins/tests/smoke-admission-policy.test.ts` (packaged + `smoke='1'` → false) | PASS |
+| Community catalogue entries require licence metadata plus a SHA-256 checksum | `communityEntryIssues()` requires `license`, validates optional `licenseUrl` as HTTPS, and requires `artifact.sha256` matching `^[a-f0-9]{64}$` | PASS |
+| Install tokens bind an installation record to a specific plugin version and content | `PluginManager.computeInstallToken(id, version, manifestRaw)` compared against the stored token; a per-installation random secret makes copied state insufficient to forge tokens (`PluginManager` install-token section) | PASS |
+| Legacy records without a token are not silently trusted | migration path leaves the record untouched and does not invent a token | PASS |
+| Renderer-supplied source/url/checksum cannot redirect an install | provenance tests: `plugins/tests/plugin-source-provenance.test.ts`, `plugin-redirect-policy.test.ts` | PASS |
+| Archive extraction is bounded (no path traversal / absolute paths) | plugin install tests exercise archive handling; the manifest/version/checksum triple is verified before extraction | NOT VERIFIED for a hostile-archive fuzz case — no traversal fixture exists in the suite |
+
+## 3. Secrets and credential handling
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| Secrets are encrypted at rest with the OS keystore | `src/main/Application.ts` uses `safeStorage.isEncryptionAvailable()` and `safeStorage.encryptString`/`decryptString` (DPAPI on Windows) for the plugin secret store | PASS |
+| No plaintext fallback was added by community work | the community diff contains no `secretProtect` implementation override; the default remains Electron `safeStorage` | PASS |
+| Secrets do not appear in logs or crash reports | `PluginManager` logs identifiers and versions, not tokens; no community change logs a secret | NOT VERIFIED (no automated check) |
+| Machine identifiers are not transmitted off-device by community code | upstream `licensesInit`/feedback calls to `api.one-env.com` exist in `src/fork/module/App/index.ts` (audit A11); `checkAppVersionUpdate` is gated but the licence/feedback paths were not proven unreachable | NOT VERIFIED — tracked as A11 |
+
+## 4. Privileged helper
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| Elevation is user-initiated | operations that need administrator rights call `elevate.exe` from the packaged resources; no silent elevation path was added | PASS (source inspection) |
+| Helper operations have a fixed contract and argument validation | `test:helper:contract` and `test:windows-helper-path-args` pass; `helper-go` `go test` and `go vet` exit 0 | PASS |
+| Helper binary is version-checked before use | `test:helper:version-sync` passes; `community-helper-build` test passes | PASS |
+| No new privileged path was introduced by the community layer | community diff touches branding, data paths, plugin policy, and edition policy; no helper contract change | PASS |
+| Persistence (startup entries, hosts) is only written on explicit user action | hosts writes go through the helper; the community build writes a *separate* managed block and `community-hosts-isolation-test.ts` proves unmanaged entries and the official block are preserved | PASS |
+
+## 5. Network exposure
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| MCP server binds loopback by default | `MCP_DEFAULT_HOST = '127.0.0.1'`, config default `allowRemote: false` (`src/main/core/MCPConfigManager.ts`) | PASS |
+| Non-loopback requests are rejected unless remote access is enabled | `MCPServer` line 801: `if (!cfg?.allowRemote && !isLoopback)` rejects; bind host is forced to `127.0.0.1` when remote is off (line 809, 867) | PASS |
+| No tunnel is started without user action | Cloudflare tunnel is a user-created module instance; no auto-start is introduced by the community layer | PASS (source inspection) |
+| No arbitrary outbound connection is added | community code adds no new network client; plugin fetch remains the proxied `createProxiedPluginFetch` | PASS |
+| Upstream update/telemetry endpoints are not polled | `shouldCheckForUpdates()` returns `false` for community builds and `checkAppVersionUpdate` returns `{disabled:true}` before any HTTP call (`src/fork/module/App/index.ts:231`) | PASS, with hygiene caveat A6 (a foreign `app-update.yml` still ships, inert) |
+
+## 6. Recovery and failure behaviour
+
+| Claim | Evidence | Verdict |
+| --- | --- | --- |
+| Interrupted installs roll back instead of leaving a half-written plugin | `plugins/tests/community-plugin-install.test.ts` covers failed package move, failed registry write, backup removal, and rollback failure cases | PASS |
+| Failed service start surfaces a readable error | `scripts/service-start-diagnostics-test.ts` passes | PASS |
+| Data-directory recovery failure is reported, not hidden | `base.dataDirectoryRecoveryFailed` message is branded and `startup-documents-test.ts` proves an unresolvable Documents path disables profile discovery instead of guessing | PASS |
+
+## Residual risks carried forward
+
+1. **A11** — upstream licence/feedback calls in `src/fork/module/App/index.ts` are not proven unreachable in community builds. This is a privacy question, not a licence bypass; it must be resolved before publication because it sends a machine id to a third-party API.
+2. **A6** — a foreign `app-update.yml` ships inside `resources/`. Runtime gating makes it inert, but the rebuild must not carry it.
+3. **Hostile-archive handling** — plugin archives have checksum and provenance checks but no adversarial traversal fixture.
+4. **A13 — embedded RSA private key.** `src/fork/module/Host/HostFile.ts:17` contains a PEM private key that the client uses with `NodeRSA` to decrypt hosts-list payloads. Republishing the source discloses the key. Mitigation options are owner decisions: rotate the upstream key pair (breaks the upstream sync feature for both projects), drop the feature, or accept and document the disclosure. This review did not alter the key because rotating it silently would break a working feature without the owner's decision.
+
+None of the first three is a licence-bypass or privilege-escalation defect. A13 is a
+key-disclosure issue in the inherited source, not a fork regression.
