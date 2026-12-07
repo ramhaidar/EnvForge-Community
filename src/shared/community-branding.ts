@@ -15,8 +15,23 @@ export function defaultTestHostPrefix(community = isCommunityEdition()): string 
   return community ? 'envforge' : 'flyenv'
 }
 
-function replaceBrandWord(value: string, replacement: string): string {
-  return value.replace(/FlyEnv/g, replacement)
+function replaceBrandWord(
+  value: string,
+  replacement: string,
+  pattern: RegExp = /FlyEnv/g
+): string {
+  return value.replace(pattern, replacement)
+}
+
+function getNestedObject(obj: Record<string, any>, path: string[]): Record<string, any> | null {
+  let cursor: any = obj
+  for (const key of path) {
+    if (!cursor || typeof cursor[key] !== 'object' || cursor[key] === null) {
+      return null
+    }
+    cursor = cursor[key]
+  }
+  return cursor
 }
 
 function replaceNestedString(
@@ -24,21 +39,37 @@ function replaceNestedString(
   path: string[],
   transform: (value: string) => string
 ): void {
-  let cursor: any = obj
-  for (let i = 0; i < path.length - 1; i++) {
-    const key = path[i]
-    if (!cursor || typeof cursor[key] !== 'object' || cursor[key] === null) {
-      return
-    }
-    cursor = cursor[key]
-  }
+  const parent = getNestedObject(obj, path.slice(0, -1))
   const leaf = path[path.length - 1]
-  if (cursor && typeof cursor[leaf] === 'string') {
-    cursor[leaf] = transform(cursor[leaf])
+  if (parent && typeof parent[leaf] === 'string') {
+    parent[leaf] = transform(parent[leaf])
   }
 }
 
-const COMMUNITY_BRANDED_PATHS: Array<{ path: string[]; replacement: string }> = [
+function replaceObjectLeafStrings(
+  obj: Record<string, any>,
+  path: string[],
+  transform: (value: string) => string
+): void {
+  const target = getNestedObject(obj, path)
+  if (!target) {
+    return
+  }
+  for (const key of Object.keys(target)) {
+    if (typeof target[key] === 'string') {
+      target[key] = transform(target[key])
+    }
+  }
+}
+
+interface CommunityBrandedPath {
+  path: string[]
+  replacement: string
+  pattern?: RegExp
+  wildcardLeaves?: boolean
+}
+
+const COMMUNITY_BRANDED_PATHS: CommunityBrandedPath[] = [
   { path: ['aside', 'appExit'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['menu', 'app'], replacement: COMMUNITY_BRAND_NAME },
   { path: ['menu', 'hide'], replacement: COMMUNITY_BRAND_NAME },
@@ -73,9 +104,13 @@ export function applyCommunityBrandingToMessages<T extends Record<string, any>>(
     return messages
   }
   for (const entry of COMMUNITY_BRANDED_PATHS) {
-    replaceNestedString(messages, entry.path, (value) =>
-      replaceBrandWord(value, entry.replacement)
-    )
+    const transform = (value: string) =>
+      replaceBrandWord(value, entry.replacement, entry.pattern)
+    if (entry.wildcardLeaves) {
+      replaceObjectLeafStrings(messages, entry.path, transform)
+    } else {
+      replaceNestedString(messages, entry.path, transform)
+    }
   }
   return messages
 }
