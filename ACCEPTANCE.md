@@ -16,6 +16,8 @@
 | W4 | Native Redis module config/start/PING/stop/PID/log verification without Docker |
 | W5 | Effective community runtime/plugin paths recorded; concurrent official test only marked passed if both actually run safely |
 | W6 | Final build artifact and helper hashes recomputed; final regression commands and exit codes recorded |
+| W7 | Portable Windows x64 build (`PORTABLE_EXECUTABLE_DIR`) stores userData/runtime/plugins beside portable exe and survives relocation |
+| W8 | Redis Windows process ownership rejects Laragon/official/standalone Redis instances sharing `redis-server.exe` |
 | L1 | Public release remains blocked pending license/branding/third-party notices and distribution review |
 
 Report each as PASS, FAIL, NOT RUN or BLOCKED. For private use, prioritize S1–S8 and W1–W4; W5 concurrent portion may remain explicitly unverified when no official binary is available. No code commits without permission. No change to official license checks, dependency versions or yarn.lock.

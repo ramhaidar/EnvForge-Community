@@ -5,13 +5,16 @@
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Local Electron preflight resolved `D:\GitHub\FlyEnv\node_modules\electron\index.js` (`v39.8.10`) and `node_modules\electron\dist\electron.exe`.
 - `corepack yarn plugin:runtime-smoke`: exit 0 in 29.87s. All 23 checkpoints passed (`install`, `relaunch`, `renderer-route`, `fork-version-scan`, `start-stop`, `version-list`, `update`, `hot-fork-update`, `disable`, `hot-disable`, `poison-brew-module`, `re-enable`, `hot-reenable`, `hot-reenable-version-list`, `hot-reenable-installed-list`, `uninstall`, `hot-uninstall`, `pending-cleanup`, `runtime-data-preserved`, `dedicated-write`, `dedicated-update`, `dedicated-disable-reenable`, `dedicated-uninstall-data-preserved`) with authoritative atomic JSON `storagePaths` verified in both `install` and `verify` phases.
-- `corepack yarn build:win:community`: exit 0 in 185.59s (`Unsigned Windows community build completed in 178 s`).
+- `corepack yarn build:win:community`: exit 0 in 177.71s (`Unsigned Windows community build completed in 171 s`, building both `nsis` and `portable` x64 targets; separate `build:win:community:nsis` and `build:win:community:portable` scripts also available).
 - Final artifact sizes & SHA-256 (`Get-FileHash -Algorithm SHA256`):
-  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `47298F3E169634B6474B41285660852D01E3D204109C6E6CDFD20D86D3A30E05`
-  - `release-community/win-unpacked/resources/helper/flyenv-helper.exe`: 4,242,944 bytes, `47298F3E169634B6474B41285660852D01E3D204109C6E6CDFD20D86D3A30E05`
-  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `46BBA7CF940262EB2E8ACD519DA3C460CFFF0B41534FD99B49AC1AAF512C9333`
-  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,447,180 bytes, `6308400275B30EBAB761B7254ED1BBE074D6AB1A4F99DBBB095AE949F38509FC`
-- Packaged launch verification (`EnvForge.exe`, PID `3012`, test env vars cleared): `HAS_EXITED=False` after 8s, `MainWindowHandle=199666`, `MainWindowTitle=EnvForge Community`, `%APPDATA%\EnvForge-Community\logs\main.log` written, `D:\GitHub\FlyEnv\release-community\EnvForge-Community-Data` created, `%APPDATA%\FlyEnv` absent (`False`).
+  - `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe`: 4,242,944 bytes, `05D3FA5DF1893589F40475F84D9486414508DC7AB61C7B70C54D296E47FE5B20`
+  - `release-community/win-unpacked/resources/helper/flyenv-helper.exe`: 4,242,944 bytes, `05D3FA5DF1893589F40475F84D9486414508DC7AB61C7B70C54D296E47FE5B20`
+  - `release-community/win-unpacked/EnvForge.exe`: 210,969,088 bytes, `B263B3ABCBC837CAC5FE09F45D12A6956B67283E85F7CD17BF49A0F862D29F32`
+  - `release-community/EnvForge-Community-Setup-4.21.1.exe`: 155,448,364 bytes, `A6C63330C2F4E3311811B7D3D9FC1BA4714E71AAEFEAE64593BF61A53EC38F3C`
+  - `release-community/EnvForge-Community-Portable-4.21.1.exe`: 155,142,589 bytes, `9BF5822F04852BBC1018C1296E8C676061E9E5E3AC03A54FBFA8C1336B89AD95`
+- Portable launch & relocation verification (`EnvForge-Community-Portable-4.21.1.exe` in `locA` -> `locB`):
+  - `locA`: `PID 15884`, `MainWindowTitle=EnvForge Community`, `locA\EnvForge-Community-Data` created (`app,server,plugins,logs,user.json,mcp.json,...`), `%APPDATA%\EnvForge-Community\logs\main.log` unchanged (`APPDATA_LOG_UNCHANGED=True`).
+  - `locB` (after moving `locA` to `locB`): `PID 18808`, `MainWindowTitle=EnvForge Community`, `locB\EnvForge-Community-Data\logs\main.log` grew (`128 -> 256` bytes), `user.json` and `server/` present.
 
 ## Historical: Clean helper build (2026-12-06)
 

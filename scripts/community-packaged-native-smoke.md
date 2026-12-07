@@ -5,14 +5,14 @@
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Docker: unavailable (`Get-Command docker` found no command).
 - Native Redis binary: `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (present).
-- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `46BBA7CF940262EB2E8ACD519DA3C460CFFF0B41534FD99B49AC1AAF512C9333`).
+- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `B263B3ABCBC837CAC5FE09F45D12A6956B67283E85F7CD17BF49A0F862D29F32`) and portable `D:\GitHub\FlyEnv\release-community\EnvForge-Community-Portable-4.21.1.exe` (155,142,589 bytes, SHA-256 `9BF5822F04852BBC1018C1296E8C676061E9E5E3AC03A54FBFA8C1336B89AD95`).
 - Unpacked native modules present in `release-community/win-unpacked/resources/app.asar.unpacked/node_modules`: `@img`, `7zip-bin`, `clipboardy`, `fs-native-extensions`, `node-pty`, `sharp`.
 
 ### Packaged integration checks (2026-12-07)
 
 | Check | Result | Evidence |
 |---|---|---|
-| Launch packaged community app | PASS | Launched `release-community/win-unpacked/EnvForge.exe` (PID `3012`) with test env vars cleared; after 8s `HAS_EXITED=False`, `MainWindowHandle=199666`, `MainWindowTitle=EnvForge Community`, `%APPDATA%\EnvForge-Community\logs\main.log` created. |
+| Launch packaged community app | PASS | Launched `EnvForge-Community-Portable-4.21.1.exe` in `locA` (PID `15884`) and relocated to `locB` (PID `18808`): `MainWindowTitle=EnvForge Community`, `EnvForge-Community-Data` created/persisted beside portable exe, `%APPDATA%\EnvForge-Community\logs\main.log` unchanged. |
 | Full plugin runtime smoke (`yarn plugin:runtime-smoke`) | PASS | Exit 0 (29.87s); all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify`. |
 | node-pty terminal, command output and close | NOT RUN | `node-pty` unpacked module present; interactive packaged UI terminal execution (`echo ENVFORGE_PTY_OK`) requires owner desktop interaction. |
 | Sharp fixture compression and output validity | NOT RUN | `sharp` unpacked module present; interactive packaged UI/Fork image compression requires owner desktop interaction. |
