@@ -146,30 +146,40 @@ export function reconcileRelocatedRedisConfig(
     redisDir: string
     major: string
     previousMetadata?: RedisManagedPathsMetadata
+    legacyDefaultContent?: string
+    knownPreviousRedisDirs?: string[]
   }
 ): { content: string; changed: boolean; metadata: RedisManagedPathsMetadata } {
   const current = buildRedisManagedPathsMetadata(options.redisDir, options.major)
-  const prev = options.previousMetadata
+  const establishedOwners: RedisManagedPathsMetadata[] = []
 
-  const isLegacyEditionManagedPath = (lowerValue: string, leaf: string): boolean =>
-    lowerValue.endsWith(`/envforge-community-data/server/redis/${leaf.toLowerCase()}`) ||
-    lowerValue.endsWith(`/flyenv-data/server/redis/${leaf.toLowerCase()}`)
+  const validatedPrev = options.previousMetadata
+    ? validateRedisManagedPathsMetadata(options.previousMetadata, options.major)
+    : undefined
+  if (validatedPrev) {
+    establishedOwners.push(validatedPrev)
+  } else if (options.legacyDefaultContent) {
+    const legacyOwner = extractLegacyManagedPathsFromDefaultConf(
+      options.legacyDefaultContent,
+      options.major
+    )
+    if (legacyOwner) establishedOwners.push(legacyOwner)
+  }
+
+  for (const knownDir of options.knownPreviousRedisDirs ?? []) {
+    if (knownDir.trim()) {
+      establishedOwners.push(buildRedisManagedPathsMetadata(knownDir, options.major))
+    }
+  }
 
   const isOwnedDirectivePath = (
     directive: 'pidfile' | 'logfile' | 'dir',
     normalizedValue: string
   ): boolean => {
     const lowerValue = normalizedValue.toLowerCase()
-    if (prev) {
-      return lowerValue === toUnixPath(prev[directive]).toLowerCase()
-    }
-    const leaf =
-      directive === 'pidfile'
-        ? 'redis.pid'
-        : directive === 'logfile'
-          ? `redis-${options.major}.log`
-          : `db-${options.major}`
-    return isLegacyEditionManagedPath(lowerValue, leaf)
+    return establishedOwners.some(
+      (owner) => lowerValue === toUnixPath(owner[directive]).toLowerCase()
+    )
   }
 
   const lineBreak = content.includes('\r\n') ? '\r\n' : '\n'

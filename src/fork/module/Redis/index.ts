@@ -130,11 +130,17 @@ class Redis extends Base {
         })
       } else {
         const existing = await readFile(confFile, 'utf-8')
+        const defaultFile = join(global.Server.RedisDir!, `redis-${v}-default.conf`)
         const previousMetadata = readRedisManagedPathsMetadata(global.Server.RedisDir!, v)
+        const legacyDefaultContent =
+          !previousMetadata && existsSync(defaultFile)
+            ? await readFile(defaultFile, 'utf-8')
+            : undefined
         const reconciled = reconcileRelocatedRedisConfig(existing, {
           redisDir: global.Server.RedisDir!,
           major: v,
-          previousMetadata
+          previousMetadata,
+          legacyDefaultContent
         })
         if (reconciled.changed) {
           await mkdirp(dbDir)
