@@ -67,7 +67,7 @@
   "versionError": "Preluarea versiunii a eșuat",
   "versionErrorTips": "Versiunea a fost instalată, dar există o eroare care o împiedică să ruleze, această problemă se datorează în principal lipsei dependențelor software sau versiunii incorecte de dependență; încearcă să pornești comanda \"brew update && brew upgrade\" pentru a o repara",
   "fileBigErr": "Fişierul este prea mare, vă rugăm să selectaţi fişierul corect de configurare",
-  "hostParseErr": "Site-ul nu a putut fi încărcat, datele originale ale site-ului au fost salvate în host.back.json, vă rugăm să verificați și să reparați fișierul din dosarul deschis",
+  "hostParseErr": "Site-ul nu a putut fi încărcat, datele originale ale site-ului au fost salvate în host.recovery-*.json, vă rugăm să verificați și să reparați fișierul din dosarul deschis",
   "export": "Exportă",
   "import": "Importă",
   "autoUpdate": "Actualizare automată",

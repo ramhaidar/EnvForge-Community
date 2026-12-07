@@ -112,7 +112,7 @@ the state of the release candidate, not a new version number.
   decrypted it with the neighbouring public key, so it provided neither confidentiality
   nor authenticity. `host.json` is now versioned plain JSON with a SHA-256 checksum;
   a file this build cannot read (legacy encrypted, tampered, unknown version) is
-  preserved as `host.back.json` with an actionable error instead of being lost.
+  preserved as a `host.recovery-*.json` copy with an actionable error instead of being lost.
   Legacy encrypted site lists are not readable: see `docs/release/known-issues.md` (K13).
 - Community builds no longer post feedback to `api.one-env.com`. The renderer writes the
   report to `Downloads/envforge-feedback-<timestamp>.txt`, shows the exact path, reveals

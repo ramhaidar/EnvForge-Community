@@ -67,7 +67,7 @@
   "versionError": "Falha ao obter a versão",
   "versionErrorTips": "A versão está instalada, mas há um erro que impede sua execução. Isso geralmente ocorre devido a dependências de software ausentes ou versões incorretas. Tente executar o comando \"brew update && brew upgrade\" para corrigir.",
   "fileBigErr": "O arquivo é muito grande, por favor, selecione o arquivo de configuração correto.",
-  "hostParseErr": "Falha ao carregar o site. Os dados do site original foram copiados para host.back.json. Por favor, verifique e repare o arquivo na pasta aberta.",
+  "hostParseErr": "Falha ao carregar o site. Os dados do site original foram copiados para host.recovery-*.json. Por favor, verifique e repare o arquivo na pasta aberta.",
   "export": "Exportar",
   "import": "Importar",
   "autoUpdate": "Atualização automática",

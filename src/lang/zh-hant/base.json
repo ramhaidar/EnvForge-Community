@@ -67,7 +67,7 @@
   "versionError": "版本取得失敗",
   "versionErrorTips": "版本已安裝，但是有錯誤導致無法執行，此問題多為軟體依賴項缺失或依賴項版本不正確，可嘗試執行命令「brew update && brew upgrade」修復",
   "fileBigErr": "檔案過大，請選擇正確的設定檔",
-  "hostParseErr": "站台載入失敗，原站台資料已備份至 host.back.json，請在開啟的資料夾中檢視修復檔案",
+  "hostParseErr": "站台載入失敗，原站台資料已備份至 host.recovery-*.json，請在開啟的資料夾中檢視修復檔案",
   "export": "匯出",
   "import": "匯入",
   "autoUpdate": "自動更新",

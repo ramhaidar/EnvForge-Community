@@ -68,7 +68,7 @@
   "versionError": "Verzió lekérése sikertelen",
   "versionErrorTips": "A verzió telepítve van, de egy hiba miatt nem futtatható. Ezt többnyire hiányzó szoftverfüggőségek vagy hibás függőségverzió okozza. Próbálja futtatni a \"brew update && brew upgrade\" parancsot a javításhoz.",
   "fileBigErr": "A fájl túl nagy, válassza ki a megfelelő konfigurációs fájlt",
-  "hostParseErr": "A webhely betöltése sikertelen, az eredeti webhelyadatokról biztonsági mentés készült host.back.json néven. Ellenőrizze és javítsa a megnyitott mappában lévő fájlt.",
+  "hostParseErr": "A webhely betöltése sikertelen, az eredeti webhelyadatokról biztonsági mentés készült host.recovery-*.json néven. Ellenőrizze és javítsa a megnyitott mappában lévő fájlt.",
   "export": "Exportálás",
   "import": "Importálás",
   "autoUpdate": "Automatikus frissítés",

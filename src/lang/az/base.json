@@ -67,7 +67,7 @@
   "versionError": "Versiya alına bilmədi",
   "versionErrorTips": "Versiya yükləndi, lakin işləməsinə mane olan bir xəta var. Adətən çatışmayan asılılıqlardan və ya səhv versiyalardan qaynaqlanır. \"brew update && brew upgrade\" əmrləri ilə düzəltməyə cəhd edin.",
   "fileBigErr": "Fayl çox böyükdür, zəhmət olmasa düzgün konfiqurasiya faylını seçin",
-  "hostParseErr": "Sayt yüklənə bilmədi, orijinal sayt məlumatı host.back.json kimi ehtiyat nüsxəyə alındı. Açılan qovluqda faylı yoxlayın və düzəldin.",
+  "hostParseErr": "Sayt yüklənə bilmədi, orijinal sayt məlumatı host.recovery-*.json kimi ehtiyat nüsxəyə alındı. Açılan qovluqda faylı yoxlayın və düzəldin.",
   "export": "Çölə ixrac et",
   "import": "Daxilə idxal et",
   "autoUpdate": "Avtomatik Yeniləmə",

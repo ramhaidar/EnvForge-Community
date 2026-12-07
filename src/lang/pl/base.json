@@ -67,7 +67,7 @@
   "versionError": "Pobieranie wersji nie powiodło się",
   "versionErrorTips": "Wersja została zainstalowana, ale wystąpił błąd, który uniemożliwia jej uruchomienie, ten problem jest spowodowany brakiem zależności oprogramowania lub nieprawidłową wersją zależności, spróbuj uruchomić polecenie \"brew update && brew upgrade\" aby naprawić",
   "fileBigErr": "Plik jest zbyt duży, proszę wybrać poprawny plik konfiguracyjny",
-  "hostParseErr": "Nie udało się załadować, oryginalne dane witryny zostały skopiowane do host.back.json, sprawdź i napraw plik w otwartym folderze",
+  "hostParseErr": "Nie udało się załadować, oryginalne dane witryny zostały skopiowane do host.recovery-*.json, sprawdź i napraw plik w otwartym folderze",
   "export": "Eksportuj",
   "import": "Importuj",
   "autoUpdate": "Automatyczna aktualizacja",

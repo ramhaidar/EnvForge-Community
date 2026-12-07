@@ -67,7 +67,7 @@
   "versionError": "Sürüm alınamadı",
   "versionErrorTips": "Sürüm yüklendi ancak çalıştırılamamasına neden olan bir hata var. Genellikle eksik bağımlılıklardan veya hatalı sürümlerden kaynaklanır. \"brew update && brew upgrade\" komutlarıyla düzeltmeyi deneyin",
   "fileBigErr": "Dosya çok büyük, lütfen doğru yapılandırma dosyasını seçin",
-  "hostParseErr": "Site yüklenemedi, orijinal site verisi host.back.json olarak yedeklendi. Lütfen açılan klasörde dosyayı kontrol edin ve düzeltin",
+  "hostParseErr": "Site yüklenemedi, orijinal site verisi host.recovery-*.json olarak yedeklendi. Lütfen açılan klasörde dosyayı kontrol edin ve düzeltin",
   "export": "Dışa Aktar",
   "import": "İçe Aktar",
   "autoUpdate": "Otomatik Güncelleme",

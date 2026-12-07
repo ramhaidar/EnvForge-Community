@@ -67,7 +67,7 @@
   "versionError": "버전 가져오기 실패",
   "versionErrorTips": "버전은 설치되었지만 실행할 수 없는 오류가 있습니다. 주로 필요한 소프트웨어 의존성이 없거나 잘못된 버전 때문입니다. 문제 해결을 위해 \"brew update && brew upgrade\" 명령을 실행해 보세요",
   "fileBigErr": "파일이 너무 큽니다. 올바른 구성 파일을 선택하세요",
-  "hostParseErr": "사이트를 불러오지 못했습니다. 원본 사이트 데이터는 host.back.json으로 백업되었습니다. 열린 폴더에서 파일을 확인하고 복구하세요",
+  "hostParseErr": "사이트를 불러오지 못했습니다. 원본 사이트 데이터는 host.recovery-*.json으로 백업되었습니다. 열린 폴더에서 파일을 확인하고 복구하세요",
   "export": "내보내기",
   "import": "가져오기",
   "autoUpdate": "자동 업데이트",

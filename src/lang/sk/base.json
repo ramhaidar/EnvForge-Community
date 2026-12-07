@@ -67,7 +67,7 @@
   "versionError": "Získanie verzie zlyhalo",
   "versionErrorTips": "Verzia je nainštalovaná, ale chyba bráni jej spusteniu. Problém je väčšinou spôsobený chýbajúcimi závislosťami softvéru alebo nesprávnou verziou závislosti. Skúste spustiť príkaz „brew update && brew upgrade“ na jeho opravu",
   "fileBigErr": "Súbor je príliš veľký, vyberte správny konfiguračný súbor",
-  "hostParseErr": "Web sa nepodarilo načítať. Pôvodné údaje webu boli zálohované do súboru host.back.json. Skontrolujte a opravte súbor v otvorenom priečinku",
+  "hostParseErr": "Web sa nepodarilo načítať. Pôvodné údaje webu boli zálohované do súboru host.recovery-*.json. Skontrolujte a opravte súbor v otvorenom priečinku",
   "export": "Exportovať",
   "import": "Importovať",
   "autoUpdate": "Automatická aktualizácia",

@@ -67,7 +67,7 @@
   "versionError": "Načítání verze se nezdařilo",
   "versionErrorTips": "Verze byla nainstalována, ale existuje chyba, která zabraňuje jejímu spuštění, tento problém je v podstatě způsoben chybějící závislostí softwaru nebo nesprávnou verzí závislosti, zkuste spustit příkaz \"brew update && brew upgrade\" pro opravu",
   "fileBigErr": "Soubor je příliš velký, vyberte prosím správný konfigurační soubor",
-  "hostParseErr": "Web se nepodařilo načíst, původní data webu byla zálohována do host.back.json, zkontrolujte a opravte soubor v otevřené složce",
+  "hostParseErr": "Web se nepodařilo načíst, původní data webu byla zálohována do host.recovery-*.json, zkontrolujte a opravte soubor v otevřené složce",
   "export": "Exportovat",
   "import": "Importovat",
   "autoUpdate": "Automatická aktualizace",

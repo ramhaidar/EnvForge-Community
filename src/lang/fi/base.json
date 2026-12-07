@@ -67,7 +67,7 @@
   "versionError": "Version haku epäonnistui",
   "versionErrorTips": "Versio on asennettu, mutta on virhe, joka estää sen käynnistämisen, tämä ongelma johtuu pohjimmiltaan puuttuvista ohjelmistoriippuvuuksista tai virheellisestä riippuvuusversiosta, yritä suorittaa komento \"hae päivitys && hae päivitys\" korjataksesi sen",
   "fileBigErr": "Tiedosto on liian suuri, valitse oikea asetustiedosto",
-  "hostParseErr": "Sivuston lataaminen epäonnistui, alkuperäiset sivuston tiedot on varmuuskopioitu host.back.json, tarkista ja korjaa tiedosto avatussa kansiossa",
+  "hostParseErr": "Sivuston lataaminen epäonnistui, alkuperäiset sivuston tiedot on varmuuskopioitu host.recovery-*.json, tarkista ja korjaa tiedosto avatussa kansiossa",
   "export": "Vie",
   "import": "Tuo",
   "autoUpdate": "Automaattinen Päivitys",

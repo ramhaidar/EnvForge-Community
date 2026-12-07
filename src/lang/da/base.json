@@ -67,7 +67,7 @@
   "versionError": "Hentning af version mislykkedes",
   "versionErrorTips": "Versionen er blevet installeret, men der er en fejl, der forhindrer den i at køre, dette problem skyldes dybest set manglende software afhængigheder eller forkert afhængighed version, prøv at køre kommandoen \"bryg opdatering & & bryg- opgradering\" for at rette den",
   "fileBigErr": "Filen er for stor, vælg venligst den korrekte konfigurationsfil",
-  "hostParseErr": "Webstedet mislykkedes at indlæse, den oprindelige site data er blevet sikkerhedskopieret til host.back.json, skal du kontrollere og reparere filen i den åbnede mappe",
+  "hostParseErr": "Webstedet mislykkedes at indlæse, den oprindelige site data er blevet sikkerhedskopieret til host.recovery-*.json, skal du kontrollere og reparere filen i den åbnede mappe",
   "export": "Eksporter",
   "import": "Importer",
   "autoUpdate": "Automatisk Opdatering",

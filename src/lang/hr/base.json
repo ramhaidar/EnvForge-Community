@@ -67,7 +67,7 @@
   "versionError": "Dohvaćanje verzije nije uspjelo",
   "versionErrorTips": "Verzija je instalirana, ali postoji greška koja sprječava njeno pokretanje, ovaj problem je osnovno zbog nedostajućih softverskih zavisnosti ili pogrešne verzije zavisnosti, pokušajte pokrenuti naredbu \"brew update && brew upgrade\" za popravak",
   "fileBigErr": "Datoteka je prevelika, molimo odaberite ispravni konfiguracijski fajl",
-  "hostParseErr": "Stranica nije uspjela učitati, originalni podaci stranice su pohranjeni kao backup u host.back.json, molimo provjerite i popravite datoteku u otvorenim mapi",
+  "hostParseErr": "Stranica nije uspjela učitati, originalni podaci stranice su pohranjeni kao backup u host.recovery-*.json, molimo provjerite i popravite datoteku u otvorenim mapi",
   "export": "Izvezi",
   "import": "Uvezi",
   "autoUpdate": "Automatsko Ažuriranje",

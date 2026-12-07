@@ -67,7 +67,7 @@
   "versionError": "Versionsabruf fehlgeschlagen",
   "versionErrorTips": "Die Version wurde installiert, aber es gibt einen Fehler, der verhindert, dass sie ausgeführt wird dieses Problem ist im Wesentlichen auf fehlende Software-Abhängigkeiten oder fehlerhafte Abhängigkeitsversion zurückzuführen versuchen Sie den Befehl \"brew update && brew upgrade\" auszuführen, um es zu beheben",
   "fileBigErr": "Die Datei ist zu groß, bitte wählen Sie die richtige Konfigurationsdatei",
-  "hostParseErr": "Die Seite konnte nicht geladen werden, die ursprünglichen Website-Daten wurden auf host.back.json gesichert, bitte überprüfen und reparieren Sie die Datei im geöffneten Ordner",
+  "hostParseErr": "Die Seite konnte nicht geladen werden, die ursprünglichen Website-Daten wurden auf host.recovery-*.json gesichert, bitte überprüfen und reparieren Sie die Datei im geöffneten Ordner",
   "export": "Exportieren",
   "import": "Importieren",
   "autoUpdate": "Auto-Update",

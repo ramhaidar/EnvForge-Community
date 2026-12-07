@@ -67,7 +67,7 @@
   "versionError": "Versie ophalen mislukt",
   "versionErrorTips": "De versie is geïnstalleerd, maar er is een fout waardoor het niet kan werken, dit probleem is hoofdzakelijk te wijten aan ontbrekende softwareafhankelijkheden of een onjuiste afhankelijkheidsversie, probeer de opdracht \"brew update && brew upgrade\" uit te voeren om het op te lossen",
   "fileBigErr": "Het bestand is te groot, kies het juiste configuratiebestand",
-  "hostParseErr": "Het laden van de site is mislukt, de originele site-data is gebackupped naar host.back.json, controleer en repareer het bestand in de geopende map",
+  "hostParseErr": "Het laden van de site is mislukt, de originele site-data is gebackupped naar host.recovery-*.json, controleer en repareer het bestand in de geopende map",
   "export": "Exporteren",
   "import": "Importeren",
   "autoUpdate": "Automatisch bijwerken",

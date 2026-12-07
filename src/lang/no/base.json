@@ -67,7 +67,7 @@
   "versionError": "Versjonshenting mislyktes",
   "versionErrorTips": "Versjonen er installert, men det er en feil som hindrer at den kjører, dette problemet skyldes i utgangspunktet manglende programvareavhengighet eller feilaktig avhengighetsversjon, prøv å kjøre kommandoen \"bryw update && brew upgrade\" for å fikse det",
   "fileBigErr": "Filen er for stor, velg riktig konfigurasjonsfil",
-  "hostParseErr": "Lasting av nettstedet mislyktes, det opprinnelige nettstedsdataene har blitt sikkerhetskopiert til host.back.json, vennligst sjekk og reparér filen i åpen mappe",
+  "hostParseErr": "Lasting av nettstedet mislyktes, det opprinnelige nettstedsdataene har blitt sikkerhetskopiert til host.recovery-*.json, vennligst sjekk og reparér filen i åpen mappe",
   "export": "Eksporter",
   "import": "Importer",
   "autoUpdate": "Automatisk oppdatering",

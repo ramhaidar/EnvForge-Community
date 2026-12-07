@@ -67,7 +67,7 @@
   "versionError": "Error al obtener la versión",
   "versionErrorTips": "La versión fue instalada, pero hay un error que impide su ejecución, básicamente por dependencias faltantes o versión incorrecta de dependencias, intenta ejecutar \"brew update && brew upgrade\" para solucionarlo",
   "fileBigErr": "El archivo es demasiado grande, selecciona el archivo de configuración correcto",
-  "hostParseErr": "El sitio no pudo cargarse, los datos originales se respaldaron en host.back.json, revisa y repara el archivo en la carpeta abierta",
+  "hostParseErr": "El sitio no pudo cargarse, los datos originales se respaldaron en host.recovery-*.json, revisa y repara el archivo en la carpeta abierta",
   "export": "Exportar",
   "import": "Importar",
   "autoUpdate": "Actualización Automática",

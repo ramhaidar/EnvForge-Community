@@ -67,7 +67,7 @@
   "versionError": "Lấy phiên bản thất bại",
   "versionErrorTips": "Phiên bản đã được cài đặt, nhưng có lỗi khiến nó không thể chạy. Vấn đề này chủ yếu là do thiếu phần mềm phụ thuộc hoặc phiên bản phụ thuộc không đúng. Hãy thử chạy lệnh \"brew update && brew upgrade\" để sửa lỗi",
   "fileBigErr": "Tệp quá lớn, vui lòng chọn đúng tệp cấu hình",
-  "hostParseErr": "Tải trang web thất bại, dữ liệu trang web gốc đã được sao lưu vào host.back.json. Vui lòng kiểm tra và sửa chữa tệp trong thư mục vừa mở",
+  "hostParseErr": "Tải trang web thất bại, dữ liệu trang web gốc đã được sao lưu vào host.recovery-*.json. Vui lòng kiểm tra và sửa chữa tệp trong thư mục vừa mở",
   "export": "Xuất",
   "import": "Nhập",
   "autoUpdate": "Tự động cập nhật",

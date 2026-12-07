@@ -67,7 +67,7 @@
   "versionError": "Recupero versione fallito",
   "versionErrorTips": "La versione è installata, ma presenta errori all'avvio. Di solito è causato da dipendenze mancanti o versioni errate. Prova il comando \"brew update && brew upgrade\" per risolvere.",
   "fileBigErr": "Il file è troppo grande. Seleziona un file di configurazione corretto.",
-  "hostParseErr": "Errore nel caricamento del sito. I dati originali sono stati salvati in host.back.json. Controlla e correggi il file nella cartella aperta.",
+  "hostParseErr": "Errore nel caricamento del sito. I dati originali sono stati salvati in host.recovery-*.json. Controlla e correggi il file nella cartella aperta.",
   "export": "Esporta",
   "import": "Importa",
   "autoUpdate": "Aggiornamento automatico",
