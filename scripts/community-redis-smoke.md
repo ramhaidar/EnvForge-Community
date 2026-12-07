@@ -1,6 +1,11 @@
 # Community native Redis smoke verification
 
-## Task 4/5 module integration status (2026-12-06)
+## Latest module integration status (2026-12-07)
+
+- Packaged `EnvForge.exe` launches cleanly with main window ready (`PID 17476`, `MainWindowHandle=591802`), and native Redis 7.4.0 is present at `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (Docker unavailable).
+- Interactive packaged UI/Fork Redis module lifecycle (`initConfig`, `_startServer`, `redis-cli -h 127.0.0.1 -p <port> PING` -> `PONG`, `_stopService`, owned PID/port/logs) remains **NOT RUN** pending interactive desktop UI steps by the owner.
+
+## Historical: Task 4/5 module integration status (2026-12-06)
 
 Packaged-app launch attempt (no test overrides) ended with process exit 1 after PID 23696 was tree-cleaned. Consequently no actual packaged Redis module init/start/PING/stop was performed. Docker remains unavailable. This does not change the direct-binary process-level result below; module integration remains NOT RUN. Next action: obtain an interactive packaged UI session, then invoke the Redis module with a disposable config/data path, confirm PING, module-owned PID/logs and normal `_stopService` exit.
 

@@ -1,6 +1,25 @@
 # Packaged community native smoke
 
-- Date: 2026-12-06 UTC.
+## Latest run (2026-12-07)
+
+- Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
+- Docker: unavailable (`Get-Command docker` found no command).
+- Native Redis binary: `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe` (present).
+- Package: `D:\GitHub\FlyEnv\release-community\win-unpacked\EnvForge.exe` (210,969,088 bytes, SHA-256 `21697BFBA64E4A257C070F22728CED4E4A3662B8DC93926A73D17BE3CC9E291C`).
+- Unpacked native modules present in `release-community/win-unpacked/resources/app.asar.unpacked/node_modules`: `@img`, `7zip-bin`, `clipboardy`, `fs-native-extensions`, `node-pty`, `sharp`.
+
+### Packaged integration checks (2026-12-07)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Launch packaged community app | PASS | Launched `release-community/win-unpacked/EnvForge.exe` (PID `17476`) with test env vars cleared; after 8s `HAS_EXITED=False`, `MainWindowHandle=591802`, `MainWindowTitle=FlyEnv`, `%APPDATA%\EnvForge-Community\logs\main.log` created. |
+| Full plugin runtime smoke (`yarn plugin:runtime-smoke`) | PASS | Exit 0 (29.87s); all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify`. |
+| node-pty terminal, command output and close | NOT RUN | `node-pty` unpacked module present; interactive packaged UI terminal execution (`echo ENVFORGE_PTY_OK`) requires owner desktop interaction. |
+| Sharp fixture compression and output validity | NOT RUN | `sharp` unpacked module present; interactive packaged UI/Fork image compression requires owner desktop interaction. |
+| Redis module init/start/readiness/loopback/stop/logs | NOT RUN | Native Redis 7.4.0 binary present (`D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`), no Docker; interactive packaged UI/Fork module lifecycle requires owner desktop interaction. |
+| Official/community concurrent side-by-side test | NOT RUN | No official FlyEnv installation found on host (`C:\Program Files\FlyEnv`, `C:\Program Files (x86)\FlyEnv`, `%LOCALAPPDATA%\Programs\FlyEnv` absent). |
+
+## Historical (2026-12-06 UTC)
 - Host: Windows 11 Pro 25H2 build 26200.6584, x64; working directory `D:\GitHub\FlyEnv`.
 - Docker: unavailable (previous host check: `Get-Command docker` found no command).
 - Package: `D:\GitHub\FlyEnv\release-community\win-unpacked`; executable `EnvForge.exe` (210,969,088 bytes). Installer `D:\GitHub\FlyEnv\release-community\EnvForge-Community-Setup-4.21.1.exe` (155,103,467 bytes). Go helper `D:\GitHub\FlyEnv\src\helper-go\dist\flyenv-helper-windows-amd64-v1.exe` (3,774,976 bytes), generated during the clean build.
