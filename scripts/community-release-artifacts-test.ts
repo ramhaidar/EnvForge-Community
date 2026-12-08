@@ -23,6 +23,7 @@ import {
   metadataProblems,
   validateNoUnusedCrypto,
   validateNoUpdaterConfig,
+  validateNoUpdateFeedInReleaseDir,
   validateNotices,
   validateReleaseDirectory,
   writeChecksums
@@ -138,6 +139,33 @@ test('an updater configuration or upstream feed fails validation', () => {
   rmSync(join(resources, 'app-update.yml'))
   writeFileSync(join(resources, 'latest.yml'), 'version: 9.9.9')
   assert.match(validateNoUpdaterConfig(resources).join(' '), /upstream update feed/)
+})
+
+test('an auto-update descriptor beside the artifacts fails validation', () => {
+  const { dir } = makeTree()
+  assert.deepEqual(validateNoUpdateFeedInReleaseDir(dir), [])
+
+  writeFileSync(join(dir, 'latest.yml'), 'version: 9.9.9')
+  assert.match(validateNoUpdateFeedInReleaseDir(dir).join(' '), /auto-update feed must not ship/)
+
+  rmSync(join(dir, 'latest.yml'))
+  writeFileSync(join(dir, 'latest-x.yml'), 'version: 9.9.9')
+  assert.match(validateNoUpdateFeedInReleaseDir(dir).join(' '), /auto-update feed must not ship/)
+
+  rmSync(join(dir, 'latest-x.yml'))
+  writeFileSync(join(dir, expected.setup + '.blockmap'), 'blockmap')
+  assert.match(validateNoUpdateFeedInReleaseDir(dir).join(' '), /block map must not ship/)
+
+  rmSync(join(dir, expected.setup + '.blockmap'))
+  writeFileSync(join(dir, 'builder-debug.yml'), 'debug')
+  assert.deepEqual(validateNoUpdateFeedInReleaseDir(dir), [])
+})
+
+test('a release directory carrying an update descriptor fails end to end', () => {
+  const { dir } = makeTree()
+  writeFileSync(join(dir, 'latest.yml'), 'version: 9.9.9')
+  const { problems } = validateReleaseDirectory(dir, '4.21.1', { checkMetadata: false })
+  assert.match(problems.join(' '), /auto-update feed must not ship/)
 })
 
 test('checksums cover exactly the two executables and verify', () => {

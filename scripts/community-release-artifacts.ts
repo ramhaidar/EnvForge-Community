@@ -124,6 +124,27 @@ export const validateNoUpdaterConfig = (unpackedResources: string): string[] => 
 }
 
 /**
+ * Auto-update publishing descriptors must never leave the build. electron-builder writes
+ * `latest.yml` and `*.blockmap` beside the artifacts even when the packaged app has no
+ * updater, and uploading the release directory would publish an update feed pointing at
+ * this build. The community edition ships no update endpoint, so these cannot travel.
+ */
+export const validateNoUpdateFeedInReleaseDir = (dir: string): string[] => {
+  const problems: string[] = []
+  if (!existsSync(dir)) {
+    return [`release directory is missing: ${dir}`]
+  }
+  for (const name of readdirSync(dir)) {
+    if (/^latest(-.*)?\.ya?ml$/i.test(name)) {
+      problems.push(`auto-update feed must not ship beside the artifacts: ${name}`)
+    } else if (/\.blockmap$/i.test(name)) {
+      problems.push(`auto-update block map must not ship beside the artifacts: ${name}`)
+    }
+  }
+  return problems
+}
+
+/**
  * The embedded RSA key and the library that used it must not reach an artifact. The
  * dependency stays declared in package.json (so `yarn.lock` is untouched) but is
  * excluded from the package, and nothing in the shipped bundles imports it any more.
@@ -297,6 +318,7 @@ export const validateReleaseDirectory = (
   }
   const files = readdirSync(absolute).filter((f) => statSync(join(absolute, f)).isFile())
   problems.push(...validateArtifactNames(files, version))
+  problems.push(...validateNoUpdateFeedInReleaseDir(absolute))
 
   const resources = join(absolute, 'win-unpacked', 'resources')
   if (!existsSync(resources)) {
