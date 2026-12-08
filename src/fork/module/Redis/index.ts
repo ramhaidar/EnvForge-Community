@@ -1,5 +1,5 @@
 import { dirname, join } from 'path'
-import { existsSync } from 'fs'
+import { existsSync, openSync, readSync, closeSync, statSync } from 'fs'
 import { Base } from '../Base'
 import { I18nT } from '@lang/runtime'
 import type { OnlineVersionItem, SoftInstalled } from '@shared/app'
@@ -39,6 +39,11 @@ import {
   reconcileRelocatedRedisConfig,
   writeRedisManagedPathsMetadata
 } from './RedisConfigRelocation'
+import {
+  detectRedisPortCollision,
+  formatRedisPortCollisionMessage,
+  parseRedisConfiguredPort
+} from './RedisStartError'
 
 class Redis extends Base {
   private _redisCommanderRuntime?: RedisCommanderRuntime
@@ -212,6 +217,44 @@ class Redis extends Base {
     })
   }
 
+  private async buildStartFailureError(
+    logPath: string,
+    logStartOffset: number,
+    confPath: string,
+    error: unknown
+  ): Promise<unknown> {
+    const errMsg = error instanceof Error ? error.message : String(error)
+    let logDelta = ''
+    try {
+      if (existsSync(logPath)) {
+        const size = statSync(logPath).size
+        const start = size >= logStartOffset ? logStartOffset : Math.max(0, size - 8192)
+        const length = Math.min(8192, Math.max(0, size - start))
+        if (length > 0) {
+          const fd = openSync(logPath, 'r')
+          try {
+            const buf = Buffer.alloc(length)
+            readSync(fd, buf, 0, length, start)
+            logDelta = buf.toString('utf8')
+          } finally {
+            closeSync(fd)
+          }
+        }
+      }
+    } catch {}
+    let configuredPort: number | undefined
+    try {
+      if (existsSync(confPath)) {
+        configuredPort = parseRedisConfiguredPort(await readFile(confPath, 'utf-8'))
+      }
+    } catch {}
+    const collision = detectRedisPortCollision(logDelta, errMsg, configuredPort)
+    if (collision.isPortCollision) {
+      return new Error(formatRedisPortCollisionMessage(collision.port, collision.detail))
+    }
+    return error
+  }
+
   _startServer(version: SoftInstalled) {
     return new ForkPromise(async (resolve, reject, on) => {
       on({
@@ -221,6 +264,9 @@ class Redis extends Base {
         )
       })
       const confFile = await this._initConf(version)
+      const v = version?.version?.split('.')?.[0] ?? ''
+      const logPath = join(global.Server.RedisDir!, `redis-${v}.log`)
+      const logStartOffset = existsSync(logPath) ? statSync(logPath).size : 0
 
       const bin = version.bin
       const baseDir = global.Server.RedisDir!
@@ -228,7 +274,6 @@ class Redis extends Base {
       const execEnv = ''
 
       if (isWindows()) {
-        const v = version?.version?.split('.')?.[0] ?? ''
         const confName = `redis-${v}.conf`
         const conf = join(global.Server.RedisDir!, confName)
         const appConfName = redisWindowsAppConfName(
@@ -272,7 +317,7 @@ class Redis extends Base {
             resolve({ 'APP-Service-Start-PID': realPid })
             return
           }
-          reject(e)
+          reject(await this.buildStartFailureError(logPath, logStartOffset, runConf, e))
           return
         }
       } else {
@@ -290,7 +335,7 @@ class Redis extends Base {
           resolve(res)
         } catch (e: any) {
           console.log('-k start err: ', e)
-          reject(e)
+          reject(await this.buildStartFailureError(logPath, logStartOffset, confFile, e))
           return
         }
       }

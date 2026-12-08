@@ -3,6 +3,10 @@ import { AppStore } from '@/store/app'
 import { BrewStore, SoftInstalled } from '@/store/brew'
 import { ServiceActionStore } from '@/components/ServiceManager/EXT/store'
 import { MessageError } from '@/util/Element'
+import { ElMessageBox } from 'element-plus'
+import { AppModuleTab } from '@/core/Module'
+import { parseRedisPortCollisionMarker } from '@shared/RedisPortCollision'
+import { I18nT } from '@lang/index'
 import { MysqlStore } from '@/components/Mysql/mysql'
 import { AsyncComponentShow } from '@/util/AsyncComponent'
 import type { AllAppModule } from '@/core/type'
@@ -115,6 +119,25 @@ export const Setup = (typeFlag: AllAppModule) => {
     }
     action.then((res: any) => {
       if (typeof res === 'string') {
+        if (typeFlag === 'redis') {
+          const parsed = parseRedisPortCollisionMarker(res)
+          if (parsed.isPortCollision) {
+            const title =
+              parsed.port !== undefined
+                ? `Redis Port ${parsed.port} In Use`
+                : 'Redis Port Conflict'
+            ElMessageBox.confirm(parsed.displayMessage, title, {
+              confirmButtonText: 'Open Redis Configuration',
+              cancelButtonText: I18nT('base.cancel'),
+              type: 'error'
+            })
+              .then(() => {
+                AppModuleTab['redis'] = 2
+              })
+              .catch(() => {})
+            return
+          }
+        }
         MessageError(res)
       } else {
         if (typeFlag === 'mysql') {
