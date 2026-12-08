@@ -3,7 +3,10 @@
 Date: 2026-12-08 (UTC)
 Verdict: **BLOCKED FOR PUBLIC RELEASE — frozen candidate preserved**
 
-Released nothing. Tagged nothing. Committed nothing. Pushed nothing. Built nothing.
+Released nothing. Tagged nothing. Pushed nothing. Built **once**, under the owner's recorded grant of
+`2026-12-08T08:37:51Z` (§12.3 of `FINAL-REPORT.md` quotes it). The artifacts are preserved outside the
+repository and unpublished. This session ran no `git commit`; another party committed the tree in 11
+commits mid-session.
 
 ---
 
@@ -11,7 +14,7 @@ Released nothing. Tagged nothing. Committed nothing. Pushed nothing. Built nothi
 
 | Field | Value |
 |---|---|
-| Source revision (working HEAD) | `c3e8d691` — tests below ran at `178c55c2`; the harness file is byte-identical at both (blob `36749d22`) |
+| Source revision (working HEAD) | `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` at the end of the session, 16 commits ahead of `origin/master`. The tests below first ran at `178c55c2`, the compliance work landed at `c3e8d691`, and another party added 11 docs/tooling/legal commits mid-session without touching `src/` or `yarn.lock` |
 | Frozen fifteenth-build source revision | `ddb8ce18a01070c1eca9872f211eefaab2525925` (verified still an ancestor of HEAD) |
 | Application version | 4.21.1 |
 | Setup | 155,302,807 B · `424a60a3de8d993bdd2146d3e31d71e311d824c8029e023494a9ab22523bf5ba` ✓ |
@@ -30,14 +33,14 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 |---|---|
 | Application source changes | **None** |
 | `yarn.lock` change | **None** — SHA-256 `5de3efc426b49a6e04854a6ae02215d9b9fd0d8e24024b4211a44e7cb68c7e07`; `git diff` and `git diff --cached` both exit 0 |
-| Rebuilds | **None** |
+| Rebuilds | **One, authorized** — the sixteenth community build, under the grant of 2026-12-08T08:37:51Z (§12.3). Artifacts at `D:\Mise\builds\sixteenth\`, unpublished. No second build is authorized |
 | Git operations | **None** — no commit, amend, reset, stash, checkout, push, tag, branch, remote change |
 | GitHub remote operations | **None** — no dispatch, no environment creation, no release, no tag, no visibility change |
 | Privilege changes | **None** — ran as standard non-admin user throughout; no elevation |
 | System software | **None installed, removed or upgraded** |
-| Files written outside the repository | Only disposable test copies under `D:\Mise\temp\`, all deleted |
-| Files written inside the repository | 7 release documents modified + `docs/release/qualification/` added, plus **one non-documentation file**: `scripts/image-compress-dialog-test.ts` (test-only harness correction; no application source, lock logic, packaging or lockfile touched) |
-| Owner authorizations used | None beyond the handoff's standing authorization for read-only inspection and local disposable tests |
+| Files written outside the repository | The sixteenth build output (`D:\Mise\builds\sixteenth\`), a verified backup of the fifteenth build (`D:\Mise\preserve\fifteenth\`), and disposable probe trees under `D:\Mise\temp\` (two payload-inspection trees retained as evidence; the rest deleted) |
+| Files written inside the repository | Release documents; `build/legal/` (licence texts, 32 notices, compliance manifest); six new or changed scripts plus one new `scripts/lib/` module; `package.json` script entries only. No `src/` file, no lockfile, no packaging-config change |
+| Owner authorizations used | The standing grant for read-only inspection and local disposable tests, plus `COMPLIANCE_BUILD=YES` for exactly one packaging build (grant quoted in §12.3), now spent. No remote mutation, no publication, no privilege change, no installation |
 
 ## New evidence obtained
 
@@ -52,7 +55,7 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 | Redis live prerequisite | "no Redis binary on host" | **CORRECTED — binary present** | `redis-qualification.md`: 7.4.0 at `D:\laragonzo\…`, SHA-256 recorded, matches script fixture | none |
 | K15 live collision GUI | NOT RUN (assumed Redis missing) | **SPLIT: detection PASS, GUI NOT RUN** | `redis-qualification.md`: REDIS-02a drove the real fork module against a real occupied port twice (57254, 62493) and got `[REDIS_PORT_COLLISION:PORT=<port>]`, no surviving managed process, fixture still `PONG` | Packaged modal rendering + Open-Configuration recovery |
 | Packaged plugin lifecycle | NOT RUN | **NOT RUN (two blockers named)** | `plugin-qualification.md`: no approved HTTPS fixture **and** no GUI capability | Fixture approval + GUI run |
-| Runner execution | NOT RUN ("no remote") | **NOT RUN — narrowed to one authorization** | `ci-qualification.md`: repo is **PUBLIC** and `master` already equals local `HEAD`; 2 workflows active; 0 runs; dispatch is the only missing permission | Owner authorizes `workflow_dispatch` |
+| Runner execution | NOT RUN ("no remote") | **NOT RUN — narrowed to one authorization, with two facts to settle first** | `ci-qualification.md`: repo is **PUBLIC**; 2 workflows active at the frozen SHA; 0 runs. But `master` on the remote is `178c55c2` while local `HEAD` is `8b963412` (**16 commits ahead, unpushed**), so a remote `mode=validate` run would exercise the old tree; and the register names `ramhaidar/EnvForge-Community` while this clone's `origin` is `ramhaidar/FlyEnv` | Owner settles repo + ref, then authorizes `workflow_dispatch` |
 | K7 protected environment | BLOCKED ("does not exist yet") | **BLOCKED (verified via API)** | `gh api …/environments` → `total_count: 0`; `…/environments/release` → HTTP 404 | Owner authorizes environment creation |
 | Packaged portable isolation | PASS (earlier builds) | **PASS on the frozen artifact** | `environment-qualification.md` ENV-01: title, adjacent data root, **0** writes to `%APPDATA%\envforge-community`, 7 owned PIDs, clean exit | Still not a clean machine; no GUI interaction |
 | Documentation truthfulness | 7 known stale items | **RECONCILED** | §13 items corrected across 7 documents; matrix totals re-derived | none |
@@ -93,7 +96,7 @@ switch shells rather than "fix" the script.
 | Upstream FlyEnv source (K1) | BSD-3-Clause `LICENSE` created 2023 (`524cc31a`); `package.json` `"MIT"` from 2020 initial commit; GitHub API `BSD-3-Clause` | Confirm scope for modified source + binaries | Owner adopts BSD-3 and aligns metadata, or sends the drafted upstream question |
 | Fork contributions & branding | Original work, fork-controlled | none beyond K1 consistency | Follows K1 |
 | `plugins/*` source | No licence file, no registry field | Rights for source redistribution | Clear or exclude from public branch |
-| `libvips-42.dll` + 28 recorded components | 3 pinned archives verified by hash; `libimagequant` BSD-2; `libheif` LGPL-3 with HEVC disabled | `LGPL-3.0.txt`, `MPL-1.1.txt`, `sharp-libvips` notices, LGPL-linked corresponding source, practical DLL replacement | Packaging delta under a new candidate identity |
+| `libvips-42.dll` + 28 recorded components | 29 recorded components with 9 pinned archives verified by hash; `libimagequant` BSD-2; `libheif` LGPL-3 with HEVC disabled | `LGPL-3.0.txt`, `MPL-1.1.txt`, `sharp-libvips` notices, LGPL-linked corresponding source, practical DLL replacement | **Done for the sixteenth build** — five licence texts, manifest, 32 notices and the 101 MB source bundle all ship and validate; `cargo vendor` capture for librsvg remains outstanding |
 | Electron / Chromium / npm deps / Sharp | `resources/legal/` texts present and validator-enforced | none identified | — |
 | Go helper | `go-winio` MIT, `x/sys` BSD-3 | Inherits K1 | Follows K1 |
 | Runtime downloads | Not redistributed | none | — |
@@ -221,13 +224,15 @@ section are the current suite, not the 180 recorded in the table above.
 
 ## Recommended next action
 
-One batched decision from `owner-decisions.md`. The cheapest unblock now:
+One batched decision from `owner-decisions.md`. `COMPLIANCE_BUILD=YES` is **no longer on this list** — it
+was granted at 2026-12-08T08:37:51Z and spent, and the sixteenth build carries the notice set and source
+bundle. What is still open:
 
-1. **`COMPLIANCE_BUILD=YES`** — the notice set and source bundle exist and validate; one packaging build
-   is all that stands between them and an artifact that carries them. It is the only decision that changes
-   the binary, and the fifteenth build stays preserved either way.
-2. **CI dispatch** (item 9) — the source is already public at exactly the frozen SHA, so
-   `mode=validate` requires no transfer, no commit and no push, and uploads nothing.
+1. **Distribute the sixteenth build?** The binary that carries the compliance delta exists, validates, and
+   was built under a recorded grant. Publishing it needs an explicit owner decision, and digests must
+   disambiguate it from the fifteenth (both are version 4.21.1). No further build is needed.
+2. **CI dispatch** (item 9) — `mode=validate` requires no transfer and uploads nothing, but note the
+   local tree is 16 commits ahead of `origin/master` and unpushed, so a remote run would not exercise it.
 3. **GUI-observed Redis run** (item 12) — narrower than before. Collision detection is now proven;
    only the packaged modal and its recovery path remain, and the steps are written down.
 

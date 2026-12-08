@@ -47,12 +47,15 @@ the checksums as a substitute for signing.
 
 ## Sixteenth build — compliance packaging candidate (not published)
 
-Built on owner authorization `COMPLIANCE_BUILD=YES`, as the only build authorized to carry
+Built under the owner's recorded `COMPLIANCE_BUILD=YES` grant of 2026-12-08T08:37:51Z (quoted in
+FINAL-REPORT.md §12.3). It is the only build to carry
 the native notice and corresponding-source delta. **It replaces nothing**: the fifteenth
 build above is preserved untouched and its hashes were re-verified after this build.
 
-Source revision `c3e8d691b014b1dbf1096e62ecba109effab2675` (`master`, 5 commits ahead of
-`origin/master`) with a **dirty working tree**: 12 modified tracked files and 12 untracked
+Source revision `c3e8d691b014b1dbf1096e62ecba109effab2675` at build time (then `HEAD`, 5 commits ahead of
+`origin/master`; `HEAD` is now `8b963412d34f1b742f9df6ebea4e81ee60ea49d1`, 16 ahead, and the 11 later
+commits touch no `src/` file and not `yarn.lock`, so the artifacts correspond to the same application source)
+with a **dirty working tree**: 12 modified tracked files and 12 untracked
 entries, consisting of the compliance material, the notice/source tooling, its tests, the
 reconciled release documents, and `package.json` script entries. No `src/` change and no
 `yarn.lock` change (`5de3efc4…`, byte-identical). Electron `39.8.10`, helper build
