@@ -4,7 +4,6 @@
  * are checked without a 5-minute build.
  */
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
   mkdtempSync,
@@ -27,6 +26,7 @@ import {
   validateReleaseDirectory,
   writeChecksums
 } from './community-release-artifacts'
+import { createArchive } from './lib/archive-tool'
 
 const workDir = mkdtempSync(join(tmpdir(), 'envforge-release-artifacts-'))
 const version = '4.21.1'
@@ -75,7 +75,7 @@ const makeTree = () => {
   ]) {
     writeFileSync(join(srcStage, entry), `stub:${entry}`)
   }
-  execFileSync('tar', ['-czf', join(dir, expected.libvipsSource), '-C', srcStage, '.'])
+  createArchive(join(dir, expected.libvipsSource), srcStage)
   return { dir, resources }
 }
 

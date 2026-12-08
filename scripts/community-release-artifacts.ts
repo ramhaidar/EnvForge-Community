@@ -18,6 +18,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { listArchiveEntries } from './lib/archive-tool'
+import { NATIVE_COMPONENTS, validateNativeCompliance } from './native-compliance'
+import { validateNativeSourceBundle } from './assemble-libvips-source'
+
 export const RELEASE_DIR = 'release-community'
 
 export type ArtifactExpectation = {
@@ -168,7 +172,8 @@ export const validateLibvipsSourceBundle = (dir: string, version: string): strin
     return [`empty libvips source bundle: ${expected.libvipsSource}`]
   }
   try {
-    const listing = execFileSync('tar', ['-tzf', bundlePath], { encoding: 'utf8' })
+    const listing = listArchiveEntries(bundlePath)
+    const members = listing.map((entry) => entry.replace(/[\\/]+/g, '/').replace(/^\.\//, ''))
     for (const requiredEntry of [
       'SOURCE-MANIFEST.json',
       'LGPL-2.1.txt',
@@ -178,7 +183,7 @@ export const validateLibvipsSourceBundle = (dir: string, version: string): strin
       'sharp-libvips-1.3.4.tar.gz',
       'build-win64-mxe-8.18.7.tar.gz'
     ]) {
-      if (!listing.includes(requiredEntry)) {
+      if (!members.includes(requiredEntry)) {
         problems.push(`libvips source bundle is missing ${requiredEntry}`)
       }
     }
