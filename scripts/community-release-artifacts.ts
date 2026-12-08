@@ -24,6 +24,9 @@ import { validateNativeSourceBundle } from './assemble-libvips-source'
 
 export const RELEASE_DIR = 'release-community'
 
+/** The LGPL/MPL corresponding-source bundle, once a build produces one. */
+export const NATIVE_SOURCE_ARTIFACT = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+
 export type ArtifactExpectation = {
   setup: string
   portable: string
@@ -91,6 +94,16 @@ export const validateNotices = (unpackedResources: string): string[] => {
     }
   }
   return problems
+}
+
+/**
+ * The native-component notice set (per-component licence texts plus the compliance
+ * manifest) must reach `resources/legal/licenses`, which is where the community builder
+ * copies `build/legal`. A packaged build without it is not distributable.
+ */
+export const validatePackagedNativeCompliance = (unpackedResources: string): string[] => {
+  const legalDir = join(unpackedResources, 'legal', 'licenses')
+  return validateNativeCompliance(legalDir).map((problem) => `native compliance: ${problem}`)
 }
 
 /** No update endpoint may exist inside the packaged application. */
@@ -274,7 +287,7 @@ export const writeChecksums = (dir: string, files: string[]): string => {
 export const validateReleaseDirectory = (
   dir = RELEASE_DIR,
   version = readVersion(),
-  options: { checkMetadata?: boolean } = {}
+  options: { checkMetadata?: boolean; requireNativeCompliance?: boolean } = {}
 ): { problems: string[]; notes: string[] } => {
   const problems: string[] = []
   const notes: string[] = []
@@ -290,12 +303,30 @@ export const validateReleaseDirectory = (
     problems.push('win-unpacked/resources is missing; the package layout changed')
   } else {
     problems.push(...validateNotices(resources))
+    if (options.requireNativeCompliance === false) {
+      notes.push(
+        'native compliance notices NOT required for this artifact: it predates the packaged notice delta'
+      )
+    } else {
+      problems.push(...validatePackagedNativeCompliance(resources))
+    }
     problems.push(...validateNoUpdaterConfig(resources))
     problems.push(...validateNoUnusedCrypto(resources))
     problems.push(...validateLibvipsSharedLibraries(resources))
   }
 
   problems.push(...validateLibvipsSourceBundle(absolute, version))
+  // The native corresponding-source bundle is optional for the historical build and
+  // mandatory once a build produces one.
+  const nativeBundle = join(absolute, NATIVE_SOURCE_ARTIFACT)
+  if (existsSync(nativeBundle)) {
+    problems.push(
+      ...validateNativeSourceBundle(
+        nativeBundle,
+        NATIVE_COMPONENTS.filter((component) => component.needsCorrespondingSource)
+      )
+    )
+  }
 
   const expected = expectedArtifacts(version)
   const exePaths = [join(absolute, expected.setup), join(absolute, expected.portable)].filter(
@@ -310,11 +341,13 @@ export const validateReleaseDirectory = (
   }
 
   if (problems.length === 0) {
-    const body = writeChecksums(absolute, [
-      expected.setup,
-      expected.portable,
-      expected.libvipsSource
-    ])
+    // Every artifact that leaves the release directory is checksummed. The native
+    // corresponding-source bundle is a release asset whenever the build produced one.
+    const checksummed = [expected.setup, expected.portable, expected.libvipsSource]
+    if (existsSync(join(absolute, NATIVE_SOURCE_ARTIFACT))) {
+      checksummed.push(NATIVE_SOURCE_ARTIFACT)
+    }
+    const body = writeChecksums(absolute, checksummed)
     notes.push(`SHA256SUMS.txt written:\n${body.trimEnd()}`)
   }
   return { problems, notes }
@@ -327,7 +360,15 @@ const isMain = () => {
 
 if (isMain()) {
   const version = readVersion()
-  const { problems, notes } = validateReleaseDirectory(RELEASE_DIR, version)
+  // The preserved fifteenth build predates the packaged notice delta, so validating it
+  // must not pretend the missing material is present. Passing `--without-native-compliance`
+  // records that limitation explicitly instead of silently weakening the check.
+  const requireNativeCompliance = !process.argv.includes('--without-native-compliance')
+  const dirArg = process.argv.find((arg) => arg.startsWith('--dir='))
+  const releaseDir = dirArg ? dirArg.slice('--dir='.length) : RELEASE_DIR
+  const { problems, notes } = validateReleaseDirectory(releaseDir, version, {
+    requireNativeCompliance
+  })
   for (const note of notes) {
     console.log(note)
   }

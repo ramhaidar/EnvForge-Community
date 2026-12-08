@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -43,12 +44,9 @@ const makeTree = () => {
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'license-inventory.md']) {
     writeFileSync(join(resources, 'legal', name), `notice: ${name}`)
   }
-  mkdirSync(join(resources, 'legal', 'licenses'), { recursive: true })
-  writeFileSync(join(resources, 'legal', 'licenses', 'LGPL-2.1.txt'), 'LGPL text')
-  writeFileSync(
-    join(resources, 'legal', 'licenses', 'Apache-2.0-sharp-win32-x64.txt'),
-    'Apache text'
-  )
+  // The packaged licence directory is exactly what the builder copies from build/legal:
+  // the licence texts, the per-component notices and the compliance manifest.
+  cpSync('build/legal', join(resources, 'legal', 'licenses'), { recursive: true })
   // A clean packaged archive: the crypto checks must pass on a realistic tree.
   writeFileSync(join(resources, 'app.asar'), 'packaged application bytes')
   const libDir = join(
@@ -233,4 +231,37 @@ test('missing or incomplete libvips source bundle fails validation', () => {
   rmSync(join(dir, expected.libvipsSource))
   const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
   assert.match(problems.join(' '), /missing libvips source bundle/)
+})
+
+test('a packaged build without one component notice fails validation', () => {
+  const { dir, resources } = makeTree()
+  rmSync(join(resources, 'legal', 'licenses', 'notices', 'glib.txt'))
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(
+    problems.join('\n'),
+    /native compliance: component notice is missing: notices.glib\.txt/,
+    'the missing per-component notice must be reported by the packaged-compliance gate'
+  )
+})
+
+test('a packaged build without LGPL-3.0 fails, because libvips is used under LGPLv3', () => {
+  const { dir, resources } = makeTree()
+  rmSync(join(resources, 'legal', 'licenses', 'LGPL-3.0.txt'))
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(
+    problems.join('\n'),
+    /native compliance: required licence text is missing: LGPL-3\.0\.txt/
+  )
+})
+
+test('the preserved build can be validated with the native gate explicitly waived', () => {
+  const { dir, resources } = makeTree()
+  rmSync(join(resources, 'legal', 'licenses', 'notices'), { recursive: true, force: true })
+  rmSync(join(resources, 'legal', 'licenses', 'COMPLIANCE-MANIFEST.json'))
+  const { problems, notes } = validateReleaseDirectory(dir, version, {
+    checkMetadata: false,
+    requireNativeCompliance: false
+  })
+  assert.deepEqual(problems, [])
+  assert.match(notes.join('\n'), /native compliance notices NOT required/)
 })
