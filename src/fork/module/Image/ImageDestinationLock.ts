@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { open, readFile, rename, unlink } from 'node:fs/promises'
+import { link, open, readFile, rename, unlink } from 'node:fs/promises'
 import { cpus } from 'node:os'
+import { basename, dirname } from 'node:path'
 
 export const MAX_IMAGE_TASK_CONCURRENCY = 4
 
@@ -22,11 +23,19 @@ export interface DestinationLockPayload {
   pid: number
   createdAt: number
   token: string
+  tempOutputPath?: string
 }
 
 export interface DestinationLockHandle {
   lockPath: string
   token: string
+}
+
+export interface AcquireDestinationLockOptions {
+  tempOutputPath?: string
+  beforeWritePayload?: (tempLockPath: string) => Promise<void> | void
+  beforePublishLock?: (tempLockPath: string, lockPath: string) => Promise<void> | void
+  linkFn?: (existingPath: string, newPath: string) => Promise<void>
 }
 
 function isProcessAlive(pid: number): boolean {
@@ -64,35 +73,80 @@ function parseLockPayload(raw: string): DestinationLockPayload | null {
   return null
 }
 
+function isSafeAssociatedTempPath(
+  targetPath: string,
+  lockPath: string,
+  candidate?: string
+): candidate is string {
+  if (!candidate || typeof candidate !== 'string') {
+    return false
+  }
+  if (candidate === targetPath || candidate === lockPath) {
+    return false
+  }
+  if (dirname(candidate) !== dirname(targetPath)) {
+    return false
+  }
+  const base = basename(candidate)
+  return base.startsWith(`${basename(targetPath)}.`) && base.endsWith('.tmp')
+}
+
 async function tryCreateLockFile(
   lockPath: string,
-  payload: DestinationLockPayload
+  payload: DestinationLockPayload,
+  options?: AcquireDestinationLockOptions
 ): Promise<boolean> {
+  const tempLockPath = `${lockPath}.tmp.${process.pid}.${randomUUID()}`
   try {
     const handle = await open(
-      lockPath,
+      tempLockPath,
       constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
     )
     try {
+      if (options?.beforeWritePayload) {
+        await options.beforeWritePayload(tempLockPath)
+      }
       await handle.writeFile(JSON.stringify(payload), 'utf8')
+      await handle.sync()
     } finally {
       await handle.close()
     }
-    return true
-  } catch (error: any) {
-    if (error?.code === 'EEXIST') {
-      return false
+
+    if (options?.beforePublishLock) {
+      await options.beforePublishLock(tempLockPath, lockPath)
     }
-    throw error
+
+    const linkImpl = options?.linkFn ?? link
+    try {
+      await linkImpl(tempLockPath, lockPath)
+      return true
+    } catch (error: any) {
+      if (error?.code === 'EEXIST') {
+        return false
+      }
+      if (error?.code === 'EXDEV' || error?.code === 'ENOTSUP' || error?.code === 'EPERM') {
+        throw new Error(
+          `Cannot atomically publish destination lock "${lockPath}" without replace-safe hard links (${error.code})`
+        )
+      }
+      throw error
+    }
+  } finally {
+    await unlink(tempLockPath).catch(() => {})
   }
 }
 
 /**
- * Acquires a per-destination lock sidecar (`<dest>.envforge-lock`) using O_EXCL.
- * Conservatively recovers stale locks only when the lock payload is valid and
- * the owning PID is no longer alive (`ESRCH`). Never deletes non-lock files.
+ * Acquires a per-destination lock sidecar (`<dest>.envforge-lock`) by writing,
+ * syncing, and closing a sibling temp file and atomically publishing it via
+ * replace-safe `link()`. Conservatively recovers stale locks (and their
+ * verified associated temp output file) only when the lock payload is valid
+ * and the owning PID is no longer alive (`ESRCH`). Never deletes non-lock files.
  */
-export async function acquireDestinationLock(targetPath: string): Promise<DestinationLockHandle> {
+export async function acquireDestinationLock(
+  targetPath: string,
+  options?: AcquireDestinationLockOptions
+): Promise<DestinationLockHandle> {
   const lockPath = `${targetPath}.envforge-lock`
   const token = randomUUID()
   const payload: DestinationLockPayload = {
@@ -100,10 +154,11 @@ export async function acquireDestinationLock(targetPath: string): Promise<Destin
     version: 1,
     pid: process.pid,
     createdAt: Date.now(),
-    token
+    token,
+    ...(options?.tempOutputPath ? { tempOutputPath: options.tempOutputPath } : {})
   }
 
-  if (await tryCreateLockFile(lockPath, payload)) {
+  if (await tryCreateLockFile(lockPath, payload, options)) {
     return { lockPath, token }
   }
 
@@ -112,7 +167,7 @@ export async function acquireDestinationLock(targetPath: string): Promise<Destin
     existingRaw = await readFile(lockPath, 'utf8')
   } catch (error: any) {
     if (error?.code === 'ENOENT') {
-      if (await tryCreateLockFile(lockPath, payload)) {
+      if (await tryCreateLockFile(lockPath, payload, options)) {
         return { lockPath, token }
       }
     }
@@ -135,22 +190,25 @@ export async function acquireDestinationLock(targetPath: string): Promise<Destin
   }
 
   // Stale lock from a dead process: atomically move aside before unlinking so two
-  // recovering processes cannot both unlink a newly acquired lock.
+  // recovering processes cannot both unlink a newly acquired lock or orphan temp file.
   const stalePath = `${lockPath}.stale.${process.pid}.${randomUUID()}`
   try {
     await rename(lockPath, stalePath)
   } catch (error: any) {
     if (error?.code === 'ENOENT') {
-      if (await tryCreateLockFile(lockPath, payload)) {
+      if (await tryCreateLockFile(lockPath, payload, options)) {
         return { lockPath, token }
       }
     }
     throw new Error(`Failed to recover stale destination lock "${lockPath}": ${error?.message ?? error}`)
   }
 
+  if (isSafeAssociatedTempPath(targetPath, lockPath, existing.tempOutputPath)) {
+    await unlink(existing.tempOutputPath).catch(() => {})
+  }
   await unlink(stalePath).catch(() => {})
 
-  if (await tryCreateLockFile(lockPath, payload)) {
+  if (await tryCreateLockFile(lockPath, payload, options)) {
     return { lockPath, token }
   }
 

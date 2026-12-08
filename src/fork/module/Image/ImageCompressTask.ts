@@ -56,6 +56,8 @@ export class ImageCompressTask implements TaskItem {
   hasError: boolean = false
   /** 错误信息 */
   errorMessage: string = ''
+  /** Optional test hook for simulating filesystem hard-link behavior */
+  linkOutputFile?: (existingPath: string, newPath: string) => Promise<void>
 
   constructor(image: ImageInfoFetchTask, config: SharpConfig, path: string, backupPath: string) {
     this.image = image
@@ -1057,9 +1059,13 @@ export class ImageCompressTask implements TaskItem {
         }
       }
 
-      // Acquire cross-process per-destination lock before checking existence, backing up,
-      // or writing any output so concurrent tasks/instances cannot race on the same path.
-      lockHandle = await acquireDestinationLock(this.path)
+      const candidateTempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
+
+      // Acquire cross-process per-destination lock (recording the associated temp path)
+      // before checking existence, backing up, or writing any output.
+      lockHandle = await acquireDestinationLock(this.path, {
+        tempOutputPath: candidateTempOutputPath
+      })
 
       const isExplicitOverwrite = Boolean(this.backupPath)
       if (!isExplicitOverwrite && existsSync(this.path)) {
@@ -1097,13 +1103,13 @@ export class ImageCompressTask implements TaskItem {
         await this.saveBackupImage()
       }
 
-      // Reserve a unique temporary sibling exclusively, then stream directly with Sharp's
-      // toFile() so large batches do not buffer whole encoded images in Node heap.
-      tempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
+      // Reserve the lock-associated temporary sibling exclusively, then stream directly
+      // with Sharp's toFile() so large batches do not buffer whole encoded images in Node heap.
       const tempHandle = await open(
-        tempOutputPath,
+        candidateTempOutputPath,
         constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
       )
+      tempOutputPath = candidateTempOutputPath
       await tempHandle.close()
 
       await pipeline.toFile(tempOutputPath)
@@ -1112,19 +1118,19 @@ export class ImageCompressTask implements TaskItem {
         await rename(tempOutputPath, this.path)
       } else {
         // Atomic link() fails with EEXIST if this.path appeared unexpectedly, keeping
-        // existing destination files (including 0-byte user sentinels) intact.
+        // existing destination files (including 0-byte user sentinels) intact. Never fall
+        // back to check-then-rename.
+        const linkImpl = this.linkOutputFile ?? link
         try {
-          await link(tempOutputPath, this.path)
+          await linkImpl(tempOutputPath, this.path)
           await unlink(tempOutputPath)
         } catch (linkErr: any) {
-          if (linkErr?.code === 'EXDEV' || linkErr?.code === 'ENOTSUP') {
-            if (existsSync(this.path)) {
-              throw new Error(`Destination file already exists: "${this.path}"`)
-            }
-            await rename(tempOutputPath, this.path)
-          } else {
-            throw linkErr
+          if (linkErr?.code === 'EXDEV' || linkErr?.code === 'ENOTSUP' || linkErr?.code === 'EPERM') {
+            throw new Error(
+              `Cannot safely finalize "${this.path}" without overwriting existing files because this filesystem does not support atomic no-replace hard links (${linkErr.code}). Use a local NTFS/POSIX filesystem or enable explicit overwrite with backup.`
+            )
           }
+          throw linkErr
         }
       }
       tempOutputPath = ''
