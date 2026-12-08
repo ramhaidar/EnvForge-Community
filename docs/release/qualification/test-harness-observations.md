@@ -105,13 +105,14 @@ wrapper processes, which raises contention enough to close the interleaving wind
 passes 24/24 in isolation in both shells; and Bash reproduces the failure only when deliberately
 overloaded with a second concurrent copy of the suite.
 
-### What was not done
+### What was and was not changed
 
-No application source, lock implementation, test file, or script was modified. The documented design
+No application source or lock implementation was modified. The documented design
 (`ImageDestinationLock` atomic hard-link publication, fail-closed on `EXDEV`/`ENOTSUP`/`EPERM`) is part
-of the accepted engineering freeze and was not touched.
+of the accepted engineering freeze and was not touched. The test file **was** modified: the correction
+described below was applied and verified — see `ver-09-correction.md` for the result.
 
-### Proposed minimal correction — requires owner approval, not applied
+### Proposed correction (historical) — APPLIED, see ver-09-correction.md
 
 Test-only, no product change:
 
@@ -121,8 +122,8 @@ Test-only, no product change:
 - Additionally assert, on the losing branch, that no second backup was created (already at line 692)
   and evaluate it *before* the exit-code assertion so a failure identifies which mechanism occurred.
 
-Until that is approved and applied, the honest statement of this gate is: **`test:community` passes
-179/179 in Bash and the image-compression suite passes 24/24 in isolation in both shells; the aggregate
-can produce a spurious failure on one contention-sensitive assertion when the suite runs under heavy
-load or under the PowerShell wrapper chain.** The gate is not recorded as a product failure, and it is
-not recorded as unconditionally green.
+The last paragraph of this historical section stated the gate as "179/179 in Bash and 24/24 in isolation".
+That is no longer the record. The applied result is **`test:community` 180/180 in both shells (3/3 runs
+each) and the isolated image suite 25/25 in both shells**, with the pristine `HEAD` file failing 10/10
+under the same contention and the barrier-removal mutation failing red. The gate is recorded as a
+corrected **test harness defect**, not a product failure — see `ver-09-correction.md`.

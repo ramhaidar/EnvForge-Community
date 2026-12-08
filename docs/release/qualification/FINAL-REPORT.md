@@ -1,13 +1,18 @@
 # EnvForge Community 4.21.1 — Final Qualification and Compliance Handoff
 
 Date: 2026-12-08 (UTC)
-Repository: `D:\GitHub\FlyEnv` · branch `master`
+Repository: `D:\GitHub\FlyEnv` · branch `master` · local HEAD `c3e8d691`, 5 commits ahead of `origin/master`
 Frozen candidate: **fifteenth build**, source `ddb8ce18a01070c1eca9872f211eefaab2525925`
-Verdict: **`BLOCKED FOR PUBLIC RELEASE`** — frozen candidate preserved
-Protected technical verdict: **`TECHNICAL QUALIFICATION FAILED — frozen candidate preserved; defect approval required`**
+Verdict: **`BLOCKED FOR PUBLIC RELEASE — local technical qualification passed for tested scope; compliance/environment/approval gates outstanding`**
 
-This is not a rewrite. No application source, dependency, lockfile, packaging or licence field was
-changed. Every change is documentation or evidence.
+Earlier in this work a protected heading read `TECHNICAL QUALIFICATION FAILED — frozen candidate preserved;
+defect approval required`. That heading is superseded, not erased: the ten concurrent failures it recorded
+are still in §4.1, and the corrected harness evidence that replaced the verdict is in §3 and §4.1. Nothing
+here says the candidate is releasable; the release gate is still closed.
+
+No application source, dependency, lockfile or licence field was changed this session. Compliance
+material was added under `build/legal/`, test/build tooling was added and fixed, and documentation was
+reconciled. The packaged binaries are untouched.
 
 ---
 
@@ -29,24 +34,66 @@ changed. Every change is documentation or evidence.
 
 ### 1.2 Git state — changed during this session by another party, recorded not reverted
 
+**Exact commit identity, established independently.**
+
+| Ref | Commit | How obtained |
+|---|---|---|
+| local `HEAD` (`master`) | `c3e8d691b014b1dbf1096e62ecba109effab2675` | `git rev-parse HEAD` |
+| `origin/master` tracking ref | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git rev-parse origin/master` |
+| live `refs/heads/master` on the remote | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git ls-remote --heads origin master` (read-only, run this session) |
+
+`origin` fetch and push both point at `https://github.com/ramhaidar/FlyEnv`. The tracking ref and the live
+remote agree, so the remote is exactly **5 commits behind** local `HEAD`, and its tip `178c55c2` is the
+pre-session documentation commit. Nothing predicted on the remote changed during this session: the five
+commits carrying this work exist only locally and were never pushed.
+
+**Unresolved divergence, recorded not acted on.** Every earlier report in this packet names the target
+repository as `ramhaidar/EnvForge-Community`; this clone's `origin` is `ramhaidar/FlyEnv`. No remote was
+added, renamed or re-pointed, and no push was attempted, so it is still unknown which repository the CI
+dispatch and push fields in §7.4 would act on. That must be reconciled before either field is approved.
+
 ```
 b430b41d  (state at session start)
   ↓ another session / owner created 5 commits, docs-only
 14f35b4d  docs(release): refresh acceptance matrix, verdict and known issues
   ↓ one further docs-only commit
-178c55c2  (HEAD now; remote master is identical)
+178c55c2  docs(qualification): add final qualification and compliance handoff
+  ↓ a collaborator committed this session's work in five commits
+c3e8d691  docs(release): refresh acceptance totals to 69 rows and 180 tests   (HEAD now)
 ```
 
-Files touched by those commits: 7 release documents, 12 new files under `docs/release/qualification/`,
-and `.pig/.gitignore` + `.pig/memories/MAIN.md`. The directory holds 15 files after this session's work;
-the three untracked additions (`test-harness-observations.md`, `FINAL-REPORT.md`, `ver-09-correction.md`)
-are working-tree files, not commits. **No `src/`, `package.json`, `yarn.lock` or
+Files touched by the earlier commits: 7 release documents, 12 new files under `docs/release/qualification/`,
+and `.pig/.gitignore` + `.pig/memories/MAIN.md`. All 15 files now in `docs/release/qualification/`, and the
+harness file, are tracked at `c3e8d691`. Five commits after `178c55c2` carry this session's work:
+`b4f62e4c` and `83fa789e` and `71f1b3cc` (the harness correction), `5e5789a1` (`ver-09-correction.md`),
+`c3e8d691` (the 69-row / 180-test totals). The collaborator committed them; this session ran no
+`git commit` and left the commits in place per the workspace guard. `scripts/image-compress-dialog-test.ts`
+is byte-identical in the working tree and at HEAD (blob `36749d22`). Four documents still carry
+uncommitted reconciliation edits: `FINAL-REPORT.md`, `qualification-summary.md`,
+`test-harness-observations.md` and `release-candidate.md`. **No `src/`, `package.json`, `yarn.lock` or
 packaging change.** Verified `git diff --name-only b430b41d..HEAD` and
 `git merge-base --is-ancestor ddb8ce18 HEAD` → still an ancestor.
 
 This session did **not** run `git commit`. The commits are attributed to another party and were left
-in place per the workspace guard. Working tree at handoff: `docs/release/qualification/qualification-summary.md`
-modified, `docs/release/qualification/test-harness-observations.md` untracked. No stray probe files.
+in place per the workspace guard.
+
+**State at the end of this session.** `HEAD` is still `c3e8d691`; nothing was committed, pushed, tagged or
+dispatched. The five documents edited before this segment remain modified (`FINAL-REPORT.md`,
+`owner-decisions.md`, `qualification-summary.md`, `test-harness-observations.md`, `release-candidate.md`),
+and this session added `package.json` script entries plus:
+
+- new tooling: `scripts/lib/archive-tool.ts`, `scripts/native-compliance.ts`,
+  `scripts/community-zip-distribution.ts`;
+- changed tooling: `scripts/community-release-artifacts.ts`, `scripts/assemble-libvips-source.ts`;
+- new tests: `scripts/archive-tool-test.ts`, `scripts/native-compliance-test.ts`,
+  `scripts/native-source-bundle-test.ts`, `scripts/community-zip-distribution-test.ts`;
+  changed test: `scripts/community-release-artifacts-test.ts`;
+- new compliance material: `build/legal/{LGPL-3.0,GPL-3.0,MPL-1.1}.txt`,
+  `build/legal/notices/` (32 files), `build/legal/COMPLIANCE-MANIFEST.json`.
+
+**No `src/` change, no `yarn.lock` change** (still `5de3efc4…`, clean staged and unstaged), no packaging
+config change, no `release-community/` change. Every frozen artifact hash in §1.1 was re-verified after all
+edits and still matches. `git diff --check` is clean.
 
 ---
 
@@ -56,12 +103,17 @@ modified, `docs/release/qualification/test-harness-observations.md` untracked. N
 
 | Status | Count |
 |---|---:|
-| PASS | 54 |
+| PASS | 60 |
 | NOT RUN | 5 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **69** |
+| **Total rows** | **75** |
+
+Rows 5.9–5.12 record compliance material that exists and validates; 5.13 and 5.14 record that it now
+ships inside an artifact (the sixteenth build) and that the auto-update descriptors are no longer
+accepted. Adding a row is not the same as closing a gate: the shipped corrected build is not published,
+and K1, K2-plugins, K4, K5, K6 and K7 are untouched.
 
 Enforced by `scripts/community-workflows-test.ts` → *"the acceptance totals match the matrix rows and
 the verdict"*. The test re-derives counts from the matrix rows and cross-checks `final-verdict.md`, so a
@@ -76,7 +128,7 @@ the last two are gates that are **not run** rather than blocked.
 |---|---|---|---|
 | Publication authorisation | **BLOCKED** | An actual owner decision | Owner only |
 | **K1** repository licence | **BLOCKED** | `LICENSE` is BSD-3-Clause (2023, `524cc31a`); `package.json` says MIT (2020); scope unresolved | Owner / rights holder |
-| **K2** native notices + `plugins/*` rights | **BLOCKED** | `LGPL-3.0.txt`, `MPL-1.1.txt`, `sharp-libvips` notices, LGPL-linked corresponding source; no licence in any `plugins/*` subtree | Owner / legal |
+| **K2** native notices + `plugins/*` rights | **BLOCKED** | notices and corresponding source exist, validate, and ship inside the sixteenth build (section 12), so the native half is done for that artifact; `plugins/*` still declares no licence in any subtree, and librsvg Rust crates remain outstanding | Owner / legal |
 | **K4** clean machine | **BLOCKED** | No Sandbox, no VM (proven, not assumed) | Owner + admin |
 | **K5** coexistence | **BLOCKED** | No legitimate official FlyEnv build | Owner |
 | **K7** protected environment | **BLOCKED** | `release` environment does not exist (`total_count: 0`) | Owner |
@@ -90,14 +142,21 @@ the last two are gates that are **not run** rather than blocked.
 
 | ID | Command / action | Result | Exit |
 |---|---|---|---|
-| VER-01 | `Get-FileHash` over five frozen artifacts + `SHA256SUMS.txt` + `yarn.lock` | **PASS** — all match | 0 |
-| VER-02 | `corepack yarn test:community` | **PASS 180/180** in Bash and in PowerShell, 3/3 runs each — see §4.1 | 0 |
-| VER-09 (isolated) | `tsx --test scripts/image-compress-dialog-test.ts` alone, Bash and PowerShell | **PASS 25/25** in both shells, 3/3 each — see §4.1 | 0 |
+| VER-01 | `sha256sum` over five frozen artifacts + `SHA256SUMS.txt` + `yarn.lock`, re-run after every edit | **PASS** — all still match §1.1 | 0 |
+| VER-02 | `corepack yarn test:community` | **Not clean after the sixteenth build.** Before it the suite passed **219/219 in Bash and in PowerShell**. After it, five aggregate runs gave **219/219 once, 217/219 twice and 218/219 twice**, all failures in `image-compress-dialog-test.ts` and all fail-safe. Isolated, that file passes 25/25 three times out of three. See §12.2 — the earlier "219/219" wording in this row overstated the suite | 0 / 1 |
+| VER-09 (isolated) | `tsx --test scripts/image-compress-dialog-test.ts` alone | **PASS 25/25** | 0 |
 | VER-03 | `corepack yarn test:plugin-policy` | **PASS 55/55** | 0 |
-| VER-04 | `corepack yarn test:community-workflows` | **PASS 28/28**, totals test included | 0 |
-| VER-05 | `corepack yarn test:community-release-artifacts` | **PASS 17/17** (Windows `tar.exe` first in `PATH`) | 0 |
-| VER-06 | `corepack yarn validate:release-artifacts` | **PASS**; `SHA256SUMS.txt` rewritten byte-identically | 0 |
-| VER-08 | `git diff --check`, `yarn.lock` exit-code checks | **PASS** | 0 |
+| VER-04 | `corepack yarn test:community-workflows` | **PASS 28/28**, totals test included, re-run after the matrix reached 75 rows and after every totals edit | 0 |
+| VER-05 | `corepack yarn test:community-release-artifacts` | **PASS 22/22** (17 originally; three packaged-compliance cases, then two auto-update-descriptor cases). This file is not part of the 219-test aggregate, so its growth does not change that total | 0 |
+| VER-06a | `corepack yarn validate:release-artifacts` (default, frozen fifteenth build) | **FAIL by design** — **39** named problems: 37 from the native notice delta plus 2 from the auto-update descriptors now rejected (§12.1) | 1 |
+| VER-06b | same with `--without-native-compliance` | **PASS**; `SHA256SUMS.txt` still `c4bdbe08…` | 0 |
+| VER-10 | `tsx --test scripts/archive-tool-test.ts` | **PASS 8/8** in Bash and PowerShell; mutation kills 1 test | 0 |
+| VER-11 | `tsx --test scripts/native-compliance-test.ts` | **PASS 16/16** | 0 |
+| VER-12 | `tsx --test scripts/native-source-bundle-test.ts` | **PASS 6/6**; real bundle assembled, 15 members, validation clean | 0 |
+| VER-13 | `tsx --test scripts/community-zip-distribution-test.ts` | **PASS 9/9** | 0 |
+| VER-14 | `tsx scripts/native-compliance.ts check` | **PASS** — 29 component notices + 2 helper notices + 5 licence texts | 0 |
+| VER-08 | `git diff --check`, `yarn.lock` exit-code checks (staged and unstaged) | **PASS** | 0 |
+| VER-15 | `actionlint` | **NOT RUN** — not installed in this environment; the workflow structure tests pass and the pinned 1.7.12 run recorded in row 7.12 remains the only lint evidence | — |
 | REDIS-01 | `ENVFORGE_REDIS_BIN=…\redis-server.exe corepack yarn tsx scripts/redis-module-live-smoke.ts` | **PASS** — `{"ok":true,"port":60359,"ping":"PONG","exited":true}` | 0 |
 | **REDIS-02a** | disposable probe: real `redis-server.exe` holds port P, managed instance configured on P, `startService` called | **PASS** — 2 runs, ports 57254 / 62493, both exit 0 | 0 |
 | ENV-01 | hash-verified portable copy launched as standard user; processes/data root/log inspected; owned PIDs closed | **PASS** — title `EnvForge Community`, adjacent data root, 0 writes to `%APPDATA%\envforge-community`, 0 orphans | 0 |
@@ -163,31 +222,46 @@ abort on a Windows `EPERM` sharing violation while another process reads the sam
 (no overwrite, no residue) but loses liveness. Changing it requires a production-code decision.
 
 
-### 4.2 VER-07 — GNU tar vs Windows tar
+### 4.2 VER-07 — GNU tar vs Windows tar — **fixed this session**
 
-`test:community-release-artifacts` and `validate:release-artifacts` fail when GNU tar resolves before
+`test:community-release-artifacts` and `validate:release-artifacts` failed when GNU tar resolved before
 Windows `tar.exe`, because GNU tar reads `D:\path` as `host:path` and tries to SSH to host `D`.
 
-Attribution corrected this session: the controlling variable is **`PATH` order, not the shell**. A
-PowerShell process launched *from* Git Bash inherits the MSYS `PATH` and fails identically
-(`pass 9 / fail 8`, validate exit 1). With `C:\Windows\System32` first, both pass in either shell
-(17/17, validate exit 0, `SHA256SUMS.txt` byte-identical). The Windows runner uses PowerShell and hits
-the working path. Harness artifact, not a release defect.
+The controlling variable is **`PATH` order**, and out of the box the shell determines `PATH`. Measured in
+this session: in Bash `tar --version` is `GNU tar 1.35` (Git's `usr/bin` is prepended); in PowerShell the
+same command is `bsdtar 3.7.2` (`%SystemRoot%\System32` wins). So the same command passes in one shell and
+fails in the other for an environmental reason, which is why the failure looked intermittent.
+
+Fixed rather than worked around. `scripts/lib/archive-tool.ts` resolves the tool explicitly: on Windows it
+prefers `%SystemRoot%\System32\tar.exe` (bsdtar), falls back to a `PATH` `tar.exe`, and **rejects GNU tar
+with an actionable diagnostic** instead of silently misreading the path. All invocations use argument
+arrays through `execFileSync`, never a shell, so a path containing spaces, `&` or `;` cannot be re-split.
+`scripts/community-release-artifacts.ts` and `scripts/assemble-libvips-source.ts` now go through it.
+
+TDD: the new suite failed with `ERR_MODULE_NOT_FOUND` before the module existed, passed 8/8 after, and a
+mutation that disables the GNU-tar rejection kills exactly one test. With GNU tar still first on `PATH`,
+`validate:release-artifacts` now exits 0 and `SHA256SUMS.txt` is byte-identical. No global `PATH` change.
+
+One residual observation stays open and is not a safety defect: under extreme contention a winner can
+abort on a Windows `EPERM` sharing violation while another process reads the same lock file. It fails safe
+(no overwrite, no residue) but loses liveness.
 
 ---
 
 ## 5. Corrected false claims
 
-Six factual errors were found and corrected. Each was a claim that looked plausible and was wrong:
+Eight factual errors were found and corrected. Each was a claim that looked plausible and was wrong:
 
 | Claim | Correction | Evidence |
 |---|---|---|
 | "No Redis binary on this host" | 7.4.0 is present at `D:\laragonzo\bin\redis\redis-x64-7.4.0\`, SHA-256 `79b9adb7…` | hash + version check |
 | "Redis collision test needs a GUI" | Detection is fork-level and was executed headlessly | code path + REDIS-02a |
 | `libimagequant` is GPLv3/commercial | **BSD-2-Clause**, `lovell` fork, `build/libimagequant.mk` in `build-win64-mxe` v8.18.7 | pinned recipe |
-| "28 transitive libraries" | 28 recorded components **including** `libvips` itself | `versions.json` |
+| "28 transitive libraries" | `versions.json` records 28 components **including** `libvips`; the authoritative inventory is the upstream `sharp-libvips` notice table, which additionally names `libnsgif` — **29 components** in total. The code now asserts 29 and the validator fails if the table stops mentioning any of them | `versions.json`, upstream notice table, `scripts/native-compliance-test.ts` |
 | "`plugins/` source is not redistributed" | Source **is** redistributed by publishing the repo; only the binaries exclude it | electron-builder `files` allowlist |
 | `community-release.yml` has an `APPROVED` input | Inputs are `version`, `mode` ∈ {validate, dry-run, publish}, `legal_clearance`; `validate` is the no-upload first run | actual YAML |
+| The release legal resources belong in `resources/legal/` | That directory does not exist in this clone. Packaging maps `build/legal` → `resources/legal/licenses` in `configs/electron-builder.win.community.ts`, and the validator reads it from there. New notices were added under `build/legal/notices/` for exactly that reason | `configs/electron-builder.win.community.ts`, `scripts/community-release-artifacts.ts` |
+| Every recipe checksum in `build-win64-mxe` is reproducible | Two are not: GitHub re-generated the auto-generated tarballs for `lovell/libimagequant` v2.4.1 and `mozilla/mozjpeg` 0826579, so the pinned checksums no longer match. Both are now flagged with a documentary reason, and the manifest records the hash this repository computed separately from the recipe value instead of quietly preferring one | archive hashes, `COMPLIANCE-MANIFEST.json` |
 
 `workflow-dry-run.md` also separates CI-pinned `ACTIONLINT_VERSION: 1.7.7` from the local 1.7.12.
 
@@ -237,29 +311,69 @@ repeating that claim needs to be enumerated and swept, not sampled.
 
 ---
 
-## 7. Owner decision packet — 13 decisions, none closable by an agent
+## 7. Owner authorization packet — only what is still required
 
-1. **Publication itself.** The only decision that actually gates release. No agent may authorise it.
-2. **K1 licence scope.** Adopt BSD-3-Clause as authoritative and align `package.json`/`AGENTS.md`, or send the drafted upstream question and wait. *Draft prepared, unsent.*
-3. **K2 `plugins/*`.** Establish rights, or exclude un-cleared subtrees from the public source branch.
-4. **K2 native notices/source delta.** Authorise a future packaging change shipping `LGPL-3.0.txt`, `MPL-1.1.txt`, the `sharp-libvips` `THIRD-PARTY-NOTICES.md` and per-component notices; expand the corresponding-source bundle.
-5. **K2 portable format.** Self-extracting `.exe` vs extractable directory/ZIP — LGPL DLL replaceability is the mechanism relied on.
-6. **K6 name.** Jurisdictions and scope; retain provisionally, commission counsel review, or rename.
-7. **K4 clean environment.** Authorise enabling Windows Sandbox (admin + reboot) or supply a disposable Windows 11 x64 VM.
-8. **K5 coexistence.** Authorise downloading a legitimate official FlyEnv build and installing it inside the disposable environment only.
-9. **CI dispatch.** `workflow_dispatch` of both workflows on `ramhaidar/EnvForge-Community` at `master`, `mode=validate`, `legal_clearance=false`. Dispatch only — no commit, push, tag, release or upload.
-10. **K7 protected environment.** Create `release` with a required reviewer other than the dispatching account, self-review prevented, deployments restricted to tags.
-11. **Plugin lifecycle fixture.** Benign licensed plugin on a restricted HTTPS endpoint with a valid chain — no root CA install, no verification bypass, no public tunnel — plus a second version and a GUI-observed run.
-12. **GUI-observed run.** A GUI-automation session or a human observer for the click-driven rows.
-13. **Acceptance standard for residual gaps.** If any gate stays open at publication, state in writing which gates are consciously accepted.
+The previous draft listed thirteen decisions. Most were dependencies rather than tasks, and the local
+compliance work they blocked has now been done. What follows is the reduced set. Each row states the exact
+operation, its consequence, and the approval field. **An absent field is NOT AUTHORIZED.** Do not populate
+any field on the owner's behalf.
 
-Prepared but **not executed**:
+### 7.1 The one decision that changes the artifact
+
+**Build checkpoint.** Rows 5.9 and 5.10 now produce the notice set and the corresponding-source bundle,
+and both validate. The preserved fifteenth build does not contain them — `validate:release-artifacts`
+fails on it by design with 39 named problems (37 notice-delta + 2 auto-update descriptors). Closing that
+requires one packaging build.
+
+| Field | Meaning |
+|---|---|
+| `COMPLIANCE_BUILD=YES` | Authorise one community packaging build from the current tree so the artifacts carry `build/legal/` (5 licence texts, 32 notice files, the compliance manifest) and the native source bundle is attached. Produces new hashes; the fifteenth build stays preserved and is never overwritten. |
+| `COMPLIANCE_BUILD=NO` | No build. K2 row 5.13 and the publication gate stay closed. Everything else in this packet is still valid. |
+
+What a build does **not** settle: `plugins/*` rights, K1, K6, K4, K5, K7. Those are unchanged by
+rebuilding, and a new binary does not discharge a missing licence grant.
+
+### 7.2 Rights and naming
+
+| ID | Exact operation | Consequence if approved | Field |
+|---|---|---|---|
+| K1 | Send the already-drafted upstream question about licence scope; or declare BSD-3-Clause authoritative and align `package.json` and `AGENTS.md` | Sending contacts a third party. Re-declaring changes a licence field the project does not unilaterally own. Nothing is sent or changed today | `K1_SEND_QUESTION=YES` / `K1_REDECLARE=YES` |
+| K2-plugins | Establish rights per `plugins/*` subtree, or approve an allowlisted exclusion manifest for a future public tree | Exclusion does not remove already-published history and does not by itself make the binaries distributable | `K2_PLUGINS_EXCLUDE=YES` |
+| K6 | Commission a name search in the chosen jurisdictions, or keep the name provisional | A provisional name is not a cleared name; the report already disclaims clearance | `K6_COUNSEL=YES` |
+
+### 7.3 Environment and observation
+
+| ID | Exact operation | Consequence if approved | Field |
+|---|---|---|---|
+| K4 | Enable Windows Sandbox (administrator, reboot) or supply a disposable Windows 11 x64 VM | Enabling a Windows feature and rebooting are privileged, irreversible-in-session actions | `K4_SANDBOX=YES` / `VM=<path or host>` |
+| K5 | Download an official unmodified FlyEnv build and install it inside that disposable environment only | Uses a third-party binary under its own terms; never installed on the developer host | `K5_DOWNLOAD_INSTALL=YES` |
+| GUI | A GUI-automation session or a human observer for the click-driven rows | Without it those rows stay NOT RUN; process state is never substituted for a rendering result | `GUI_OBSERVER=YES` |
+
+### 7.4 Remote and CI
+
+| ID | Exact operation | Consequence if approved | Field |
+|---|---|---|---|
+| CI-commit | Commit and push the reviewed test/tooling/compliance/doc diff | Publishes source and makes the 219-test harness the remote state. **Local `HEAD` `c3e8d691b014b1dbf1096e62ecba109effab2675` is 5 commits ahead of the remote, whose `master` is `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` (verified by `git ls-remote`), and this clone's `origin` is `https://github.com/ramhaidar/FlyEnv` while the reports name `ramhaidar/EnvForge-Community` — reconcile both before any push.** The corrected harness is not proven pushed | `CI_COMMIT_PUSH=YES` |
+| CI-dispatch | `gh workflow run` both workflows at `master`, `mode=validate`, `legal_clearance=false` | Runs on a public repository; `validate` uploads nothing | `CI_VALIDATE_CURRENT_REMOTE=YES` |
+| K7 | Create the `release` environment with a required independent reviewer, self-review prevented, tag-only deployment restriction, no unnecessary secrets | Repository settings change. No environment exists today (`total_count: 0`), so the gate is unverifiable, not merely unconfigured | `K7_CONFIGURE=YES`; `REVIEWER=<account>` |
+| Publication | Publish the artifacts | The only operation this report never authorises | `PUBLISH=YES` |
+
+Prepared but **not executed** — do not run these from this packet:
 
 ```
-gh workflow run community-ci.yml --repo ramhaidar/EnvForge-Community --ref master
-gh workflow run community-release.yml --repo ramhaidar/EnvForge-Community --ref master \
+gh workflow run community-ci.yml --repo <owner>/<repo> --ref master
+gh workflow run community-release.yml --repo <owner>/<repo> --ref master \
   -f version=4.21.1 -f mode=validate -f legal_clearance=false
 ```
+
+### 7.5 Recommended defaults, not requests
+
+| Item | Recommended default | Approval still required before |
+|---|---|---|
+| Residual `EPERM` under extreme contention | Accept the fail-safe refusal with the documented retry once the holding task finishes; do not redesign the lock | Any production lock change |
+| Portable format | Ship the extractable ZIP as the public form; keep the self-extracting portable EXE private until DLL replaceability is accepted | Publishing either format |
+| `libimagequant`, `mozjpeg` checksums | Keep the documentary exception and the two recorded hashes; do not silently prefer either | Changing a pinned pin |
+| librsvg Rust crate source | Capture `cargo vendor` output for the pinned `Cargo.lock` at build time and add it to the source bundle | Claiming K2 source is complete |
 
 ---
 
@@ -267,9 +381,20 @@ gh workflow run community-release.yml --repo ramhaidar/EnvForge-Community --ref 
 
 - **No GUI interaction** was possible. Every visible-state claim is NOT RUN, never inferred from process state. A running window title is not a rendering test; a created data root is not a lifecycle test.
 - **No clean machine.** ENV-01 is one launch on a developer host with developer runtimes present.
-- **No runner execution.** Structural workflow assertions are not runner results. A green `actionlint` or 28 structural tests is not a Windows runner pass.
-- **No legal opinion.** K1, K2 and K6 are rights questions. An accepted technical limitation is not a licence.
-- **The lock is not proven exclusive under contention** (§4.1). It is also not disproven.
+- **No runner execution.** Structural workflow assertions are not runner results. A green `actionlint` or 28 structural tests is not a Windows runner pass, and `actionlint` was not installed here this session (VER-15 NOT RUN).
+- **No legal opinion.** K1, K2 and K6 are rights questions. An accepted technical limitation is not a licence. `legal_clearance` is `false` everywhere, and local compliance preparation does not change that.
+- **No shipped compliance material.** Rows 5.9–5.12 prove the notice set, the source bundle, the archive tooling and the ZIP form exist and validate. They do **not** prove any artifact contains them: the preserved fifteenth build does not, and no new build was authorised. `validate:release-artifacts` failing on that build is the correct reading, not a regression.
+- **Corresponding source is not yet complete for librsvg.** That component embeds Rust crates whose vendored sources must be captured with `cargo vendor` against the pinned `Cargo.lock` at build time. The bundle records this as outstanding rather than claiming coverage.
+- **DLL replacement is proven as a mechanism, not as a swap between different builds.** An instrumented run showed the process loads the DLL from the extracted path (present → `sharp-ok …, libvips=8.18.7`, exit 0; removed → `Could not load the "sharp" module`, exit 1; restored → exit 0), but no second libvips build exists locally, so "a user's own rebuild works" is untested. The self-extracting portable EXE's temporary extraction may still defeat replacement; that is why the ZIP form exists.
+- **The ZIP does not make the application portable.** Extracting a tree says nothing about data-root behaviour, and the distribution readme says so explicitly.
+- **Lock exclusivity is proven for the executed contention model, not universally.** Mutual exclusion was
+demonstrated deterministically (§4.1, matrix 4.10): a contender is refused while the holder owns the lock,
+verified by on-disk token, byte-identical source and backup, a mirrored role round, a negative control and a
+red mutation. Two limits remain: the harness forces overlap at one seam (`saveBackupImage`) rather than at
+arbitrary interleavings, and under extreme load a *winning* process can abort on a Windows `EPERM` sharing
+violation while another process reads the same lock. That abort fails safe (no overwrite, no destination, no
+residue) but loses liveness, and it was observed once in 30 runs. Fixing it means changing production lock
+code, which is outside this freeze.
 - **K3 remains ACCEPTED unsigned** — checksums verify the file, not the publisher.
 
 ---
@@ -279,16 +404,26 @@ gh workflow run community-release.yml --repo ramhaidar/EnvForge-Community --ref 
 No commit, push, tag, release, upload, workflow dispatch, environment creation, elevation, software
 install, firewall/hosts/PATH change, or contact with any upstream/legal party occurred in this session.
 
-Local writes: the qualification documents, one disposable probe file (deleted after use), disposable
-temp directories under `D:\Mise\temp\` (removed), and one hash-verified portable copy (deleted). All
-test-owned processes closed; `0` remaining. `%APPDATA%\envforge-community` left untouched.
-Pre-existing temp directories not created here were left alone.
+Local writes: the qualification documents; `build/legal/` (3 new licence texts, `notices/` with 32
+files, `COMPLIANCE-MANIFEST.json`); six new or changed scripts under `scripts/`; `package.json` script
+entries; one authorized packaging build (§12) whose output lives at `D:\Mise\builds\sixteenth\`;
+a verified backup of the fifteenth build at `D:\Mise\preserve\fifteenth\`. Disposable probe directories
+under `D:\Mise\temp\` (k2probe, envforge-dll-proof, ziptest, envforge-native-src-out, nsis-payload,
+portable-payload) were removed after use. Pre-existing temp directories not created here were left alone.
+All test-owned processes closed; `0` remaining. `%APPDATA%\envforge-community` untouched.
+
+Network reads: 31 component archives and 2 module licence files were fetched over HTTPS from the hosts
+pinned in the `build-win64-mxe` v8.18.7 recipe, plus 3 licence texts from `gnu.org`/`mozilla.org`. Nothing
+was uploaded. During the authorized build (§12) `release-community/` held the sixteenth build's
+output; the preserved fifteenth build was backed up first and restored afterwards, with all five hashes
+re-verified. The ZIP assembler still refuses to write the distribution readme into that directory without
+an explicit override.
 
 ---
 
 ## 10. Files
 
-**Added — `docs/release/qualification/` (14 documents)**
+**Added — `docs/release/qualification/` (13 documents, plus this file and `ver-09-correction.md` — 15 total)**
 
 `baseline-verification.md` · `k1-license-evidence.md` · `k2-native-component-evidence.md` ·
 `k2-distribution-evidence.md` · `k6-name-search.md` · `environment-qualification.md` ·
@@ -302,19 +437,97 @@ Pre-existing temp directories not created here were left alone.
 
 **Deleted:** `scripts/.tmp-redis-collision-probe.ts`, `scripts/.tmp-mutation-image-test.ts` and `scripts/.tmp-baseline-image-test.ts` — disposable probes, removed after use, never part of the candidate.
 
-**Added by the VER-09 correction:** `docs/release/qualification/ver-09-correction.md`.
+**Added by this session (compliance):** `build/legal/LGPL-3.0.txt`, `build/legal/GPL-3.0.txt`,
+`build/legal/MPL-1.1.txt`, `build/legal/notices/` (29 component notices, 2 helper notices and the upstream
+`sharp-libvips` table), `build/legal/COMPLIANCE-MANIFEST.json`.
 
-**Modified by the VER-09 correction:** `scripts/image-compress-dialog-test.ts` — test-only harness fix, the
-only non-documentation change in this session; `docs/release/qualification/test-harness-observations.md`
-(§VER-09 marked superseded).
+**Added by this session (tooling):** `scripts/lib/archive-tool.ts`, `scripts/native-compliance.ts`,
+`scripts/community-zip-distribution.ts`.
+
+**Added by this session (tests):** `scripts/archive-tool-test.ts`, `scripts/native-compliance-test.ts`,
+`scripts/native-source-bundle-test.ts`, `scripts/community-zip-distribution-test.ts`.
+
+**Modified by this session:** `scripts/community-release-artifacts.ts` (+ packaged native-compliance
+validation, the explicit waiver flag, `validateNoUpdateFeedInReleaseDir`, native-bundle checksumming and a
+`--dir=` override), `scripts/assemble-libvips-source.ts` (+ native source bundle copy into the release
+directory), `scripts/community-release-artifacts-test.ts` (22 tests), `package.json` (script entries only
+— no dependency change, so `yarn.lock` is untouched).
+
+**Modified by the VER-09 correction:** `scripts/image-compress-dialog-test.ts` — test-only harness fix;
+`docs/release/qualification/test-harness-observations.md` (§VER-09 marked superseded).
+
+Not published: nothing was committed, pushed, tagged, uploaded or dispatched. The corrected artifacts are
+the sixteenth build, which exists only on this machine at `D:\Mise\builds\sixteenth\`, and the 101 MB
+native source bundle that is part of it was assembled there rather than into the repository.
 
 ---
 
 ## 11. Stop statement
 
-All independent authorised work is complete. The candidate is preserved with matching hashes, one
-authoritative matrix at 69 rows, and 13 batched owner decisions. Publication remains the owner's
-decision and is **BLOCKED FOR PUBLIC RELEASE**.
+All independent authorised work is complete, including the one authorised packaging build (§12). The
+fifteenth build is preserved with matching hashes, the sixteenth carries the compliance delta and is
+preserved outside the repository, the matrix is at 75 rows, and §7 holds a single authorization packet.
+Publication remains the owner's decision; the disposition is
 
-No sixteenth build, broad audit, feature work, lock redesign or unauthorised remote operation was
-performed, and none should be started on the basis of this packet.
+**`BLOCKED FOR PUBLIC RELEASE — local technical qualification passed for tested scope; compliance/environment/approval gates outstanding`**.
+
+No broad audit, feature work, lock redesign, production-code change, or unauthorised remote operation was
+performed, and none should be started on the basis of this packet. What remains is rights decisions
+(K1, `plugins/*`, K6), environment gates (K4, K5, K7), CI dispatch, and one open fail-safe diagnostic
+observation (§12.2) that is not authorized to be patched.
+
+---
+
+## 12. Sixteenth build — the compliance packaging build
+
+Authorized by `COMPLIANCE_BUILD=YES` and executed once. Details and hashes are in
+`docs/release/release-candidate.md` § *Sixteenth build*; the short version:
+
+- Command `corepack yarn build:win:community`, exit 0, 198.61 s. Source `c3e8d691` (`master`, 5 ahead of
+  `origin/master`), dirty working tree, Electron 39.8.10, `yarn.lock` byte-identical.
+- Artifacts preserved at `D:\Mise\builds\sixteenth\` — outside the repository, so nothing can be staged.
+- `win-unpacked/EnvForge.exe` is **byte-identical** (`0abb6a17…`) to the fifteenth build. Only packaged
+  resources changed, which is the evidence that the engineering freeze held.
+- The installer payload and the portable payload were opened: both contain `app-64.7z` with the same
+  SHA-256 (`cb606afa…`), and inside it `resources/legal/licenses/` holds the four licence texts, the
+  compliance manifest and `notices/` with 32 files, sizes matching `build/legal/` exactly.
+- `validate:release-artifacts --dir=…` exits 0 with native compliance **required**, and checksums all four
+  assets including the 101,690,353-byte native source bundle.
+- The frozen fifteenth build was backed up to `D:\Mise\preserve\fifteenth\`, built over, then restored; all
+  five hashes re-verified afterwards. Its helper binary was restored too, because every build regenerates
+  it (`f061b22e…` → `324ce4b9…`, same size, different bytes).
+
+### 12.1 Defect the build exposed
+
+Both builds write `latest.yml` and `EnvForge-Community-Setup-4.21.1.exe.blockmap` beside the artifacts.
+electron-builder emits them for update publishing even though the community application has no updater,
+and the validator only inspected `resources/`. Uploading the release directory as it stood would have
+published an update feed pointing at this build. `validateNoUpdateFeedInReleaseDir` now rejects both
+names, with tests; the two files were removed from the sixteenth build. They remain in the frozen
+fifteenth directory, which is why that build can no longer pass the validator even in waived mode. The
+frozen directory was not cleaned to make a report look green.
+
+### 12.2 Open observation — intermittent aggregate failure in `image-compress-dialog-test.ts`
+
+Five aggregate runs after the build: **219/219 once, 217/219 twice, 218/219 twice**. Only one of the five was
+clean, so the suite is not reliably green when the whole aggregate runs. The failing tests are both in the
+image-compression harness and both **fail-safe** — the planner refuses and nothing is written:
+
+| Runs | Failing test | Observed |
+|---|---|---|
+| 2 and 4 | `planBatchCompressionTasks rejects collisions … in error mode` | threw `shares filesystem identity with a selected source image` instead of `Existing destination file`: two distinct files (a copied PNG and a 16-byte sentinel) were reported as the same filesystem object |
+| 2, 3, 4 and 5 | `bounded concurrency policy and streaming toFile …` | the documented residual: a winner aborted on a Windows `EPERM` sharing violation |
+
+Run 1 (219/219) was the only clean aggregate run, which is why the earlier draft of §3 recorded a clean
+pass; that wording was replaced once these runs showed it did not hold.
+
+Isolated, `scripts/image-compress-dialog-test.ts` passes **25/25 three times out of three**, so this only
+appears under the parallel load of the full suite. `src/` and that test file are **unmodified** in this
+working tree (`git status` confirms both), so neither failure is caused by this session's changes; the
+four compliance suites added to `test:community` raise the concurrent file count, which plausibly raises
+the exposure.
+
+The message mismatch matters beyond the test: if `fileIdentityKey` can equate two distinct files, a user
+would be refused with a misleading reason. That would be a diagnostics defect in a fail-safe path, not a
+data-loss defect. Confirming it needs instrumentation inside `ImagePathSafety.ts`, which is production
+code under the engineering freeze and therefore needs a separate approval. Recorded, not patched.

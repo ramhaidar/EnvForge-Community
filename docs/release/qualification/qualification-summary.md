@@ -11,8 +11,8 @@ Released nothing. Tagged nothing. Committed nothing. Pushed nothing. Built nothi
 
 | Field | Value |
 |---|---|
-| Source revision (working HEAD) | `b430b41d5f141423397ef9ee3b652d70e85d6bfa` |
-| Frozen fifteenth-build source revision | `ddb8ce18a01070c1eca9872f211eefaab2525925` (3 documentation-only commits before HEAD) |
+| Source revision (working HEAD) | `c3e8d691` — tests below ran at `178c55c2`; the harness file is byte-identical at both (blob `36749d22`) |
+| Frozen fifteenth-build source revision | `ddb8ce18a01070c1eca9872f211eefaab2525925` (verified still an ancestor of HEAD) |
 | Application version | 4.21.1 |
 | Setup | 155,302,807 B · `424a60a3de8d993bdd2146d3e31d71e311d824c8029e023494a9ab22523bf5ba` ✓ |
 | Portable | 155,023,673 B · `02e007b3badb379ad59d80c2fc0cb9c1c89ebb3aebcb7a26d74636153d0b21b3` ✓ |
@@ -36,7 +36,7 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 | Privilege changes | **None** — ran as standard non-admin user throughout; no elevation |
 | System software | **None installed, removed or upgraded** |
 | Files written outside the repository | Only disposable test copies under `D:\Mise\temp\`, all deleted |
-| Files written inside the repository | 7 release documents modified + `docs/release/qualification/` added; all documentation |
+| Files written inside the repository | 7 release documents modified + `docs/release/qualification/` added, plus **one non-documentation file**: `scripts/image-compress-dialog-test.ts` (test-only harness correction; no application source, lock logic, packaging or lockfile touched) |
 | Owner authorizations used | None beyond the handoff's standing authorization for read-only inspection and local disposable tests |
 
 ## New evidence obtained
@@ -135,6 +135,8 @@ Added:
 - `docs/release/qualification/test-harness-observations.md` (VER-07 tar quirk, VER-09 contention sensitivity)
 - `docs/release/qualification/owner-decisions.md`
 - `docs/release/qualification/qualification-summary.md` (this file)
+- `docs/release/qualification/ver-09-correction.md` (VER-09 root causes, correction, A/B and mutation evidence)
+- `docs/release/qualification/FINAL-REPORT.md`
 
 Modified:
 
@@ -145,6 +147,7 @@ Modified:
 - `docs/release/known-issues.md` — K7 reserved for the protected environment, relocation renumbered K18 with a mapping note; K11 and K15 both corrected to state that the native Redis binary is present and was exercised headlessly
 - `docs/release/final-verdict.md` — totals reconciled; legacy-site-list wording replaced with the migration result and the downgrade limitation kept distinct; Redis not-run line corrected; "throwaway version" publish suggestion replaced
 - `docs/release/release-acceptance-matrix.md` — `1.1-a` HEAD corrected; `4.2` carries fifteenth-build re-verification; `4.5` evidence corrected; `4.8` added; `7.7`/`7.8` carry real API observations; totals re-derived
+- `scripts/image-compress-dialog-test.ts` — **test-only** harness correction: four defects, 24 → 25 tests, no assertion relaxed, no product code touched (see `ver-09-correction.md`)
 
 ## Known limitations of this packet
 
@@ -225,8 +228,8 @@ One batched decision from `owner-decisions.md`. The cheapest unblock now:
    the binary, and the fifteenth build stays preserved either way.
 2. **CI dispatch** (item 9) — the source is already public at exactly the frozen SHA, so
    `mode=validate` requires no transfer, no commit and no push, and uploads nothing.
-2. **GUI-observed Redis run** (item 12) — narrower than before. Collision detection is now proven;
+3. **GUI-observed Redis run** (item 12) — narrower than before. Collision detection is now proven;
    only the packaged modal and its recovery path remain, and the steps are written down.
 
-Neither closes a legal gate. K1 and K2 still require a real rights decision before any public
-release, and no amount of passing tests changes that.
+Neither of 2 and 3 closes a legal gate. K1 and the `plugins/*` rights question still require a real rights
+decision before any public release, and a rebuild does not discharge either.
