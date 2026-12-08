@@ -1489,6 +1489,7 @@ test('serialized stale-lock recovery prevents Process B from moving or deleting 
       )
       const racers = Array.from({ length: 4 }, (_, idx) =>
         new Promise<{ idx: number; status: string }>((resolveRacer) => {
+          const holdMarker = join(work, `hold-round-${round}-${idx}.marker`)
           const child = spawn(
             process.execPath,
             [
@@ -1496,11 +1497,19 @@ test('serialized stale-lock recovery prevents Process B from moving or deleting 
               'tsx',
               '-e',
               `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock, releaseDestinationLock }) => {
+                const { writeFileSync, unlinkSync } = await import('node:fs');
                 try {
                   const lock = await acquireDestinationLock(${JSON.stringify(target)});
+                  let overlapped = false;
+                  try {
+                    writeFileSync(${JSON.stringify(holdMarker)}, String(process.pid), { flag: 'wx' });
+                  } catch (markerError) {
+                    if (markerError && markerError.code === 'EEXIST') { overlapped = true; } else { throw markerError; }
+                  }
                   await new Promise((r) => setTimeout(r, 80));
+                  if (!overlapped) { try { unlinkSync(${JSON.stringify(holdMarker)}); } catch (cleanupError) { if (!cleanupError || cleanupError.code !== 'ENOENT') { throw cleanupError; } } }
                   await releaseDestinationLock(lock);
-                  process.stdout.write('WIN');
+                  process.stdout.write(overlapped ? 'OVERLAP' : 'WIN');
                 } catch {
                   process.stdout.write('LOSE');
                 }
@@ -1514,8 +1523,21 @@ test('serialized stale-lock recovery prevents Process B from moving or deleting 
         })
       )
       const results = await Promise.all(racers)
+      const overlapped = results.filter((r) => r.status === 'OVERLAP')
       const winners = results.filter((r) => r.status === 'WIN')
-      assert.equal(winners.length, 1, `Expected 1 winner in round ${round}, got ${JSON.stringify(results)}`)
+      // Real invariant: no two racers may hold the destination at the same instant.
+      // The exclusive hold marker proves mutual exclusion directly instead of inferring it
+      // from exit codes, which only record order of arrival, not overlap.
+      assert.equal(
+        overlapped.length,
+        0,
+        `concurrent ownership detected in round ${round}: ${JSON.stringify(results)}`
+      )
+      // Liveness: the stale lock must be recovered by someone.
+      assert.ok(
+        winners.length >= 1,
+        `at least one process must acquire in round ${round}: ${JSON.stringify(results)}`
+      )
       assert.equal(existsSync(lockPath), false)
     }
   } finally {
