@@ -107,19 +107,18 @@ Counted from `docs/release/release-acceptance-matrix.md`, verified by the totals
 
 | Status | Count |
 |---|---:|
-| PASS | 54 |
+| PASS | 60 |
 | NOT RUN | 5 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **69** |
+| **Total rows** | **75** |
 
-Change from the previous record: 66 → **69** rows, 52 → **54** PASS, 4 → **5** NOT RUN. Three rows
-were added: `4.8` (packaged Redis collision modal, NOT RUN — previously buried in compound `4.5`),
-`4.9` (native headless collision detection, **PASS**), and `4.10` (deterministic image destination-lock
-exclusivity, **PASS**, added by the VER-09 harness correction). All are documented splits or new
-evidence of checks that were previously hidden inside a compound row. No PASS was downgraded and no
-BLOCKED was relabelled.
+Change from the previous record: 66 → **75** rows, 52 → **60** PASS, 4 → **5** NOT RUN, 9 BLOCKED,
+1 ACCEPTED, 0 FAIL. The earlier `4.8`, `4.9` and `4.10` rows were documented splits or new evidence;
+the compliance work then added `5.9`–`5.14` (native notice set, corresponding source, archive tool,
+extractable ZIP with the DLL-replacement proof, shipped artifact delta, auto-update descriptor rule) and
+rewrote `3.1-a` and `5.7`. No PASS was downgraded and no BLOCKED row was relabelled.
 
 ## Files changed
 

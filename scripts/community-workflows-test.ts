@@ -538,4 +538,28 @@ test('the acceptance totals match the matrix rows and the verdict', () => {
     'the verdict ACCEPTED count must match the matrix'
   )
   assert.equal(fail, declared.FAIL ?? 0, 'the verdict FAIL count must match the matrix')
+
+  // The summary is part of the same handoff, so it must not drift from the matrix.
+  const summary = readFileSync('docs/release/qualification/qualification-summary.md', 'utf8')
+  const section = summary.split('## Final gate counts')[1]?.split(/\n## /)[0] ?? ''
+  assert.ok(section, 'the qualification summary must carry a gate-count block')
+  const summaryTotals: Record<string, number> = {}
+  let summaryTotal = 0
+  for (const line of section.split('\n')) {
+    const cells = line.split('|').map((c) => normalise(c))
+    if (cells.length < 4) continue
+    const label = cells[1]
+    const value = Number(cells[2])
+    if (!label || !Number.isFinite(value)) continue
+    if (label === 'Total rows') summaryTotal = value
+    else if (vocabulary.includes(label)) summaryTotals[label] = value
+  }
+  assert.equal(summaryTotal, declaredTotal, 'the summary row count must match the matrix')
+  for (const status of vocabulary) {
+    assert.equal(
+      summaryTotals[status] ?? 0,
+      declared[status] ?? 0,
+      `the summary ${status} count must match the matrix`
+    )
+  }
 })

@@ -135,8 +135,10 @@ accepted. Adding a row is not the same as closing a gate: the shipped corrected 
 and K1, K2-plugins, K4, K5, K6 and K7 are untouched.
 
 Enforced by `scripts/community-workflows-test.ts` → *"the acceptance totals match the matrix rows and
-the verdict"*. The test re-derives counts from the matrix rows and cross-checks `final-verdict.md`, so a
-declared number that does not match the rows fails the suite.
+the verdict"*. The test re-derives counts from the matrix rows and cross-checks both `final-verdict.md`
+and the `## Final gate counts` block in `qualification-summary.md`, so a declared number that does not
+match the rows fails the suite. The summary cross-check was added after a verifier pass found that file
+still quoting 69 rows / 54 PASS; a mutation back to `54` fails exactly one test.
 
 ### 2.2 Blocking gates and unexecuted gates
 
