@@ -9,8 +9,9 @@ import type {
   WatermarkConfig,
   WatermarkPosition
 } from './imageCompress.type'
+import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { stat, mkdir, copyFile } from 'fs/promises'
+import { stat, mkdir, copyFile, open, rename, unlink } from 'fs/promises'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { dirname, extname, join, basename } from 'node:path'
 
@@ -1035,6 +1036,9 @@ export class ImageCompressTask implements TaskItem {
    * 采用 Buffer 中转方案，彻底解决双重处理和元数据获取问题
    */
   private async saveImage(pipeline: Sharp): Promise<boolean> {
+    let reservedOutputByUs = false
+    let tempOutputPath = ''
+    let finalized = false
     try {
       const outputDir = dirname(this.path)
       await mkdir(outputDir, { recursive: true })
@@ -1075,13 +1079,51 @@ export class ImageCompressTask implements TaskItem {
         pipeline = pipeline.timeout({ seconds: this.config.timeoutSeconds })
       }
 
-      await this.saveBackupImage()
-      await pipeline.toFile(this.path)
+      const isExplicitOverwrite = Boolean(this.backupPath)
+      if (!isExplicitOverwrite) {
+        // Atomically reserve the destination with O_EXCL so a pre-existing file or
+        // concurrent task/process cannot be silently overwritten.
+        const reservationHandle = await open(
+          this.path,
+          constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
+        )
+        reservedOutputByUs = true
+        await reservationHandle.close()
+      }
+
+      const outputBuffer = await pipeline.toBuffer()
+
+      if (isExplicitOverwrite) {
+        // Exclusive backup must succeed before the original file is replaced.
+        await this.saveBackupImage()
+      }
+
+      tempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
+      const tempHandle = await open(
+        tempOutputPath,
+        constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
+      )
+      try {
+        await tempHandle.writeFile(outputBuffer)
+      } finally {
+        await tempHandle.close()
+      }
+
+      await rename(tempOutputPath, this.path)
+      tempOutputPath = ''
+      finalized = true
       return true
     } catch (error: any) {
       this.errorMessage = `保存图片失败: ${error.message}`
       this.hasError = true
       return false
+    } finally {
+      if (tempOutputPath) {
+        await unlink(tempOutputPath).catch(() => {})
+      }
+      if (!finalized && reservedOutputByUs) {
+        await unlink(this.path).catch(() => {})
+      }
     }
   }
 

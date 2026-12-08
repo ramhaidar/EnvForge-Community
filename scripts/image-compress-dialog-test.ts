@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, normalize, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import sharp from 'sharp'
 sharp.cache(false)
@@ -385,6 +398,236 @@ test('intentional overwrite mode preserves original extensions in backups and pr
     assert.equal(sha256(planned[0].backupPath), originalHash)
     const outMeta = await sharp(planned[0].outputPath).metadata()
     assert.equal(outMeta.format, 'webp')
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('atomic output reservation refuses sentinel created after planning', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-post-plan-'))
+  try {
+    const srcDir = join(work, 'src')
+    const outDir = join(work, 'out')
+    mkdirSync(srcDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+
+    const srcImg = join(srcDir, 'photo.png')
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(srcImg)
+    const srcHash = sha256(srcImg)
+
+    const planned = planBatchCompressionTasks({
+      sourcePaths: [srcImg],
+      commonPath: srcDir,
+      saveDir: outDir,
+      backupDir: '',
+      format: 'webp',
+      conflictPolicy: 'unique'
+    })
+    assert.equal(planned.length, 1)
+
+    // Create sentinel AFTER planning, BEFORE task execution.
+    writeFileSync(planned[0].outputPath, 'late-sentinel')
+    const sentinelHash = sha256(planned[0].outputPath)
+
+    const info = new ImageInfoFetchTask(planned[0].sourcePath)
+    await info.run()
+    const task = new ImageCompressTask(
+      info,
+      baseSharpConfig('webp'),
+      planned[0].outputPath,
+      planned[0].backupPath
+    )
+    const ok = await task.run()
+    assert.equal(ok, false)
+    assert.equal(task.hasError, true)
+    assert.equal(sha256(planned[0].outputPath), sentinelHash)
+    assert.equal(sha256(srcImg), srcHash)
+    assert.deepEqual(readdirSync(outDir), ['photo.webp'])
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('two concurrent tasks targeting the same destination never overwrite each other', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-concurrent-task-'))
+  try {
+    const src1 = join(work, 'a.png')
+    const src2 = join(work, 'b.png')
+    const outDir = join(work, 'out')
+    const dest = join(outDir, 'shared.webp')
+    mkdirSync(outDir, { recursive: true })
+
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src1)
+    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(src2)
+
+    const info1 = new ImageInfoFetchTask(src1)
+    const info2 = new ImageInfoFetchTask(src2)
+    await Promise.all([info1.run(), info2.run()])
+
+    const t1 = new ImageCompressTask(info1, baseSharpConfig('webp'), dest, '')
+    const t2 = new ImageCompressTask(info2, baseSharpConfig('webp'), dest, '')
+
+    const results = await Promise.all([t1.run(), t2.run()])
+    assert.equal(results.filter(Boolean).length, 1)
+    assert.equal(results.filter((r) => !r).length, 1)
+
+    const meta = await sharp(dest).metadata()
+    assert.equal(meta.format, 'webp')
+    assert.deepEqual(readdirSync(outDir), ['shared.webp'])
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('two independent processes targeting the same destination never overwrite each other', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-concurrent-proc-'))
+  try {
+    const src1 = join(work, 'p1.png')
+    const src2 = join(work, 'p2.png')
+    const outDir = join(work, 'out')
+    const dest = join(outDir, 'race.webp')
+    const runnerScript = join(work, 'run-one.ts')
+    mkdirSync(outDir, { recursive: true })
+
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src1)
+    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(src2)
+
+    writeFileSync(
+      runnerScript,
+      `
+import { ImageInfoFetchTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageInfoFetchTask.ts')).href)}
+import { ImageCompressTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageCompressTask.ts')).href)}
+async function main() {
+  const [src, dest] = process.argv.slice(2)
+  const info = new ImageInfoFetchTask(src)
+  await info.run()
+  const task = new ImageCompressTask(info, {
+    fit: 'cover', position: 'centre', kernel: 'cubic',
+    withoutEnlargement: true, withoutReduction: false, fastShrinkOnLoad: true,
+    format: 'webp', compressOpen: true, webp: { quality: 80, effort: 4 }
+  } as any, dest, '')
+  const ok = await task.run()
+  process.exit(ok ? 0 : 2)
+}
+main().catch((err) => { console.error(err); process.exit(1) })
+`,
+      'utf8'
+    )
+
+    const spawnWorker = (src: string) =>
+      new Promise<number | null>((resolveExit, rejectExit) => {
+        const cp = spawn(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), runnerScript, src, dest], {
+          stdio: 'ignore'
+        })
+        cp.on('error', rejectExit)
+        cp.on('exit', (code) => resolveExit(code))
+      })
+
+    const codes = await Promise.all([spawnWorker(src1), spawnWorker(src2)])
+    assert.deepEqual(codes.sort(), [0, 2])
+    const meta = await sharp(dest).metadata()
+    assert.equal(meta.format, 'webp')
+    assert.deepEqual(readdirSync(outDir), ['race.webp'])
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('failed output write cleans up temp files and reservations while preserving originals', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-write-fail-'))
+  try {
+    const srcDir = join(work, 'src')
+    const outDir = join(work, 'out')
+    const backupDir = join(work, 'backup')
+    mkdirSync(srcDir, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+    mkdirSync(backupDir, { recursive: true })
+
+    // 1. Corrupt source file in non-overwrite mode -> reservation must be cleaned up.
+    const badSrc = join(srcDir, 'corrupt.png')
+    writeFileSync(badSrc, 'not-a-valid-png')
+    const badDest = join(outDir, 'corrupt.webp')
+    const badInfo = new ImageInfoFetchTask(badSrc)
+    await badInfo.run()
+    // Force validation past info.hasError to exercise saveImage failure cleanup.
+    badInfo.hasError = false
+    badInfo.ext = 'png'
+    const badTask = new ImageCompressTask(badInfo, baseSharpConfig('webp'), badDest, '')
+    const badOk = await badTask.run()
+    assert.equal(badOk, false)
+    assert.equal(existsSync(badDest), false)
+    assert.deepEqual(readdirSync(outDir), [])
+
+    // 2. Explicit overwrite when backup already exists -> original and existing backup preserved.
+    const goodSrc = join(srcDir, 'good.png')
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(goodSrc)
+    const goodHash = sha256(goodSrc)
+    const existingBackup = join(backupDir, 'good.png')
+    writeFileSync(existingBackup, 'keep-existing-backup')
+
+    const goodInfo = new ImageInfoFetchTask(goodSrc)
+    await goodInfo.run()
+    const overwriteTask = new ImageCompressTask(
+      goodInfo,
+      baseSharpConfig('none'),
+      goodSrc,
+      existingBackup
+    )
+    const overwriteOk = await overwriteTask.run()
+    assert.equal(overwriteOk, false)
+    assert.equal(sha256(goodSrc), goodHash)
+    assert.equal(readFileSync(existingBackup, 'utf8'), 'keep-existing-backup')
+    assert.deepEqual(readdirSync(srcDir).sort(), ['corrupt.png', 'good.png'])
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('detects NTFS hard-link aliases and directory junction aliases', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-alias-'))
+  try {
+    const dirA = join(work, 'real')
+    const dirB = join(work, 'other')
+    const outDir = join(work, 'out')
+    mkdirSync(dirA, { recursive: true })
+    mkdirSync(dirB, { recursive: true })
+    mkdirSync(outDir, { recursive: true })
+
+    const orig = join(dirA, 'orig.png')
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(orig)
+
+    // Hard-link alias in another directory.
+    const hardLink = join(dirB, 'hardlink.png')
+    linkSync(orig, hardLink)
+    assert.throws(
+      () =>
+        planBatchCompressionTasks({
+          sourcePaths: [orig, hardLink],
+          commonPath: work,
+          saveDir: outDir,
+          backupDir: '',
+          format: 'none',
+          conflictPolicy: 'error'
+        }),
+      /hard-link alias/i
+    )
+
+    // Directory junction / symlink alias.
+    const junctionDir = join(work, 'junction')
+    symlinkSync(dirA, junctionDir, process.platform === 'win32' ? 'junction' : 'dir')
+    const junctionFile = join(junctionDir, 'orig.png')
+    assert.throws(
+      () =>
+        planBatchCompressionTasks({
+          sourcePaths: [orig, junctionFile],
+          commonPath: work,
+          saveDir: outDir,
+          backupDir: '',
+          format: 'none',
+          conflictPolicy: 'error'
+        }),
+      /Duplicate source image/i
+    )
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }

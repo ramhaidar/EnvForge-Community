@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative } from 'node:path'
 
 export interface BatchOutputPathParams {
@@ -87,6 +87,30 @@ export function canonicalPathKey(
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved
 }
 
+/**
+ * Returns a filesystem-level `(dev, ino)` identity key for an existing file so
+ * hard-link aliases (including Windows NTFS hard links) are detected even when
+ * their directory paths differ. Returns `undefined` if the file does not exist
+ * or the platform reports a zero/non-finite inode.
+ */
+export function fileIdentityKey(targetPath: string): string | undefined {
+  try {
+    if (!existsSync(targetPath)) {
+      return undefined
+    }
+    const st = statSync(targetPath)
+    if (!st.isFile()) {
+      return undefined
+    }
+    if (Number.isFinite(st.dev) && Number.isFinite(st.ino) && st.ino !== 0) {
+      return `inode:${st.dev}:${st.ino}`
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
 function pathsEqual(
   a: string,
   b: string,
@@ -152,14 +176,22 @@ export function planBatchCompressionTasks(options: BatchPlanOptions): PlannedBat
   })
 
   const allSourceKeys = new Set<string>()
+  const allSourceIdentities = new Set<string>()
   const normalizedSources = options.sourcePaths.map((p) => {
     const norm = normalize(p)
     const key = canonicalPathKey(norm, resolveCanonical)
     if (allSourceKeys.has(key)) {
       throw new Error(`Duplicate source image in batch: "${norm}"`)
     }
+    const identity = fileIdentityKey(norm)
+    if (identity && allSourceIdentities.has(identity)) {
+      throw new Error(`Duplicate source image in batch (hard-link alias): "${norm}"`)
+    }
     allSourceKeys.add(key)
-    return { norm, key }
+    if (identity) {
+      allSourceIdentities.add(identity)
+    }
+    return { norm, key, identity }
   })
 
   const usedOutputKeys = new Set<string>()
@@ -177,6 +209,10 @@ export function planBatchCompressionTasks(options: BatchPlanOptions): PlannedBat
         const key = canonicalPathKey(candidate, resolveCanonical)
         if (allSourceKeys.has(key)) {
           return `Backup path "${candidate}" overlaps a selected source image`
+        }
+        const candidateIdentity = pathExists(candidate) ? fileIdentityKey(candidate) : undefined
+        if (candidateIdentity && allSourceIdentities.has(candidateIdentity)) {
+          return `Backup path "${candidate}" shares filesystem identity with a selected source image`
         }
         if (usedBackupKeys.has(key)) {
           return `Duplicate backup destination "${candidate}"`
@@ -213,11 +249,25 @@ export function planBatchCompressionTasks(options: BatchPlanOptions): PlannedBat
     const isOutputConflicting = (candidate: string): string | null => {
       const key = canonicalPathKey(candidate, resolveCanonical)
       const isOwnSource = key === source.key
+      const candidateIdentity = pathExists(candidate) ? fileIdentityKey(candidate) : undefined
+      const isSameIdentityAsOwnSource =
+        Boolean(candidateIdentity && source.identity && candidateIdentity === source.identity)
       if (!options.backupDir && allSourceKeys.has(key)) {
         return `Output path "${candidate}" overlaps a selected source image when overwrite mode is disabled`
       }
+      if (!options.backupDir && candidateIdentity && allSourceIdentities.has(candidateIdentity)) {
+        return `Output path "${candidate}" shares filesystem identity with a selected source image when overwrite mode is disabled`
+      }
       if (options.backupDir && allSourceKeys.has(key) && !isOwnSource) {
         return `Output path "${candidate}" overlaps another selected source image "${candidate}"`
+      }
+      if (
+        options.backupDir &&
+        candidateIdentity &&
+        allSourceIdentities.has(candidateIdentity) &&
+        !isSameIdentityAsOwnSource
+      ) {
+        return `Output path "${candidate}" shares filesystem identity with another selected source image "${candidate}"`
       }
       if (usedOutputKeys.has(key)) {
         return `Duplicate output destination "${candidate}"`
@@ -225,7 +275,7 @@ export function planBatchCompressionTasks(options: BatchPlanOptions): PlannedBat
       if (usedBackupKeys.has(key)) {
         return `Output path "${candidate}" collides with a planned backup destination`
       }
-      if (!isOwnSource && !allowOverwriteExisting && pathExists(candidate)) {
+      if (!isOwnSource && !isSameIdentityAsOwnSource && !allowOverwriteExisting && pathExists(candidate)) {
         return `Existing destination file would be overwritten: "${candidate}"`
       }
       return null
