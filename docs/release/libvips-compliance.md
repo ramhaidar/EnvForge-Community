@@ -27,8 +27,12 @@ are not statically linked into the executable.
    sit in a normal directory as ordinary files and can be replaced by the user with an
    ABI-compatible build (`libvips-42.dll` and `libvips-cpp-8.18.7.dll` are the only
    names the loader resolves).
-4. Access to the corresponding source of the covered library — **IDENTIFIED AND
-   VERIFIED**; publishing it with the release is the remaining engineering step (below).
+4. Access to the corresponding source of the covered library — **ASSEMBLED AND
+   INTEGRATED**: `scripts/assemble-libvips-source.ts` builds
+   `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` (28,065,481 bytes,
+   SHA-256 `ab279b49b9520d458cf1f4916fbc24d7f4f108b16419e93ff361692a228df85c`), hashed
+   in `SHA256SUMS.txt`, enforced by `scripts/community-release-artifacts.ts`, and
+   attached in `.github/workflows/community-release.yml`.
 
 ## The corresponding source, verified
 
@@ -42,15 +46,29 @@ chain below was executed on 2026-12-08 and every URL was fetched, not guessed.
 | Binary origin | `build/win.sh` at `v1.3.4` takes `vips-dev-${ARCH}-web-${VERSION_VIPS}-static.zip` from the `libvips/build-win64-mxe` release `v8.18.7` |
 | Upstream release | `https://github.com/libvips/build-win64-mxe/releases/download/v8.18.7/vips-dev-x64-web-8.18.7-static.zip` (9,398,858 bytes) — downloaded here |
 | Byte identity | `bin/libvips-42.dll` in that archive has SHA-256 `06dab07cc386748513337a31672b1d5269fbc770a14ff403080575665bf0813f`, identical to the shipped `libvips-42.dll` (19,018,240 bytes) |
-| Library source | `github.com/libvips/libvips` tag `v8.18.7` → commit `24ad4d042940e6bf99a68871ba886ca8847c9c82`; `archive/refs/tags/v8.18.7.tar.gz` returns HTTP 200; licence file is `LICENSE`, GNU LGPL version 2.1 |
-| Build recipe | `github.com/libvips/build-win64-mxe` tag `v8.18.7` publishes `build.sh`, `build/`, `container/` and `packaging/` |
+| Library source | `github.com/libvips/libvips` tag `v8.18.7` → commit `24ad4d042940e6bf99a68871ba886ca8847c9c82`; `libvips-8.18.7.tar.gz` (27,965,360 bytes, SHA-256 `5024b4b36f20e722c267f4a9bfbdbbafb3b37d48d7125cf425c55bbf76cc9286`); licence file is `LICENSE`, GNU LGPL version 2.1 |
+| Build recipe (`sharp-libvips`) | `github.com/lovell/sharp-libvips` tag `v1.3.4`; `sharp-libvips-1.3.4.tar.gz` (24,490 bytes, SHA-256 `a8e96acb479c9bc1a5b7950f8f25aa6c8e1ef3a19755b45cf2f00d506aeaccc0`) |
+| Build recipe (`build-win64-mxe`) | `github.com/libvips/build-win64-mxe` tag `v8.18.7` publishes `build.sh`, `build/`, `container/` and `packaging/`; `build-win64-mxe-8.18.7.tar.gz` (65,711 bytes, SHA-256 `6e3c03a6af46f06f15495d72d116ceeb0c91faa2bdd7a8f31ffb811a74458fbd`) |
 | Second DLL | the shipped `libvips-cpp-8.18.7.dll` (333,312 bytes, SHA-256 `25001dbd05305a0a29119ab49933622c70b4a20ea12ef1d5d20ca40181db53bf`) is **not** the upstream `libvips-cpp-42.dll` (540,672 bytes): `build/win.sh` deletes the upstream C++ DLL and the bundle ships its own wrapper build, so its source is libvips 8.18.7 plus the `sharp-libvips` `v1.3.4` recipe |
 
-Publishing those three items beside the release (libvips `v8.18.7` source archive, the
-`sharp-libvips` `v1.3.4` recipe, and the `build-win64-mxe` `v8.18.7` build scripts) or a
-written offer to supply them satisfies the LGPL's source obligation without any legal
-judgement by this review. Until that packaging step is done the row stays open: the
-source is no longer unknown, but it is also not yet distributed.
+## Incorporated libraries audit (`versions.json`)
+
+`node_modules/@img/sharp-win32-x64/versions.json` records 28 libraries statically
+incorporated into the prebuilt `libvips-42.dll` binary:
+`aom` (3.15.1), `archive` (3.8.9), `cairo` (1.18.6), `cgif` (0.5.4), `exif` (0.6.26),
+`expat` (2.8.5), `ffi` (3.8.0), `fontconfig` (2.18.3), `freetype` (2.14.3),
+`fribidi` (1.0.17), `glib` (2.90.0), `harfbuzz` (14.5.0), `heif` (1.23.5),
+`highway` (1.4.0), `imagequant` (2.4.1), `lcms` (2.19.1), `mozjpeg` (0826579),
+`pango` (1.58.2), `pixman` (0.46.4), `png` (1.6.58), `proxy-libintl` (0.5),
+`rsvg` (2.63.2), `tiff` (4.7.2), `uhdr` (2.0.2), `vips` (8.18.7), `webp` (1.6.0),
+`xml2` (2.15.4), and `zlib-ng` (2.3.3).
+
+Because these libraries are statically linked into `libvips-42.dll`, assembling the
+`libvips` + `sharp-libvips` + `build-win64-mxe` corresponding-source bundle satisfies the
+engineering packaging step for libvips itself, **not** a blanket legal clearance for all
+statically linked transitive dependencies (in particular `libimagequant` GPLv3/commercial
+and `libheif` LGPL-3.0/codec terms). Transitive licensing clearance remains **BLOCKED**
+pending legal review.
 
 Owner approval does not create a redistribution right: that is the upstream licensors' to
 grant, not the fork's to waive.

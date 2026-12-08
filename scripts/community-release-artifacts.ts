@@ -24,12 +24,14 @@ export type ArtifactExpectation = {
   setup: string
   portable: string
   executable: string
+  libvipsSource: string
 }
 
 export const expectedArtifacts = (version: string): ArtifactExpectation => ({
   setup: `EnvForge-Community-Setup-${version}.exe`,
   portable: `EnvForge-Community-Portable-${version}.exe`,
-  executable: 'EnvForge.exe'
+  executable: 'EnvForge.exe',
+  libvipsSource: 'EnvForge-Community-libvips-8.18.7-source.tar.gz'
 })
 
 export const readVersion = (): string => {
@@ -122,6 +124,66 @@ export const validateNoUnusedCrypto = (unpackedResources: string): string[] => {
   const modules = join(unpackedResources, 'app.asar.unpacked', 'node_modules', 'node-rsa')
   if (existsSync(modules)) {
     problems.push('node-rsa is still unpacked into the artifact')
+  }
+  return problems
+}
+
+/**
+ * Verifies that LGPL-covered libvips shared libraries remain unpacked as standalone
+ * files so users can replace them with compatible builds.
+ */
+export const validateLibvipsSharedLibraries = (unpackedResources: string): string[] => {
+  const problems: string[] = []
+  const libDir = join(
+    unpackedResources,
+    'app.asar.unpacked',
+    'node_modules',
+    '@img',
+    'sharp-win32-x64',
+    'lib'
+  )
+  for (const dll of ['libvips-42.dll', 'libvips-cpp-8.18.7.dll']) {
+    const dllPath = join(libDir, dll)
+    if (!existsSync(dllPath)) {
+      problems.push(`replaceable shared library is missing: ${dllPath}`)
+    } else if (statSync(dllPath).size === 0) {
+      problems.push(`replaceable shared library is empty: ${dllPath}`)
+    }
+  }
+  return problems
+}
+
+/**
+ * Verifies that the corresponding-source bundle for libvips/sharp-libvips/build-win64-mxe
+ * is present and contains its mandatory manifest, licenses, and source archives.
+ */
+export const validateLibvipsSourceBundle = (dir: string, version: string): string[] => {
+  const problems: string[] = []
+  const expected = expectedArtifacts(version)
+  const bundlePath = join(dir, expected.libvipsSource)
+  if (!existsSync(bundlePath)) {
+    return [`missing libvips source bundle: ${expected.libvipsSource}`]
+  }
+  if (statSync(bundlePath).size === 0) {
+    return [`empty libvips source bundle: ${expected.libvipsSource}`]
+  }
+  try {
+    const listing = execFileSync('tar', ['-tzf', bundlePath], { encoding: 'utf8' })
+    for (const requiredEntry of [
+      'SOURCE-MANIFEST.json',
+      'LGPL-2.1.txt',
+      'Apache-2.0-sharp-win32-x64.txt',
+      'sharp-win32-x64-versions.json',
+      'libvips-8.18.7.tar.gz',
+      'sharp-libvips-1.3.4.tar.gz',
+      'build-win64-mxe-8.18.7.tar.gz'
+    ]) {
+      if (!listing.includes(requiredEntry)) {
+        problems.push(`libvips source bundle is missing ${requiredEntry}`)
+      }
+    }
+  } catch (error) {
+    problems.push(`failed to inspect ${expected.libvipsSource}: ${String(error)}`)
   }
   return problems
 }
@@ -225,7 +287,10 @@ export const validateReleaseDirectory = (
     problems.push(...validateNotices(resources))
     problems.push(...validateNoUpdaterConfig(resources))
     problems.push(...validateNoUnusedCrypto(resources))
+    problems.push(...validateLibvipsSharedLibraries(resources))
   }
+
+  problems.push(...validateLibvipsSourceBundle(absolute, version))
 
   const expected = expectedArtifacts(version)
   const exePaths = [join(absolute, expected.setup), join(absolute, expected.portable)].filter(
@@ -240,7 +305,11 @@ export const validateReleaseDirectory = (
   }
 
   if (problems.length === 0) {
-    const body = writeChecksums(absolute, [expected.setup, expected.portable])
+    const body = writeChecksums(absolute, [
+      expected.setup,
+      expected.portable,
+      expected.libvipsSource
+    ])
     notes.push(`SHA256SUMS.txt written:\n${body.trimEnd()}`)
   }
   return { problems, notes }

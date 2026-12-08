@@ -4,6 +4,7 @@
  * are checked without a 5-minute build.
  */
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
   mkdtempSync,
@@ -50,6 +51,31 @@ const makeTree = () => {
   )
   // A clean packaged archive: the crypto checks must pass on a realistic tree.
   writeFileSync(join(resources, 'app.asar'), 'packaged application bytes')
+  const libDir = join(
+    resources,
+    'app.asar.unpacked',
+    'node_modules',
+    '@img',
+    'sharp-win32-x64',
+    'lib'
+  )
+  mkdirSync(libDir, { recursive: true })
+  writeFileSync(join(libDir, 'libvips-42.dll'), 'dll-bytes')
+  writeFileSync(join(libDir, 'libvips-cpp-8.18.7.dll'), 'cpp-dll-bytes')
+
+  const srcStage = mkdtempSync(join(workDir, 'src-stage-'))
+  for (const entry of [
+    'SOURCE-MANIFEST.json',
+    'LGPL-2.1.txt',
+    'Apache-2.0-sharp-win32-x64.txt',
+    'sharp-win32-x64-versions.json',
+    'libvips-8.18.7.tar.gz',
+    'sharp-libvips-1.3.4.tar.gz',
+    'build-win64-mxe-8.18.7.tar.gz'
+  ]) {
+    writeFileSync(join(srcStage, entry), `stub:${entry}`)
+  }
+  execFileSync('tar', ['-czf', join(dir, expected.libvipsSource), '-C', srcStage, '.'])
   return { dir, resources }
 }
 
@@ -191,4 +217,20 @@ test('packaged metadata must agree with the declared version', () => {
   assert.match(metadataProblems([stale], '4.21.1').join(' '), /FileVersion/)
   const upstream = { ...good, company: 'Pengfei Xu' }
   assert.match(metadataProblems([upstream], '4.21.1').join(' '), /upstream author/)
+})
+
+test('missing replaceable libvips shared library fails validation', () => {
+  const { dir, resources } = makeTree()
+  rmSync(
+    join(resources, 'app.asar.unpacked', 'node_modules', '@img', 'sharp-win32-x64', 'lib', 'libvips-42.dll')
+  )
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(problems.join(' '), /replaceable shared library is missing.*libvips-42\.dll/)
+})
+
+test('missing or incomplete libvips source bundle fails validation', () => {
+  const { dir } = makeTree()
+  rmSync(join(dir, expected.libvipsSource))
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(problems.join(' '), /missing libvips source bundle/)
 })

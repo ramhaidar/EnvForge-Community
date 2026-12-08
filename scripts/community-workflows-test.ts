@@ -256,6 +256,7 @@ test('publication re-verifies checksums and attaches every required asset', () =
     'sbom.spdx.json',
     'release-evidence.txt',
     'known-issues.md',
+    'EnvForge-Community-libvips-8.18.7-source.tar.gz',
     '--notes-file artifacts/RELEASE-NOTES.md',
     'EnvForge-Community-Setup-${RELEASE_VERSION}.exe',
     'EnvForge-Community-Portable-${RELEASE_VERSION}.exe'
@@ -274,6 +275,7 @@ test('the uploaded artifact set includes the notices, SBOM and evidence', () => 
   const paths = upload.with.path as string
   for (const file of [
     'release-community/*.exe',
+    'release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz',
     'release-community/SHA256SUMS.txt',
     'release-community/LICENSE',
     'release-community/THIRD_PARTY_NOTICES.md',

@@ -308,7 +308,7 @@ jobs:
           set -eu
           cd release-community
           rm -f SHA256SUMS.txt
-          sha256sum ./*.exe > SHA256SUMS.txt
+          sha256sum ./*.exe ./*-source.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Read the repository visibility
@@ -348,6 +348,7 @@ jobs:
           name: envforge-windows-unsigned
           path: |
             release-community/*.exe
+            release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz
             release-community/SHA256SUMS.txt
             release-community/LICENSE
             release-community/THIRD_PARTY_NOTICES.md
@@ -427,7 +428,7 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md; do
+          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md EnvForge-Community-libvips-8.18.7-source.tar.gz; do
             test -s "${required}"
           done
           # Exact version-specific names: a wildcard would also accept a stale or renamed file.
@@ -452,6 +453,7 @@ jobs:
           gh release create "v${RELEASE_VERSION}" \
             "artifacts/EnvForge-Community-Setup-${RELEASE_VERSION}.exe" \
             "artifacts/EnvForge-Community-Portable-${RELEASE_VERSION}.exe" \
+            artifacts/EnvForge-Community-libvips-8.18.7-source.tar.gz \
             artifacts/SHA256SUMS.txt \
             artifacts/LICENSE \
             artifacts/THIRD_PARTY_NOTICES.md \
