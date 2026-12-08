@@ -59,6 +59,8 @@
                 :icon="Plus"
                 type="primary"
                 link
+                aria-label="Add Image"
+                title="Add Image"
                 @click.stop="ImageBatch.selectDir()"
               ></el-button>
             </template>
@@ -67,12 +69,16 @@
                 :icon="Picture"
                 type="primary"
                 link
+                aria-label="Add Image"
+                title="Add Image"
                 @click.stop="ImageBatch.selectDir('file')"
               ></el-button>
               <el-button
                 :icon="Folder"
                 type="primary"
                 link
+                aria-label="Add Folder"
+                title="Add Folder"
                 @click.stop="ImageBatch.selectDir('folder')"
               ></el-button>
             </template>
@@ -81,6 +87,8 @@
               :icon="Delete"
               type="danger"
               link
+              aria-label="Remove Selected Images"
+              title="Remove Selected Images"
               @click.stop="doDelete"
             ></el-button>
           </div>
