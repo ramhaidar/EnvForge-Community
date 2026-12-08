@@ -265,6 +265,15 @@ jobs:
       - name: Build installer and portable executable
         run: yarn build:win:community
 
+      - name: Prepare the native corresponding-source bundle
+        shell: bash
+        run: |
+          set -eu
+          # Strict validation requires the native corresponding-source bundle. It is
+          # assembled from the pinned, pre-verified cache; a missing cache fails closed
+          # rather than shipping a candidate whose source cannot be produced.
+          yarn prepare:native-source --out=release-community --cache="${NATIVE_SOURCE_CACHE:-.native-source-cache}"
+
       - name: Validate the packaged artifacts and write checksums
         run: yarn validate:release-artifacts
 
@@ -311,7 +320,7 @@ jobs:
           set -eu
           cd release-community
           rm -f SHA256SUMS.txt
-          sha256sum ./*.exe ./*-source.tar.gz > SHA256SUMS.txt
+          sha256sum ./*.exe ./*-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Read the repository visibility
@@ -352,6 +361,7 @@ jobs:
           path: |
             release-community/*.exe
             release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz
+            release-community/EnvForge-Community-native-source-8.18.7.tar.gz
             release-community/SHA256SUMS.txt
             release-community/LICENSE
             release-community/THIRD_PARTY_NOTICES.md
@@ -431,7 +441,7 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md EnvForge-Community-libvips-8.18.7-source.tar.gz; do
+          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md EnvForge-Community-libvips-8.18.7-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz; do
             test -s "${required}"
           done
           # Exact version-specific names: a wildcard would also accept a stale or renamed file.
@@ -457,6 +467,7 @@ jobs:
             "artifacts/EnvForge-Community-Setup-${RELEASE_VERSION}.exe" \
             "artifacts/EnvForge-Community-Portable-${RELEASE_VERSION}.exe" \
             artifacts/EnvForge-Community-libvips-8.18.7-source.tar.gz \
+            artifacts/EnvForge-Community-native-source-8.18.7.tar.gz \
             artifacts/SHA256SUMS.txt \
             artifacts/LICENSE \
             artifacts/THIRD_PARTY_NOTICES.md \

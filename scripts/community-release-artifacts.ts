@@ -19,7 +19,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path'
 
 import { listArchiveEntries } from './lib/archive-tool'
-import { NATIVE_COMPONENTS, validateNativeCompliance } from './native-compliance'
+import { NATIVE_COMPONENTS, validateNativeCompliance, type NativeComponent } from './native-compliance'
 import { validateNativeSourceBundle } from './assemble-libvips-source'
 
 export const RELEASE_DIR = 'release-community'
@@ -308,7 +308,12 @@ export const writeChecksums = (dir: string, files: string[]): string => {
 export const validateReleaseDirectory = (
   dir = RELEASE_DIR,
   version = readVersion(),
-  options: { checkMetadata?: boolean; requireNativeCompliance?: boolean } = {}
+  options: {
+    checkMetadata?: boolean
+    requireNativeCompliance?: boolean
+    requireNativeSource?: boolean
+    nativeComponents?: NativeComponent[]
+  } = {}
 ): { problems: string[]; notes: string[] } => {
   const problems: string[] = []
   const notes: string[] = []
@@ -338,15 +343,23 @@ export const validateReleaseDirectory = (
   }
 
   problems.push(...validateLibvipsSourceBundle(absolute, version))
-  // The native corresponding-source bundle is optional for the historical build and
-  // mandatory once a build produces one.
+  // The native corresponding-source bundle is mandatory for a current candidate and
+  // optional only for a clearly labelled historical artifact. When one is present it is
+  // always validated, including in historical mode.
+  const requireNativeSource = options.requireNativeSource ?? options.requireNativeCompliance !== false
+  const nativeComponents =
+    options.nativeComponents ??
+    NATIVE_COMPONENTS.filter((component) => component.needsCorrespondingSource)
   const nativeBundle = join(absolute, NATIVE_SOURCE_ARTIFACT)
   if (existsSync(nativeBundle)) {
+    problems.push(...validateNativeSourceBundle(nativeBundle, nativeComponents))
+  } else if (requireNativeSource) {
     problems.push(
-      ...validateNativeSourceBundle(
-        nativeBundle,
-        NATIVE_COMPONENTS.filter((component) => component.needsCorrespondingSource)
-      )
+      `required native corresponding-source bundle is missing: ${NATIVE_SOURCE_ARTIFACT}`
+    )
+  } else {
+    notes.push(
+      'native corresponding-source bundle NOT required for this historical artifact: it predates the corresponding-source delta'
     )
   }
 
@@ -382,14 +395,20 @@ const isMain = () => {
 
 if (isMain()) {
   const version = readVersion()
-  // The preserved fifteenth build predates the packaged notice delta, so validating it
-  // must not pretend the missing material is present. Passing `--without-native-compliance`
-  // records that limitation explicitly instead of silently weakening the check.
-  const requireNativeCompliance = !process.argv.includes('--without-native-compliance')
+  // Strict current-candidate mode requires the packaged notice set AND the native
+  // corresponding-source bundle. `--historical` (alias `--without-native-compliance`)
+  // is the only way to validate an older artifact that predates that delta, and it is
+  // never a publication option.
+  const legacyWaiver = process.argv.includes('--without-native-compliance')
+  const historical = process.argv.includes('--historical') || legacyWaiver
+  if (legacyWaiver && !process.argv.includes('--historical')) {
+    console.warn('note: --without-native-compliance is the historical mode; prefer --historical')
+  }
   const dirArg = process.argv.find((arg) => arg.startsWith('--dir='))
   const releaseDir = dirArg ? dirArg.slice('--dir='.length) : RELEASE_DIR
   const { problems, notes } = validateReleaseDirectory(releaseDir, version, {
-    requireNativeCompliance
+    requireNativeCompliance: !historical,
+    requireNativeSource: !historical
   })
   for (const note of notes) {
     console.log(note)

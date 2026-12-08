@@ -563,3 +563,59 @@ test('the acceptance totals match the matrix rows and the verdict', () => {
     )
   }
 })
+
+const NATIVE_SOURCE = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+
+test('the native corresponding-source bundle is prepared before strict validation', () => {
+  const { doc } = load('community-release.yml')
+  const steps = doc.jobs.build.steps as any[]
+  const buildIndex = steps.findIndex((s) => (s.run ?? '').includes('build:win:community'))
+  const prepIndex = steps.findIndex((s) => (s.run ?? '').includes('prepare:native-source'))
+  const validateIndex = steps.findIndex((s) => (s.run ?? '').includes('validate:release-artifacts'))
+  assert.ok(buildIndex >= 0, 'the build step must exist')
+  assert.ok(prepIndex >= 0, 'the native source bundle must be prepared in the build job')
+  assert.ok(validateIndex >= 0, 'the validation step must exist')
+  assert.ok(
+    buildIndex < prepIndex && prepIndex < validateIndex,
+    'the native source must be prepared after the build and before strict validation'
+  )
+})
+
+test('the native corresponding-source bundle is checksummed and uploaded', () => {
+  const { doc } = load('community-release.yml')
+  const build = doc.jobs.build
+  const checksumStep = (build.steps as any[]).find(
+    (s) => s.name === 'Checksums over the final artifacts'
+  )
+  assert.ok(checksumStep, 'the checksum step must exist')
+  assert.ok(
+    String(checksumStep.run).includes(NATIVE_SOURCE),
+    'the native source bundle must be covered by SHA256SUMS.txt'
+  )
+
+  const upload = (build.steps as any[]).find(
+    (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
+  )
+  assert.ok(upload, 'the build must upload artifacts')
+  assert.ok(
+    String(upload.with.path).includes(`release-community/${NATIVE_SOURCE}`),
+    'the native source bundle must be uploaded'
+  )
+})
+
+test('the native corresponding-source bundle is a required and attached release asset', () => {
+  const { doc } = load('community-release.yml')
+  const publish = doc.jobs.publish
+  const verifyStep = (publish.steps as any[]).find((s) => (s.run ?? '').includes('sha256sum -c'))
+  assert.ok(verifyStep, 'the checksum verification step must exist')
+  assert.ok(
+    String(verifyStep.run).includes(NATIVE_SOURCE),
+    'the native source bundle must be a required asset before publication'
+  )
+  const releaseStep = (publish.steps as any[]).find((s) => (s.run ?? '').includes('gh release create'))
+  assert.ok(releaseStep, 'the release step must exist')
+  assert.ok(
+    String(releaseStep.run).includes(`artifacts/${NATIVE_SOURCE}`),
+    'the native source bundle must be attached to the release'
+  )
+})

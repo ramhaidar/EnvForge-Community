@@ -29,6 +29,11 @@ import {
   writeChecksums
 } from './community-release-artifacts'
 import { createArchive } from './lib/archive-tool'
+import {
+  NATIVE_SOURCE_BUNDLE_NAME,
+  assembleNativeSourceBundle
+} from './assemble-libvips-source'
+import type { NativeComponent } from './native-compliance'
 
 const workDir = mkdtempSync(join(tmpdir(), 'envforge-release-artifacts-'))
 const version = '4.21.1'
@@ -76,6 +81,32 @@ const makeTree = () => {
   }
   createArchive(join(dir, expected.libvipsSource), srcStage)
   return { dir, resources }
+}
+
+const nativeComponents = (): NativeComponent[] =>
+  ['glib', 'heif'].map((id) => ({
+    id,
+    name: id,
+    version: '1.0.0',
+    license: 'LGPL-3.0-or-later',
+    sourceUrl: `https://example.invalid/${id}.tar.gz`,
+    sourceFile: `${id}-1.0.0.tar.gz`,
+    sourceSha256: '',
+    licenseMember: `${id}-1.0.0/COPYING`,
+    needsCorrespondingSource: true
+  }))
+
+/** Assemble a structurally valid native source bundle into a release tree. */
+const addNativeSource = async (dir: string): Promise<NativeComponent[]> => {
+  const components = nativeComponents()
+  const cacheDir = mkdtempSync(join(workDir, 'native-cache-'))
+  for (const component of components) {
+    const stage = mkdtempSync(join(workDir, 'native-stage-'))
+    writeFileSync(join(stage, 'README'), `source for ${component.id}`)
+    createArchive(join(cacheDir, component.sourceFile), stage)
+  }
+  await assembleNativeSourceBundle({ outDir: dir, cacheDir, components })
+  return components
 }
 
 test('the expected names are derived from the version, not hard-coded', () => {
@@ -182,11 +213,17 @@ test('checksums cover exactly the two executables and verify', () => {
   }
 })
 
-test('a complete tree passes the whole validator and gets checksums', () => {
+test('a complete tree passes the whole validator and gets checksums', async () => {
   const { dir } = makeTree()
-  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  const components = await addNativeSource(dir)
+  const { problems } = validateReleaseDirectory(dir, version, {
+    checkMetadata: false,
+    nativeComponents: components
+  })
   assert.deepEqual(problems, [])
-  assert.ok(readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8').includes(expected.setup))
+  const sums = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8')
+  assert.ok(sums.includes(expected.setup))
+  assert.ok(sums.includes(NATIVE_SOURCE_BUNDLE_NAME))
 })
 
 test('an incomplete tree fails the whole validator and writes no checksums', () => {
@@ -292,4 +329,36 @@ test('the preserved build can be validated with the native gate explicitly waive
   })
   assert.deepEqual(problems, [])
   assert.match(notes.join('\n'), /native compliance notices NOT required/)
+})
+
+test('strict mode fails when the native corresponding-source bundle is absent', () => {
+  const { dir } = makeTree()
+  const { problems } = validateReleaseDirectory(dir, version, {
+    checkMetadata: false,
+    requireNativeSource: true
+  })
+  assert.match(
+    problems.join(' '),
+    /required native corresponding-source bundle is missing: EnvForge-Community-native-source-8\.18\.7\.tar\.gz/
+  )
+})
+
+test('historical mode waives the native source requirement with a note', () => {
+  const { dir } = makeTree()
+  const { problems, notes } = validateReleaseDirectory(dir, version, {
+    checkMetadata: false,
+    requireNativeCompliance: false
+  })
+  assert.deepEqual(problems, [])
+  assert.match(notes.join('\n'), /native corresponding-source bundle NOT required/)
+})
+
+test('strict mode reports a present but structurally invalid native source bundle', () => {
+  const { dir } = makeTree()
+  rmSync(join(dir, NATIVE_SOURCE_BUNDLE_NAME), { force: true })
+  const stage = mkdtempSync(join(workDir, 'bad-native-'))
+  writeFileSync(join(stage, 'README'), 'not a corresponding-source bundle')
+  createArchive(join(dir, NATIVE_SOURCE_BUNDLE_NAME), stage)
+  const { problems } = validateReleaseDirectory(dir, version, { checkMetadata: false })
+  assert.match(problems.join('\n'), /native source bundle is missing SOURCE-MANIFEST\.json/)
 })
