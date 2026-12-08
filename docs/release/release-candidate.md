@@ -45,6 +45,73 @@ candidate is the fifteenth full build; the community stage took 171 s and the co
 it does not authenticate a publisher the way a code signature would. Do not describe
 the checksums as a substitute for signing.
 
+## Sixteenth build — compliance packaging candidate (not published)
+
+Built on owner authorization `COMPLIANCE_BUILD=YES`, as the only build authorized to carry
+the native notice and corresponding-source delta. **It replaces nothing**: the fifteenth
+build above is preserved untouched and its hashes were re-verified after this build.
+
+Source revision `c3e8d691b014b1dbf1096e62ecba109effab2675` (`master`, 5 commits ahead of
+`origin/master`) with a **dirty working tree**: 12 modified tracked files and 12 untracked
+entries, consisting of the compliance material, the notice/source tooling, its tests, the
+reconciled release documents, and `package.json` script entries. No `src/` change and no
+`yarn.lock` change (`5de3efc4…`, byte-identical). Electron `39.8.10`, helper build
+fingerprint `324ce4b9e656f5a21f353ccc6f1721878ed3ab8259842aa13bcf99ac9929c004`.
+
+Preserved at `D:\Mise\builds\sixteenth\` — deliberately outside the repository, so no
+build output can be staged.
+
+| File | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `EnvForge-Community-Setup-4.21.1.exe` | 155,447,973 | `8ed29c9651e7b6686dcd5dd0ade77fd760b4e0594c408085801c5b0d7b54069c` |
+| `EnvForge-Community-Portable-4.21.1.exe` | 155,168,839 | `aa91e1aa8ea90ab6b392a41df4b387a8c695056ad8eeb5eaa964b6c5f7d7d93f` |
+| `EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,487 | `076b2320fd0d2dc8dd2829a7b0a805ae22a7b750e0c52bb39f4846d04a62de78` |
+| `EnvForge-Community-native-source-8.18.7.tar.gz` | 101,690,353 | `66402b867f1964a4d5034ba7a32e71a29871463a8e047c2ddb53dda506fb50e8` |
+| `win-unpacked/EnvForge.exe` | 210,896,896 | `0abb6a1721f41bc06b6c17bdd90e972db0ec6b8b076aabeb1467065646bb9e5d` |
+
+`win-unpacked/EnvForge.exe` is **byte-identical to the fifteenth build**. The application
+binary did not change; only packaged resources did. That is the evidence that the
+engineering freeze held.
+
+What the build added, verified inside the installer payload rather than only in the output
+directory: `resources/legal/licenses/` now carries `LGPL-3.0.txt` (7,652 B), `GPL-3.0.txt`
+(35,149 B), `MPL-1.1.txt` (25,755 B) and `COMPLIANCE-MANIFEST.json` (20,781 B), plus
+`notices/` with 32 files including the upstream `sharp-libvips` table (4,230 B). Sizes match
+the source files in `build/legal/` exactly. `libvips-42.dll` remains a standalone unpacked
+file (19,018,240 B).
+
+Both artifacts were opened, not assumed: the NSIS installer and the portable executable each
+contain a `$PLUGINSDIR\app-64.7z` whose SHA-256 is `cb606afae405e192c7d5774b3b1d6076b864121d3ed1575293fb08af4ea23b7f`
+for both, so the two carry an identical application payload.
+
+`validate:release-artifacts --dir=D:\Mise\builds\sixteenth` exits 0 and writes a
+`SHA256SUMS.txt` covering all four assets.
+
+### Defect found by this build: auto-update descriptors at the release root
+
+Both builds write `latest.yml` and `EnvForge-Community-Setup-4.21.1.exe.blockmap` beside the
+artifacts. electron-builder emits them for update publishing even though the community app
+has no updater, and the previous validator only looked inside `resources/`. Uploading the
+release directory as-is would have published an update feed pointing at this build.
+
+The validator now rejects `latest*.yml` and `*.blockmap` beside the artifacts, with tests.
+Those two files were removed from the sixteenth build before it validated. **They remain in
+the preserved fifteenth directory**, which is why the fifteenth can no longer pass the
+validator even with `--without-native-compliance` — an accurate reading of that build, not a
+regression, and the frozen directory was not cleaned to make a report look green.
+
+### Build-to-build differences that are not defects
+
+The helper binary is rebuilt by every build: `f061b22e…` (fifteenth) became `324ce4b9…`
+(sixteenth), same size, different bytes. The frozen helper file was restored afterwards so
+the fifteenth record stays valid. `package.json` version is still `4.21.1` — this is a
+packaging build of the same version, so the artifacts of the two builds must not be
+distributed under the same name without disambiguating the digest.
+
+**This is not a claim of LGPL compliance.** Notices and corresponding source are now
+packaged, which addresses part of K2. It does not settle `plugins/*` rights, the librsvg
+Rust crate sources, K1, or any of K4–K7.
+
 ## Verified in this candidate
 
 | Check | Result |
@@ -61,7 +128,7 @@ the checksums as a substitute for signing.
 | Portable isolation | two concurrent portable instances wrote only inside their own `EnvForge-Community-Data`; no `%APPDATA%` writes (`docs/release/portable-relocation.md`) |
 | Tray icon path | fixed from a non-existent `static/32x32.png` to the shipped community `32x32@1x.png` pair |
 | All-locale branding | 34 locales audited; every remaining `flyenv.com` link is labelled as upstream documentation |
-| Test aggregates (final run) | `test:community` 179/179 (including `image-compress-dialog-test.ts` 24/24 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
+| Test aggregates (recorded at build time, before the VER-09 harness correction) | `test:community` 179/179 (including `image-compress-dialog-test.ts` 24/24 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
 
 ## What each build changed
 

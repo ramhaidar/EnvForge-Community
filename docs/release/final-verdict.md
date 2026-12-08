@@ -18,7 +18,7 @@ authorises none of them.
 | Area | Outcome |
 | --- | --- |
 | Baseline and audit | `docs/release/release-baseline.md`, `docs/release/release-readiness-audit.md` (A1–A17) |
-| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 69 rows — 54 PASS, 5 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
+| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 75 rows — 60 PASS, 5 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
 | Security review | `docs/release/security-review.md` — six areas, a verdict per claim, three rows deliberately left NOT VERIFIED |
 | Branding | original vector identity, 16–512 raster ladder, 7-frame ICO, NSIS graphics, tray and About wiring; `docs/legal/branding-assets.md` |
 | Locale branding | all 34 shipped locales audited; `setup.windowsPrivilege.elevated` leak fixed across 30 locales; the 48 remaining `flyenv.com` links are labelled upstream documentation |
@@ -35,10 +35,10 @@ authorises none of them.
 
 | Command | Result |
 | --- | --- |
-| `yarn test:community` | 180 tests, 180 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
+| `yarn test:community` | 219 tests. 219 pass on the last clean run, but 4 of the last 5 aggregate runs had 1–2 fail-safe failures in `image-compress-dialog-test.ts` (see `docs/release/qualification/FINAL-REPORT.md` §12.2), so the suite is not claimed as unconditionally green |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
 | `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
-| `yarn test:community-release-artifacts` | 17 tests, 17 pass, 0 fail |
+| `yarn test:community-release-artifacts` | 22 tests, 22 pass, 0 fail (17 originally; three packaged native-compliance cases and two auto-update-descriptor cases added) |
 | `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
 | `test:redis-process-ownership`, `test:redis-config-relocation`, `redis-port-collision-test` | 2, 5, and 4 tests, all pass |

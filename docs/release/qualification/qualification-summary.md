@@ -201,11 +201,29 @@ None in the repository. The disposable probe used `catch {}`-style cleanup guard
 copied from the approved `scripts/redis-module-live-smoke.ts` pattern; the file was deleted after the
 run and is not part of the candidate.
 
+## Compliance work completed after the VER-09 correction
+
+The notice and source obligations recorded above as missing were assembled and verified. Totals in this
+section are the current suite, not the 180 recorded in the table above.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Native notice set | **PASS** — `build/legal/` carries `LGPL-3.0`, `GPL-3.0`, `MPL-1.1`, the upstream `sharp-libvips` v1.3.4 table, 29 component notices and 2 Go helper notices, with `COMPLIANCE-MANIFEST.json` hashing every file | `yarn validate:native-compliance`, 16 negative tests |
+| Corresponding source | **PASS** — bundle built from 9 pinned LGPL/MPL archives plus licence texts and a manifest; 15 members, hash and member validation clean | `assembleNativeSourceBundle`, 6 tests |
+| Archive tool | **PASS** — Windows-local bsdtar is resolved explicitly and GNU tar is rejected with a diagnostic; `validate:release-artifacts` now exits 0 under a GNU-tar-first `PATH` | 8 tests, mutation checked |
+| Extractable ZIP | **PASS** — assembler and validator, with a guard that refuses to write into the preserved candidate | 9 tests |
+| DLL replacement | **PASS as a mechanism** — packaged DLL loads (`libvips 8.18.7`), removal makes Sharp fail to load, restore succeeds. No second build exists, so a swapped-in rebuild is untested | instrumented run, disposable copy |
+| Suite totals now | `test:community` **219 tests**, clean in 1 of the last 5 aggregate runs (the other 4 had 1–2 fail-safe `image-compress-dialog-test.ts` failures); `test:community-release-artifacts` **22/22**, `test:plugin-policy` 55/55, `test:community-workflows` 28/28 | run output, `FINAL-REPORT.md` §12.2 |
+| Shipped artifact | **DONE for the sixteenth build** — it carries the notice set, the manifest and the native source bundle, verified inside both payloads, and validates exit 0. The preserved fifteenth build still contains none of it and fails validation by design | matrix rows 5.13, 5.14 |
+
 ## Recommended next action
 
 One batched decision from `owner-decisions.md`. The cheapest unblock now:
 
-1. **CI dispatch** (item 9) — the source is already public at exactly the frozen SHA, so
+1. **`COMPLIANCE_BUILD=YES`** — the notice set and source bundle exist and validate; one packaging build
+   is all that stands between them and an artifact that carries them. It is the only decision that changes
+   the binary, and the fifteenth build stays preserved either way.
+2. **CI dispatch** (item 9) — the source is already public at exactly the frozen SHA, so
    `mode=validate` requires no transfer, no commit and no push, and uploads nothing.
 2. **GUI-observed Redis run** (item 12) — narrower than before. Collision detection is now proven;
    only the packaged modal and its recovery path remain, and the steps are written down.

@@ -1,7 +1,7 @@
 # K2 Native Component Evidence — `libvips-42.dll` & `versions.json` (28 Entries)
 
 Date: 2026-12-08  
-Status: **BLOCKED** (not because of `libimagequant`, which is verified BSD-2-Clause, but because `resources/legal/licenses/` lacks `LGPL-3.0.txt` and per-component notices required by `sharp-libvips/THIRD-PARTY-NOTICES.md`, `EnvForge-Community-libvips-8.18.7-source.tar.gz` bundles the recipes/URLs rather than the 27 third-party source tarballs, and the portable self-extracting exe lacks a practical end-user DLL replacement path).
+Status: **PARTLY PREPARED, STILL BLOCKED.** The notice set and the LGPL/MPL corresponding-source bundle now exist and validate locally (matrix rows 5.9 and 5.10): `build/legal/` carries `LGPL-3.0.txt`, `GPL-3.0.txt`, `MPL-1.1.txt`, the upstream `sharp-libvips` v1.3.4 third-party table and one verbatim notice per component, and the bundle carries 9 pinned component archives. What remains blocked is that **no built artifact contains any of it** (matrix rows 5.13), `plugins/*` still declares no licence, and librsvg's Rust crate sources still need `cargo vendor` capture. `libimagequant` is verified BSD-2-Clause and is not part of this.
 
 ## 1. Core Provenance Verified (Fifteenth Build)
 
