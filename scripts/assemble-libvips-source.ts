@@ -12,7 +12,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { createArchive, listArchiveEntries } from './lib/archive-tool'
+import { createArchive, extractTarArchive, listArchiveEntries, listArchiveEntriesVerbose } from './lib/archive-tool'
+import { findLinkedArchiveMembers, findUnsafeMemberNames } from './lib/archive-safety'
 import { NATIVE_COMPONENTS, type NativeComponent } from './native-compliance'
 
 export const LIBVIPS_SOURCE_BUNDLE_NAME = 'EnvForge-Community-libvips-8.18.7-source.tar.gz'
@@ -262,31 +263,178 @@ export async function assembleNativeSourceBundle(options: {
   }
 }
 
+/** Files every native corresponding-source bundle must carry at its root. */
+export const REQUIRED_NATIVE_BUNDLE_FILES = [
+  'SOURCE-MANIFEST.json',
+  'LGPL-2.1.txt',
+  'LGPL-3.0.txt',
+  'GPL-3.0.txt',
+  'MPL-1.1.txt'
+]
+
+export interface ValidateNativeSourceOptions {
+  /** Reject unless the bundle can be fully verified. Defaults to true. */
+  strict?: boolean
+}
+
+const normalizeMember = (entry: string): string => entry.replace(/[\\/]+/g, '/').replace(/^\.\//, '')
+
 /**
- * A corresponding-source bundle is only useful if its members are real. Checking that the
- * file exists is not enough: each selected component's archive must be inside it, with the
- * manifest that records its hash.
+ * A corresponding-source bundle is only useful if its members are real and self-consistent.
+ * Checking that a filename appears in `tar -t` is not enough: each selected component's
+ * archive must be present, its actual bytes must hash to the record in the bundle manifest,
+ * and that hash must agree with the trusted pin independent of the (rewritable) manifest.
+ * The archive is inspected by listing and extracting into a bounded temporary directory;
+ * unsafe members (traversal, absolute paths, symlinks, hard links) fail closed before any
+ * extraction takes place.
  */
 export const validateNativeSourceBundle = (
   bundlePath: string,
-  expectedComponents: NativeComponent[]
+  expectedComponents: NativeComponent[],
+  options: ValidateNativeSourceOptions = {}
 ): string[] => {
   const problems: string[] = []
-  if (!existsSync(bundlePath) || statSync(bundlePath).size === 0) {
-    return [`native source bundle is missing or empty: ${bundlePath}`]
+  if (!existsSync(bundlePath)) {
+    return [`native source bundle is missing: ${bundlePath}`]
   }
-  const members = listArchiveEntries(bundlePath).map((entry) =>
-    entry.replace(/[\\/]+/g, '/').replace(/^\.\//, '')
-  )
-  for (const required of ['SOURCE-MANIFEST.json', 'LGPL-3.0.txt', 'GPL-3.0.txt', 'MPL-1.1.txt']) {
+  if (statSync(bundlePath).size === 0) {
+    return [`native source bundle is empty: ${bundlePath}`]
+  }
+
+  let members: string[]
+  let verbose: string[]
+  try {
+    verbose = listArchiveEntriesVerbose(bundlePath)
+    members = listArchiveEntries(bundlePath)
+      .map(normalizeMember)
+      // `tar -C dir .` emits a `./` root entry that normalizes to ''; it is the
+      // archive root, not an unsafe member.
+      .filter((member) => member !== '')
+  } catch (error) {
+    return [`native source bundle is unreadable: ${(error as Error).message}`]
+  }
+
+  const unsafeNames = findUnsafeMemberNames(members)
+  const linkedMembers = findLinkedArchiveMembers(verbose)
+  if (unsafeNames.length > 0 || linkedMembers.length > 0) {
+    for (const name of unsafeNames) {
+      problems.push(`native source bundle contains an unsafe archive member: ${name}`)
+    }
+    for (const line of linkedMembers) {
+      problems.push(`native source bundle contains a symlink or hard link: ${line.trim()}`)
+    }
+    // Fail closed: never extract a bundle with unsafe members.
+    return problems
+  }
+
+  for (const required of REQUIRED_NATIVE_BUNDLE_FILES) {
     if (!members.includes(required)) {
       problems.push(`native source bundle is missing ${required}`)
     }
   }
-  for (const component of expectedComponents) {
-    if (!members.includes(component.sourceFile)) {
-      problems.push(`native source bundle is missing ${component.id} source (${component.sourceFile})`)
+
+  const extracted = mkdtempSync(join(tmpdir(), 'envforge-native-verify-'))
+  try {
+    try {
+      extractTarArchive(bundlePath, extracted)
+    } catch (error) {
+      problems.push(`native source bundle could not be extracted: ${(error as Error).message}`)
+      return problems
     }
+
+    const manifestPath = join(extracted, 'SOURCE-MANIFEST.json')
+    if (!existsSync(manifestPath)) {
+      problems.push('native source bundle is missing SOURCE-MANIFEST.json')
+      return problems
+    }
+
+    let manifest: {
+      schema?: unknown
+      components?: unknown
+      licenceTexts?: unknown
+    }
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    } catch (error) {
+      return [...problems, `native source bundle manifest is not valid JSON: ${(error as Error).message}`]
+    }
+
+    if (manifest.schema !== 'envforge-native-corresponding-source/v1') {
+      problems.push(`native source bundle manifest schema is unexpected: ${String(manifest.schema)}`)
+    }
+    if (!Array.isArray(manifest.components)) {
+      return [...problems, 'native source bundle manifest has no components array']
+    }
+
+    const seen = new Set<string>()
+    const byId = new Map<string, Record<string, unknown>>()
+    for (const entry of manifest.components as Array<Record<string, unknown>>) {
+      const id = entry?.id
+      if (typeof id !== 'string') {
+        problems.push('native source bundle manifest has a component without an id')
+        continue
+      }
+      if (seen.has(id)) {
+        problems.push(`native source bundle manifest lists ${id} more than once`)
+      }
+      seen.add(id)
+      byId.set(id, entry)
+    }
+
+    for (const component of expectedComponents) {
+      const entry = byId.get(component.id)
+      if (!entry) {
+        problems.push(`native source bundle is missing ${component.id} source (${component.sourceFile})`)
+        continue
+      }
+      if (entry.archive !== component.sourceFile) {
+        problems.push(
+          `native source bundle manifest names ${component.id} archive ${String(entry.archive)} but expected ${component.sourceFile}`
+        )
+        continue
+      }
+      const extractedArchive = join(extracted, component.sourceFile)
+      if (!existsSync(extractedArchive)) {
+        problems.push(`native source bundle is missing ${component.id} source (${component.sourceFile})`)
+        continue
+      }
+      const actual = sha256File(extractedArchive)
+      if (typeof entry.sha256 !== 'string' || entry.sha256 !== actual) {
+        problems.push(
+          `native source bundle ${component.id} archive hash does not match its manifest record (manifest ${String(entry.sha256)}, actual ${actual})`
+        )
+      }
+      if (
+        component.sourceSha256 !== '' &&
+        component.upstreamChecksumUnstable === undefined &&
+        actual !== component.sourceSha256
+      ) {
+        problems.push(
+          `native source bundle ${component.id} archive hash ${actual} does not match the trusted pin ${component.sourceSha256}`
+        )
+      }
+    }
+
+    if (Array.isArray(manifest.licenceTexts)) {
+      for (const text of manifest.licenceTexts) {
+        if (typeof text !== 'string') {
+          problems.push('native source bundle manifest lists a non-string licence text')
+          continue
+        }
+        const licencePath = join(extracted, text)
+        if (!existsSync(licencePath) || statSync(licencePath).size === 0) {
+          problems.push(`native source bundle is missing declared licence text ${text}`)
+        }
+      }
+    }
+
+    if (options.strict === false) {
+      // Historical mode still validates whatever is supplied; it does not relax the
+      // byte and manifest checks above, only the caller's decision about requirement.
+    }
+  } finally {
+    rmSync(extracted, { recursive: true, force: true })
   }
+
   return problems
 }

@@ -82,7 +82,7 @@
     "test:community-hosts-isolation": "tsx --test scripts/community-hosts-isolation-test.ts",
     "test:community-host-store": "tsx --test scripts/community-host-store-test.ts",
     "test:archive-tool": "tsx --test scripts/archive-tool-test.ts",
-    "test:native-compliance": "tsx --test scripts/native-compliance-test.ts scripts/native-source-bundle-test.ts",
+    "test:native-compliance": "tsx --test scripts/native-compliance-test.ts scripts/native-source-bundle-test.ts scripts/native-source-validation-test.ts",
     "test:community-zip": "tsx --test scripts/community-zip-distribution-test.ts",
     "test:native-source-bundle": "tsx --test scripts/native-source-bundle-test.ts",
     "validate:native-compliance": "tsx scripts/native-compliance.ts check",

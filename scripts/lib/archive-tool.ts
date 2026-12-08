@@ -144,6 +144,22 @@ export const listArchiveEntries = (archivePath: string, tool?: ArchiveTool): str
   }
 }
 
+/** Verbose member listing (`tar -tvzf`) of a gzip-compressed tar archive. */
+export const listArchiveEntriesVerbose = (archivePath: string, tool?: ArchiveTool): string[] => {
+  const resolved = tool ?? resolveArchiveTool()
+  const args = ['-tvzf', archivePath]
+  try {
+    const listing = execFileSync(resolved.command, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true
+    })
+    return listing.split(/\r?\n/).filter((entry) => entry.trim() !== '')
+  } catch (error) {
+    throw tarFailure('verbose listing', resolved.command, args, error)
+  }
+}
+
 /** Create a gzip-compressed tar of `sourceDir`'s contents at `archivePath`. */
 export const createArchive = (
   archivePath: string,
@@ -156,6 +172,24 @@ export const createArchive = (
     execFileSync(resolved.command, args, { stdio: 'inherit', windowsHide: true })
   } catch (error) {
     throw tarFailure('creation', resolved.command, args, error)
+  }
+}
+
+/**
+ * Extract a gzip-compressed tar archive into an existing directory. Callers must reject
+ * unsafe member names first; this function does no containment checks of its own.
+ */
+export const extractTarArchive = (
+  archivePath: string,
+  destination: string,
+  tool?: ArchiveTool
+): void => {
+  const resolved = tool ?? resolveArchiveTool()
+  const args = ['-xzf', archivePath, '-C', destination]
+  try {
+    execFileSync(resolved.command, args, { stdio: 'inherit', windowsHide: true })
+  } catch (error) {
+    throw tarFailure('extraction', resolved.command, args, error)
   }
 }
 
