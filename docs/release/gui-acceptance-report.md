@@ -152,5 +152,18 @@ substitute for driving the same features through the UI, and the report says so.
 | ID | Observation | Status |
 | --- | --- | --- |
 | G3 | The build under test still named `host.back.json` in the recovery message, a file the store no longer writes; the real copies are `host.recovery-<stamp>-<nonce>.json`. | FIXED — `hostParseErr` in all 34 locales now names `host.recovery-*.json`, and `test:community-host-store` asserts the message matches the file the store actually creates |
-| G4 | `QuietUninstallString … /currentuser /S` did not run quietly: invoking it opened the uninstall wizard, which then completed normally once "Next >" was pressed. | OPEN — recorded, not caused by this review's changes; a silent uninstall is required for K4 automation |
-| G5 | Starting Redis while another process owns the configured port fails with a log-tab message. The message is honest, but the UI gives no prompt to change the port. | OPEN — existing behaviour, recorded |
+| G4 | `QuietUninstallString … /currentuser /S` did not run quietly: invoking it opened the uninstall wizard, which then completed normally once "Next >" was pressed. | HISTORICAL (ninth build) — resolved in tenth+ builds via `build/installer.community.nsh` (`/S /currentuser` + `customUnInit`) |
+| G5 | Starting Redis while another process owns the configured port fails with a log-tab message. The message is honest, but the UI gives no prompt to change the port. | HISTORICAL (ninth build) — code & unit tests resolved (`RedisStartError.ts` + modal prompt); live `redis-server.exe` GUI test NOT RUN on this host |
+
+## Sweep 4 — tenth/eleventh builds, Image Compression, colliding-name protection, Feedback export, and NSIS lifecycle (2026-12-08)
+
+Historical Sweeps 1–3 above remain preserved for the builds they tested. Sweep 4 records
+acceptance on the remediated tenth and eleventh builds:
+
+| # | Step | Observed | Verdict |
+| --- | --- | --- | --- |
+| U1 | Image Compression Add Image picker (tenth build) | clicked `Add Image`, selected single (`sample1.png`, 256×256) and multiple (`sample1.png`, `sample2.png`, 512×512) PNGs, compressed to `D:\tmp\envforge-gui-accept\out`, verified decoded PNGs and unchanged source SHA-256 hashes, cancelled picker with no false error/success | PASS |
+| U2 | Colliding-basename batch compression & existing-file protection (eleventh build) | selected cross-drive `D:\tmp\envforge-collision-gui\in\a\dup.png` (256×256) and `C:\Users\FishyPasta\AppData\Local\Temp\dup.png` (512×512) with pre-existing `out\dup.png` (`existing-out-sentinel`); produced `out\dup-1.png` (256×256, 14,712 B) and `out\dup-2.png` (512×512, 33,862 B) while leaving `out\dup.png` untouched | PASS |
+| U3 | Feedback export (tenth build) | Settings → About → Send Message wrote `D:\Downloads\envforge-feedback-1796698951743.txt` (364 B) and displayed local-save confirmation without claiming submission | PASS |
+| U4 | NSIS silent install, upgrade persistence, and silent `QuietUninstallString` (tenth build) | `/S /D=D:\tmp\envforge-nsis-accept\app` exited 0; upgrade over existing install exited 0 with user data marker preserved; `QuietUninstallString` (`"…\Uninstall EnvForge.exe" /S /currentuser`) exited 0 with no wizard, removed install dir & HKCU key, and preserved `%APPDATA%\EnvForge-Community` | PASS |
+| U5 | Module navigation & Plugin Market (tenth build) | navigated `Site`, `Antigravity CLI`, `Nginx`, `NodeJS`, `MySQL`, `Redis`, `Settings/About/Plugin Market`; Plugin Market reported no plugins from added sources | PASS (navigation); live plugin install NOT RUN |
