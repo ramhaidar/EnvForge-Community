@@ -427,6 +427,68 @@ export async function acquireDestinationLock(
   }
 }
 
+/** Bounded retry policy for the lock-metadata rename (Windows sharing violations). */
+export const LOCK_METADATA_RETRY = { maxAttempts: 6, baseDelayMs: 10 } as const
+
+export interface LockMetadataRetryDeps {
+  renameFn?: (from: string, to: string) => Promise<void>
+  readFileFn?: (path: string, encoding: 'utf8') => Promise<string>
+  sleep?: (ms: number) => Promise<void>
+  maxAttempts?: number
+  baseDelayMs?: number
+}
+
+const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function assertLockOwnership(
+  lockPath: string,
+  token: string,
+  readFileFn: (path: string, encoding: 'utf8') => Promise<string>
+): Promise<void> {
+  const raw = await readFileFn(lockPath, 'utf8')
+  const parsed = parseLockPayload(raw)
+  if (!parsed || parsed.token !== token || parsed.pid !== process.pid) {
+    throw new Error(`Destination lock ownership lost before attaching temp output: "${lockPath}"`)
+  }
+}
+
+/**
+ * Publish an updated lock payload by renaming the temp file over the lock, retrying ONLY a
+ * Windows sharing violation (`EPERM`/`EACCES`) that a concurrent reader can cause. Ownership
+ * is re-verified immediately before every rename attempt, so a lost lock is never overwritten.
+ * The retry is bounded; on exhaustion the original failure is surfaced (fail-closed).
+ */
+export async function publishLockMetadataRetry(
+  tempPath: string,
+  lockPath: string,
+  token: string,
+  deps: LockMetadataRetryDeps = {}
+): Promise<void> {
+  const renameFn = deps.renameFn ?? rename
+  const readFileFn = deps.readFileFn ?? ((path: string, encoding: 'utf8') => readFile(path, encoding))
+  const sleep = deps.sleep ?? defaultSleep
+  const maxAttempts = Math.max(1, deps.maxAttempts ?? LOCK_METADATA_RETRY.maxAttempts)
+  const baseDelayMs = Math.max(0, deps.baseDelayMs ?? LOCK_METADATA_RETRY.baseDelayMs)
+
+  for (let attempt = 1; ; attempt += 1) {
+    // Revalidate ownership before every destructive rename so a lost lock is never replaced.
+    await assertLockOwnership(lockPath, token, readFileFn)
+    try {
+      await renameFn(tempPath, lockPath)
+      return
+    } catch (error: any) {
+      const code = error?.code
+      const transient = code === 'EPERM' || code === 'EACCES'
+      if (!transient || attempt >= maxAttempts) {
+        throw new Error(
+          `Failed to record temp output in destination lock after ${attempt} attempt(s) (${String(code ?? 'unknown')}): "${lockPath}"`
+        )
+      }
+      await sleep(baseDelayMs * attempt)
+    }
+  }
+}
+
 /**
  * Atomically records the verified temp output file's filesystem identity in the
  * caller-owned destination lock so a crash during streaming/finalization can
@@ -434,9 +496,11 @@ export async function acquireDestinationLock(
  */
 export async function attachTempOutputToLock(
   lock: DestinationLockHandle,
-  tempOutput: TempOutputOwnership
+  tempOutput: TempOutputOwnership,
+  deps: LockMetadataRetryDeps = {}
 ): Promise<void> {
-  const raw = await readFile(lock.lockPath, 'utf8')
+  const readFileFn = deps.readFileFn ?? ((path: string, encoding: 'utf8') => readFile(path, encoding))
+  const raw = await readFileFn(lock.lockPath, 'utf8')
   const parsed = parseLockPayload(raw)
   if (!parsed || parsed.token !== lock.token || parsed.pid !== process.pid) {
     throw new Error(`Destination lock ownership lost before attaching temp output: "${lock.lockPath}"`)
@@ -463,7 +527,7 @@ export async function attachTempOutputToLock(
     } finally {
       await handle.close()
     }
-    await rename(tempUpdatedPath, lock.lockPath)
+    await publishLockMetadataRetry(tempUpdatedPath, lock.lockPath, lock.token, deps)
   } finally {
     await unlink(tempUpdatedPath).catch(() => {})
   }
