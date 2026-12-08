@@ -28,25 +28,25 @@ authorises none of them.
 | Portable behaviour | two concurrent portable instances isolated; scrubbed-environment launch passed; `docs/release/portable-relocation.md`, `docs/release/isolation-proxy-report.md` |
 | Persistence | `docs/release/upgrade-persistence-report.md` — path matrix, store separation, and NSIS upgrade + silent `QuietUninstallString` (`/S /currentuser`) verified |
 | Packaged GUI | `docs/release/gui-acceptance-report.md` — launch, branding, onboarding, Image Compression Add Image (single/multiple PNGs, compression, cancel), site migration, About, Auto Update, feedback export |
-| Release candidate | rebuilt ten times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
+| Release candidate | rebuilt eleven times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
 | Security remediation | embedded RSA key pair removed from the site-list store; unused `node-rsa` excluded from the package; upstream feedback submission disabled and replaced by a local export |
 
 ## Verification actually run at the end of this review
 
 | Command | Result |
 | --- | --- |
-| `yarn test:community` | 150 tests, 150 pass, 0 fail |
+| `yarn test:community` | 165 tests, 165 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
 | `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
 | `yarn test:community-release-artifacts` | 17 tests, 17 pass, 0 fail |
 | `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
 | `test:redis-process-ownership`, `test:redis-config-relocation`, `redis-port-collision-test` | 2, 5, and 4 tests, all pass |
-| `image-compress-dialog-test` | 6 tests, 6 pass, 0 fail |
+| `image-compress-dialog-test` | 10 tests, 10 pass, 0 fail (dialog ownership, batch collision protection, real Sharp hash verification) |
 | `actionlint` v1.7.12 over both workflows | 0 errors |
-| `corepack yarn build:win:community` | exit 0, 178.44 s (171 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
+| `corepack yarn build:win:community` | exit 0, 181.93 s (174 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
 | `corepack yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, replaceable libvips DLLs, libvips source bundle, no updater config, no key material, `SHA256SUMS.txt` written |
-| Packaged UI (portable and installed) | portable Image Compression Add Image (single/multiple PNGs, compression, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation, NSIS silent install/upgrade/silent `QuietUninstallString` (`/S /currentuser`) |
+| Packaged UI (portable and installed) | portable Image Compression Add Image (single/multiple PNGs, colliding basenames + existing destination sentinel protection, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation, NSIS silent install/upgrade/silent `QuietUninstallString` (`/S /currentuser`) |
 
 No assertion was weakened to reach these results. Where a test could not be satisfied the
 code was fixed (`plugins/ntp-server/render/aside.vue`, the tray icon path, the missing
@@ -68,7 +68,7 @@ test was updated because its subject no longer exists (the deleted upstream work
 | ID | Blocking question | Why engineering cannot close it |
 | --- | --- | --- |
 | K1 | Is the project MIT or BSD-3-Clause? `LICENSE` and `package.json` disagree. | Only the copyright holder can settle a licence. The owner chose to leave this BLOCKED, and this review will not silently replace the upstream licence. |
-| K2 | Clear the remaining redistribution gaps. Libvips is narrowed: the corresponding source is now identified and verified byte-for-byte, so only publishing it beside the release remains — a packaging step this repository can perform. Plugins are not redistributed in binary form. The Go helper still inherits K1. | Requires a licence decision (K1) or a grant this fork cannot give itself; owner approval cannot waive a third-party right. |
+| K2 | Clear the remaining redistribution gaps. Libvips corresponding source (`libvips` 8.18.7 + `sharp-libvips` v1.3.4 + `build-win64-mxe` v8.18.7) is now assembled into `EnvForge-Community-libvips-8.18.7-source.tar.gz`, hashed, and validated; transitive statically linked libraries in `libvips-42.dll` (`versions.json`: 28 libraries including `libimagequant` and `libheif`) remain unresolved. Plugins are not redistributed in binary form. The Go helper still inherits K1. | Requires a licence decision (K1) or a grant this fork cannot give itself; owner approval cannot waive a third-party right. |
 | K4 | Clean-machine install/upgrade/uninstall | No Windows Sandbox or VM available on this host. |
 | K5 | Official FlyEnv and EnvForge side by side | No legitimate FlyEnv installation available; a cracked binary is not an option. |
 | K6 | Trademark clearance for the "EnvForge" name | Needs a trademark search or legal opinion. |
