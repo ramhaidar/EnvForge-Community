@@ -29,7 +29,11 @@ import {
   resolveBatchOutputPaths,
   validateBatchCompressionInputs
 } from '../src/fork/module/Image/ImagePathSafety'
-import { resolveImageTaskConcurrency } from '../src/fork/module/Image/ImageDestinationLock'
+import {
+  acquireDestinationLock,
+  releaseDestinationLock,
+  resolveImageTaskConcurrency
+} from '../src/fork/module/Image/ImageDestinationLock'
 import { ImageCompressTask } from '../src/fork/module/Image/ImageCompressTask'
 import { ImageInfoFetchTask } from '../src/fork/module/Image/ImageInfoFetchTask'
 
@@ -825,6 +829,243 @@ main().catch((err) => { console.error(err); process.exit(1) })
     // User-created 0-byte sentinel must never be deleted.
     assert.equal(existsSync(zeroByteSentinel), true)
     assert.equal(readFileSync(zeroByteSentinel).length, 0)
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('atomic lock publication handles write failure, unsupported link, pre/post-publish termination, and token ownership', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-lock-atomic-'))
+  try {
+    const target = join(work, 'out.webp')
+    const unrelatedFile = join(work, 'keep-me.txt')
+    writeFileSync(unrelatedFile, 'unrelated-content', 'utf8')
+
+    // 1. Failure while writing lock metadata cleans temp lock and never poisons final lockPath.
+    await assert.rejects(
+      acquireDestinationLock(target, {
+        beforeWritePayload: () => {
+          throw new Error('simulated disk write failure')
+        }
+      }),
+      /simulated disk write failure/
+    )
+    assert.equal(existsSync(`${target}.envforge-lock`), false)
+    assert.deepEqual(readdirSync(work), ['keep-me.txt'])
+
+    // 2. Unsupported hard-link filesystem fails closed without check-then-rename fallback.
+    await assert.rejects(
+      acquireDestinationLock(target, {
+        linkFn: async () => {
+          const err: any = new Error('Operation not supported')
+          err.code = 'ENOTSUP'
+          throw err
+        }
+      }),
+      /Cannot atomically publish destination lock/
+    )
+    assert.equal(existsSync(`${target}.envforge-lock`), false)
+    assert.deepEqual(readdirSync(work), ['keep-me.txt'])
+
+    // 3. Process termination BEFORE lock publication leaves lockPath clean.
+    const lockModuleUrl = pathToFileURL(
+      resolve('src/fork/module/Image/ImageDestinationLock.ts')
+    ).href
+    const prePublishChild = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
+          await acquireDestinationLock(${JSON.stringify(target)}, {
+            beforePublishLock: () => {
+              process.stdout.write('BEFORE_PUBLISH\\n');
+              setInterval(() => {}, 1000);
+            }
+          });
+        });`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+    await new Promise<void>((resolveReady, rejectReady) => {
+      let buf = ''
+      prePublishChild.stdout.on('data', (d) => {
+        buf += d.toString()
+        if (buf.includes('BEFORE_PUBLISH')) resolveReady()
+      })
+      prePublishChild.on('exit', (code) => {
+        if (!buf.includes('BEFORE_PUBLISH')) {
+          rejectReady(new Error(`Pre-publish child exited early with ${code}`))
+        }
+      })
+    })
+    prePublishChild.kill('SIGKILL')
+    await new Promise<void>((resolveExit) => prePublishChild.on('exit', () => resolveExit()))
+    assert.equal(existsSync(`${target}.envforge-lock`), false)
+
+    // 4. Process termination IMMEDIATELY AFTER lock publication leaves valid lock recovered cleanly.
+    const postPublishChild = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
+          await acquireDestinationLock(${JSON.stringify(target)});
+          process.stdout.write('PUBLISHED\\n');
+          setInterval(() => {}, 1000);
+        });`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+    await new Promise<void>((resolveReady, rejectReady) => {
+      let buf = ''
+      postPublishChild.stdout.on('data', (d) => {
+        buf += d.toString()
+        if (buf.includes('PUBLISHED')) resolveReady()
+      })
+      postPublishChild.on('exit', (code) => {
+        if (!buf.includes('PUBLISHED')) {
+          rejectReady(new Error(`Post-publish child exited early with ${code}`))
+        }
+      })
+    })
+    // Concurrent acquisition while child is alive must fail.
+    await assert.rejects(acquireDestinationLock(target), /locked by active process/)
+    postPublishChild.kill('SIGKILL')
+    await new Promise<void>((resolveExit) => postPublishChild.on('exit', () => resolveExit()))
+    assert.equal(existsSync(`${target}.envforge-lock`), true)
+
+    // 5. Stale lock recovery + ownership-token verification.
+    const lock = await acquireDestinationLock(target)
+    await releaseDestinationLock({ lockPath: lock.lockPath, token: 'wrong-token' })
+    assert.equal(existsSync(lock.lockPath), true)
+    await releaseDestinationLock(lock)
+    assert.equal(existsSync(lock.lockPath), false)
+    assert.equal(readFileSync(unrelatedFile, 'utf8'), 'unrelated-content')
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('non-overwrite finalization refuses unsafe fallback on unsupported hard-link filesystems', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-no-rename-fallback-'))
+  try {
+    const srcImg = join(work, 'src.png')
+    const outDir = join(work, 'out')
+    mkdirSync(outDir, { recursive: true })
+    await sharp({
+      create: { width: 120, height: 120, channels: 4, background: { r: 20, g: 160, b: 90, alpha: 1 } }
+    })
+      .png()
+      .toFile(srcImg)
+    const srcHashBefore = createHash('sha256').update(readFileSync(srcImg)).digest('hex')
+
+    const destImg = join(outDir, 'src.webp')
+    const sentinelBytes = Buffer.from('external-process-sentinel')
+    const sentinelHash = createHash('sha256').update(sentinelBytes).digest('hex')
+
+    const info = new ImageInfoFetchTask(srcImg)
+    await info.run()
+    const task = new ImageCompressTask(info, baseSharpConfig('webp'), destImg, '')
+    task.linkOutputFile = async () => {
+      // Simulate an external process creating the destination immediately before finalization
+      // on a filesystem that does not support hard links.
+      writeFileSync(destImg, sentinelBytes)
+      const err: any = new Error('Operation not supported')
+      err.code = 'ENOTSUP'
+      throw err
+    }
+
+    assert.equal(await task.run(), false)
+    assert.match(task.errorMessage, /does not support atomic no-replace hard links/)
+    assert.equal(
+      createHash('sha256').update(readFileSync(destImg)).digest('hex'),
+      sentinelHash
+    )
+    assert.equal(
+      createHash('sha256').update(readFileSync(srcImg)).digest('hex'),
+      srcHashBefore
+    )
+    assert.deepEqual(readdirSync(outDir), ['src.webp'])
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('crash orphan cleanup removes only dead-owner temp outputs while preserving active and user temp files', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-crash-orphan-'))
+  try {
+    const srcImg = join(work, 'src.png')
+    const outDir = join(work, 'out')
+    mkdirSync(outDir, { recursive: true })
+    await sharp({
+      create: { width: 240, height: 180, channels: 4, background: { r: 190, g: 80, b: 40, alpha: 1 } }
+    })
+      .png()
+      .toFile(srcImg)
+
+    const destImg = join(outDir, 'src.webp')
+    const userTempFile = join(outDir, 'src.webp.99999.user.tmp')
+    writeFileSync(userTempFile, 'user-created-temp')
+    const orphanTempPath = join(outDir, 'src.webp.12345.orphan.tmp')
+
+    const lockModuleUrl = pathToFileURL(
+      resolve('src/fork/module/Image/ImageDestinationLock.ts')
+    ).href
+    const child = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import { writeFileSync } from 'node:fs';
+         import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
+          await acquireDestinationLock(${JSON.stringify(destImg)}, {
+            tempOutputPath: ${JSON.stringify(orphanTempPath)}
+          });
+          writeFileSync(${JSON.stringify(orphanTempPath)}, 'partial-sharp-stream');
+          process.stdout.write('TEMP_ACTIVE\\n');
+          setInterval(() => {}, 1000);
+        });`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+
+    await new Promise<void>((resolveReady, rejectReady) => {
+      let buf = ''
+      child.stdout.on('data', (d) => {
+        buf += d.toString()
+        if (buf.includes('TEMP_ACTIVE')) resolveReady()
+      })
+      child.on('exit', (code) => {
+        if (!buf.includes('TEMP_ACTIVE')) {
+          rejectReady(new Error(`Orphan test child exited early with ${code}`))
+        }
+      })
+    })
+
+    // While child is alive, neither the lock nor its active temp output may be removed.
+    const info = new ImageInfoFetchTask(srcImg)
+    await info.run()
+    const blockedTask = new ImageCompressTask(info, baseSharpConfig('webp'), destImg, '')
+    assert.equal(await blockedTask.run(), false)
+    assert.equal(existsSync(orphanTempPath), true)
+    assert.equal(existsSync(userTempFile), true)
+
+    // Kill child mid-operation, then recover with a fresh compression task.
+    child.kill('SIGKILL')
+    await new Promise<void>((resolveExit) => child.on('exit', () => resolveExit()))
+    assert.equal(existsSync(orphanTempPath), true)
+
+    const recoveryTask = new ImageCompressTask(info, baseSharpConfig('webp'), destImg, '')
+    assert.equal(await recoveryTask.run(), true, recoveryTask.errorMessage)
+    const meta = await sharp(destImg).metadata()
+    assert.equal(meta.format, 'webp')
+    assert.equal(existsSync(orphanTempPath), false)
+    assert.equal(existsSync(`${destImg}.envforge-lock`), false)
+    assert.equal(readFileSync(userTempFile, 'utf8'), 'user-created-temp')
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }
