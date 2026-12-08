@@ -162,13 +162,13 @@ the last two are gates that are **not run** rather than blocked.
 | ID | Command / action | Result | Exit |
 |---|---|---|---|
 | VER-01 | `sha256sum` over five frozen artifacts + `SHA256SUMS.txt` + `yarn.lock`, re-run after every edit | **PASS** — all still match §1.1 | 0 |
-| VER-02 | `corepack yarn test:community` | **Not clean after the sixteenth build.** Before it the suite passed **219/219 in Bash and in PowerShell**. After it, five aggregate runs gave **219/219 once, 217/219 twice and 218/219 twice**, all failures in `image-compress-dialog-test.ts` and all fail-safe. Isolated, that file passes 25/25 three times out of three. See §12.2 — the earlier "219/219" wording in this row overstated the suite | 0 / 1 |
+| VER-02 | `corepack yarn test:community` | **Not clean after the sixteenth build.** Before it the suite passed **219/219 in Bash (08:31:13 UTC) and 219/219 in PowerShell (08:32:03 UTC)** — both runs are in the session record, which is the only place they are evidenced. After it, five aggregate runs gave **219/219 once, 217/219 twice and 218/219 twice**, all failures in `image-compress-dialog-test.ts` and all fail-safe. Isolated, that file passes 25/25 three times out of three. See §12.2 — the earlier "219/219" wording in this row overstated the suite | 0 / 1 |
 | VER-09 (isolated) | `tsx --test scripts/image-compress-dialog-test.ts` alone | **PASS 25/25** | 0 |
 | VER-03 | `corepack yarn test:plugin-policy` | **PASS 55/55** | 0 |
 | VER-04 | `corepack yarn test:community-workflows` | **PASS 28/28**, totals test included, re-run after the matrix reached 75 rows and after every totals edit | 0 |
 | VER-05 | `corepack yarn test:community-release-artifacts` | **PASS 22/22** (17 originally; three packaged-compliance cases, then two auto-update-descriptor cases). This file is not part of the 219-test aggregate, so its growth does not change that total | 0 |
 | VER-06a | `corepack yarn validate:release-artifacts` (default, frozen fifteenth build) | **FAIL by design** — **39** named problems: 37 from the native notice delta plus 2 from the auto-update descriptors now rejected (§12.1) | 1 |
-| VER-06b | same with `--without-native-compliance` | **PASS**; `SHA256SUMS.txt` still `c4bdbe08…` | 0 |
+| VER-06b | same with `--without-native-compliance` | **FAIL now** — **2** problems: the waived run skips only native compliance, so it still rejects `latest.yml` and the `.blockmap` that remain in the frozen fifteenth directory (§12.1). It passed exit 0 **before** that rule was added; the row is superseded | 1 |
 | VER-10 | `tsx --test scripts/archive-tool-test.ts` | **PASS 8/8** in Bash and PowerShell; mutation kills 1 test | 0 |
 | VER-11 | `tsx --test scripts/native-compliance-test.ts` | **PASS 16/16** | 0 |
 | VER-12 | `tsx --test scripts/native-source-bundle-test.ts` | **PASS 6/6**; real bundle assembled, 15 members, validation clean | 0 |
@@ -230,8 +230,8 @@ Evidence after correction:
 | Isolated file, bash | 3 | 25/25, exit 0 |
 | Isolated file, PowerShell | 3 | 25/25, exit 0 |
 | Two concurrent isolated copies | 10 | all 25/25, exit 0 |
-| `test:community`, bash | 3 | 180/180, exit 0 |
-| `test:community`, PowerShell | 3 | 180/180, exit 0 |
+| `test:community`, bash | 3 | 180/180, exit 0 (the 180-test tree, i.e. **before** the four compliance suites were added; the same command now runs 219 tests, see §3 VER-02 and §12.2) |
+| `test:community`, PowerShell | 3 | 180/180, exit 0 (same pre-addition tree and same caveat) |
 
 A/B against the pristine `HEAD` file, 10× concurrently: **10/10 runs failed** (18 stale-recovery, 16
 overwrite, 2 non-overwrite failures). Barrier-removal mutation: **red**, `contender must fail … 0 !== 2`.
@@ -288,9 +288,26 @@ Eight factual errors were found and corrected. Each was a claim that looked plau
 
 ## 6. Independent review findings
 
-Three verifier passes and one self-audit. **Six verifier findings raised, six confirmed, none
-rejected** — every one corresponded to real text in the workspace. Two further defects were found by
-self-audit and are labelled as such, not counted as verifier findings.
+Eleven verifier passes and one self-audit, **33 findings: 32 confirmed and fixed, 1 clean pass, 1 accepted
+and then retracted on better evidence**. Round 3 found nothing; every other round found real text in the
+workspace. Three findings were defects this session introduced while fixing earlier ones, and round 10 is
+the one case where a finding should have been rejected: it was accepted on an incomplete audit and
+produced a false accusation that seven documents carried for several minutes (§12.3). The record is kept
+as it happened rather than tidied.
+
+| Round | Findings | What they were | Note |
+|---|---:|---|---|
+| 1 | 5 | stale claims about the Redis binary, K11/K15, the headless collision test, "no binaries exercised", matrix 5.7 | all confirmed |
+| 2 | 1 | `libimagequant` listed as an unresolved GPL obligation in the rights table | confirmed |
+| 3 | 0 | — | clean pass |
+| 4 | 4 | overstated VER-02, unreconciled 37/39 validator count, stale "74 rows" and "20 tests", no remote commit ID | all confirmed |
+| 5 | 4 | VER-06b recorded PASS after it was superseded, 180-vs-219 aggregate counts, four-vs-five licence texts, false "probes removed" statement | all confirmed |
+| 6 | 5 | §8 claiming no build was authorised, the spend recorded as a pending request, stale `HEAD`, the summary's pre-build narrative, matrix 3.1-a without caveat | all confirmed |
+| 7 | 3 | §1.2 still saying "5 commits behind", two mutually exclusive uncommitted-file lists, §7.1 framing as a request | all confirmed |
+| 8 | 3 | `owner-decisions.md` re-requesting the build, the CI row naming `b430b41d`, the summary's 69/54 totals | all confirmed |
+| 9 | 4 | "`master` already equals local HEAD", the summary's VER-06 PASS row, the six-file status list, a dangling sentence | all confirmed; the dangling sentence was introduced by my own edit |
+| 10 | 1 | "the build authorization has no record" | **accepted, then retracted** — the grant exists as an `ask_user_question` answer of 2026-12-08T08:37:51Z; the audit only searched user-role records (§12.3) |
+| 11 | 3 | summary still calling the grant spent, §9 calling the build "authorized", VER-02 citing an undocumented shell pair | first two were the carry-over damage from round 10 and are reverted; the third is a documentation gap — both runs exist (bash 08:31:13, pwsh 08:32:03) |
 
 ### Round 1 — five findings, all confirmed
 
@@ -332,8 +349,10 @@ repeating that claim needs to be enumerated and swept, not sampled.
 
 ## 7. Owner authorization packet — only what is still required
 
-The previous draft listed thirteen decisions. Most were dependencies rather than tasks, and the local
-compliance work they blocked has now been done. What follows is the reduced set. Each row states the exact
+The register in `owner-decisions.md` carries fourteen rows; the previous draft of this section listed
+thirteen. Most were dependencies rather than tasks, and the local compliance work they blocked has now
+been done. What follows is the reduced set — every row of the register that is still open appears here,
+including the two judgement calls in §7.6. Each row states the exact
 operation, its consequence, and the approval field. **An absent field is NOT AUTHORIZED.** Do not populate
 any field on the owner's behalf.
 
