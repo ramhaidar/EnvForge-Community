@@ -49,3 +49,11 @@ the module, the exact steps, and the log excerpt. See
 | K15 | Starting a managed Redis while another process owns the configured port now detects genuine TCP bind collisions, keeps the service stopped, displays a modal naming the conflicting port with an "Open Redis Configuration" action, and never terminates the unrelated process or silently alters the port (unit-tested; live `redis-server.exe` GUI test NOT RUN — no Redis binary installed on host) | RESOLVED (code & unit tests; live GUI NOT RUN) |
 | K16 | The site-store recovery message used to name `host.back.json`, a file the store no longer writes. | FIXED — all 34 locales now name `host.recovery-*.json`, and a test pins the message to the real file name |
 | K17 | Packaged Image Compression Add Image picker and dialog IPC error/owner handling (`DialogHelper`, `ImagePathSafety`, `BatchImage.vue` labels) — verified in packaged portable GUI (single/multiple PNGs, compression output, unchanged originals, clean cancel) | RESOLVED |
+
+## Accepted engineering-freeze limitations
+
+- Image destination filesystems must support the required replace-safe hard-link operations (`link()`).
+- Interrupted stale-lock recovery may leave a `.envforge-lock.recovering` file requiring conservative manual recovery after confirming that no associated task is active.
+- Unverified crash residue is intentionally preserved.
+- Watermark and texture processing use `toBuffer()` intermediate buffers.
+- Cross-machine DPAPI plugin-token portability is not guaranteed.

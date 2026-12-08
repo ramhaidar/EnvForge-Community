@@ -87,6 +87,14 @@ the checksums as a substitute for signing.
    function with tests that fail when its guard is removed, and the version-preflight step
    declares `shell: bash` so it can pass on a pwsh runner.
 
+## Accepted engineering-freeze limitations
+
+- **Filesystem hard-link requirement**: Image destination filesystems must support replace-safe hard-link operations (`link()`). Non-overwrite finalization and lock publication fail closed on filesystems that return `EXDEV`, `ENOTSUP`, or `EPERM`.
+- **`.envforge-lock.recovering` manual recovery**: Interrupted stale-lock recovery may leave a `.envforge-lock.recovering` file requiring conservative manual recovery after confirming that no associated task is active.
+- **Unverified crash residue preserved**: Unverified crash residue (such as partial `.envforge-lock.tmp.*` files, `v1` lock `tempOutputPath` entries, or `.tmp` files lacking matching `lstat` `dev`/`ino` identity) is intentionally preserved rather than risking deletion of user files.
+- **Overlay buffer intermediates**: Standard image compression streams directly via Sharp `pipeline.toFile()`, whereas watermark and texture overlay processing use `toBuffer()` intermediates.
+- **DPAPI token scope**: Cross-machine DPAPI plugin-token portability is not guaranteed.
+
 ## Open at candidate time
 
 | ID | Item | Consequence |
