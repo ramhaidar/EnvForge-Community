@@ -1,6 +1,8 @@
 # Release Candidate — EnvForge Community 4.21.1
 
-Built 2026-12-08 (fifteenth build) from `master` with final destination-lock
+Built 2026-12-08 (fifteenth build) from frozen source revision
+`ddb8ce18a01070c1eca9872f211eefaab2525925` (`master`, clean working tree before
+freeze documentation, `yarn.lock` unchanged, Electron `39.8.10`) with final destination-lock
 concurrency audit fixes (serialized stale-lock recovery via `.envforge-lock.recovering`
 with token/PID re-verification, lock payload v2 with `lstat` `dev`/`ino` temp output
 ownership verification and conservative v1 recovery, verified dead-owner
