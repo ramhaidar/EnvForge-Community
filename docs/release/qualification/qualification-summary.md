@@ -1,0 +1,195 @@
+# Qualification Summary — EnvForge Community 4.21.1
+
+Date: 2026-12-08 (UTC)
+Verdict: **BLOCKED FOR PUBLIC RELEASE — frozen candidate preserved**
+
+Released nothing. Tagged nothing. Committed nothing. Pushed nothing. Built nothing.
+
+---
+
+## Candidate
+
+| Field | Value |
+|---|---|
+| Source revision (working HEAD) | `b430b41d5f141423397ef9ee3b652d70e85d6bfa` |
+| Frozen fifteenth-build source revision | `ddb8ce18a01070c1eca9872f211eefaab2525925` (3 documentation-only commits before HEAD) |
+| Application version | 4.21.1 |
+| Setup | 155,302,807 B · `424a60a3de8d993bdd2146d3e31d71e311d824c8029e023494a9ab22523bf5ba` ✓ |
+| Portable | 155,023,673 B · `02e007b3badb379ad59d80c2fc0cb9c1c89ebb3aebcb7a26d74636153d0b21b3` ✓ |
+| libvips source bundle | 28,065,484 B · `025ed83eb64f038eda338c7b629d51128a96ca6671a1a179ee115deeaa1cfa04` ✓ |
+| `win-unpacked/EnvForge.exe` | 210,896,896 B · `0abb6a1721f41bc06b6c17bdd90e972db0ec6b8b076aabeb1467065646bb9e5d` ✓ |
+| Go helper | 4,242,944 B · `f061b22e02982634e63b4b7cd6bd9a085ddfb973f408394bafd34f48931d0009` ✓ |
+| `SHA256SUMS.txt` | `c4bdbe08…` — **byte-identical** before and after validation |
+| Original artifacts preserved | **Yes.** All five hashes re-verified at end of session; nothing overwritten, no rebuild |
+
+Every hash was recomputed with `Get-FileHash` at the close of this session, not copied forward.
+
+## Side effects, stated exactly
+
+| Category | Actual |
+|---|---|
+| Application source changes | **None** |
+| `yarn.lock` change | **None** — SHA-256 `5de3efc426b49a6e04854a6ae02215d9b9fd0d8e24024b4211a44e7cb68c7e07`; `git diff` and `git diff --cached` both exit 0 |
+| Rebuilds | **None** |
+| Git operations | **None** — no commit, amend, reset, stash, checkout, push, tag, branch, remote change |
+| GitHub remote operations | **None** — no dispatch, no environment creation, no release, no tag, no visibility change |
+| Privilege changes | **None** — ran as standard non-admin user throughout; no elevation |
+| System software | **None installed, removed or upgraded** |
+| Files written outside the repository | Only disposable test copies under `D:\Mise\temp\`, all deleted |
+| Files written inside the repository | 7 release documents modified + `docs/release/qualification/` added; all documentation |
+| Owner authorizations used | None beyond the handoff's standing authorization for read-only inspection and local disposable tests |
+
+## New evidence obtained
+
+| Gate | Previous status | New status | Evidence | Residual gap |
+|---|---|---|---|---|
+| Baseline / artifact identity | PASS (historical hashes) | **PASS (re-verified)** | `baseline-verification.md`; all five hashes match §1.2 | none |
+| K1 licence scope | BLOCKED (conflict restated) | **BLOCKED, but narrowed** | `k1-license-evidence.md`: `package.json` `"MIT"` predates `LICENSE` (2020 commit vs 2023 `524cc31a`); GitHub API reports `BSD-3-Clause`; BSD grant text verified | Copyright-holder confirmation of scope for modified source and compiled binaries |
+| K2 native components | BLOCKED (labels guessed) | **BLOCKED, materially corrected** | `k2-native-component-evidence.md`: `libimagequant` 2.4.1 is **BSD-2-Clause** (`lovell` fork, MXE recipe), **not** GPLv3/commercial; `libheif` disables `libde265`/`x265`; `LGPL-3.0.txt` and `sharp-libvips` notices are genuinely missing | Ship the missing notices + LGPL-linked corresponding source |
+| K2 plugins | "not redistributed" | **BLOCKED (scope corrected)** | `k2-distribution-evidence.md`: absent from binaries, but **source is redistributed** by publishing the repo; no `plugins/*` licence exists | Rights for `plugins/*`, or exclusion from the public branch |
+| K4 clean machine | BLOCKED ("no VM") | **BLOCKED (proven, facility-by-facility); executable plan now provided** | `environment-qualification.md` §2: no Sandbox binary, no Hyper-V binaries/services/registry key, no VirtualBox, no VMware, no WSL distribution. Procedures for VM-01..VM-12 in `clean-machine-plan.md` | Owner must authorize enabling Sandbox or supply a VM |
+| K5 coexistence | BLOCKED | **BLOCKED (proven); executable plan now provided** | No uninstall-registry entry, no FlyEnv app roots, no running instances; COEX-01..COEX-09 procedure in `clean-machine-plan.md` §3 | Owner authorization to obtain an official build |
+| Redis live prerequisite | "no Redis binary on host" | **CORRECTED — binary present** | `redis-qualification.md`: 7.4.0 at `D:\laragonzo\…`, SHA-256 recorded, matches script fixture | none |
+| K15 live collision GUI | NOT RUN (assumed Redis missing) | **SPLIT: detection PASS, GUI NOT RUN** | `redis-qualification.md`: REDIS-02a drove the real fork module against a real occupied port twice (57254, 62493) and got `[REDIS_PORT_COLLISION:PORT=<port>]`, no surviving managed process, fixture still `PONG` | Packaged modal rendering + Open-Configuration recovery |
+| Packaged plugin lifecycle | NOT RUN | **NOT RUN (two blockers named)** | `plugin-qualification.md`: no approved HTTPS fixture **and** no GUI capability | Fixture approval + GUI run |
+| Runner execution | NOT RUN ("no remote") | **NOT RUN — narrowed to one authorization** | `ci-qualification.md`: repo is **PUBLIC** and `master` already equals local `HEAD`; 2 workflows active; 0 runs; dispatch is the only missing permission | Owner authorizes `workflow_dispatch` |
+| K7 protected environment | BLOCKED ("does not exist yet") | **BLOCKED (verified via API)** | `gh api …/environments` → `total_count: 0`; `…/environments/release` → HTTP 404 | Owner authorizes environment creation |
+| Packaged portable isolation | PASS (earlier builds) | **PASS on the frozen artifact** | `environment-qualification.md` ENV-01: title, adjacent data root, **0** writes to `%APPDATA%\envforge-community`, 7 owned PIDs, clean exit | Still not a clean machine; no GUI interaction |
+| Documentation truthfulness | 7 known stale items | **RECONCILED** | §13 items corrected across 7 documents; matrix totals re-derived | none |
+
+## Tests
+
+| ID | Candidate hash / revision | Environment | Command or steps | Result | Evidence |
+|---|---|---|---|---|---|
+| VER-01 | all five artifacts | this host, non-admin | `Get-FileHash` over the five frozen files | **PASS** — 5/5 match | this file |
+| VER-02 | `b430b41d` | pwsh | `corepack yarn test:community` | **PASS** 179/179, exit 0 | run output |
+| VER-03 | `b430b41d` | pwsh | `corepack yarn test:plugin-policy` | **PASS** 55/55, exit 0 | run output |
+| VER-04 | `b430b41d` | pwsh | `corepack yarn test:community-workflows` | **PASS** 28/28, exit 0 (includes the matrix/verdict totals test) | run output |
+| VER-05 | `b430b41d` | pwsh | `corepack yarn test:community-release-artifacts` | **PASS** 17/17, exit 0 | run output |
+| VER-06 | frozen artifacts | pwsh | `corepack yarn validate:release-artifacts` | **PASS**, exit 0; `SHA256SUMS.txt` rewritten byte-identically | run output |
+| VER-07 | `b430b41d` | bash | `corepack yarn test:community-release-artifacts` and `validate:release-artifacts` | **HARNESS FAILURE, not an app defect** — `tar (child): Cannot connect to D: resolve failed`; GNU tar in the bash environment parses `D:\…` as a remote `host:path`. Both pass under pwsh | run output |
+| VER-08 | `b430b41d` | bash/pwsh | `git diff --check`, `git diff --exit-code -- yarn.lock`, `git diff --cached --exit-code -- yarn.lock` | **PASS** — all exit 0 | git output |
+| REDIS-01 | `b430b41d` | bash, disposable temp root | `ENVFORGE_REDIS_BIN=…\redis-server.exe corepack yarn tsx scripts/redis-module-live-smoke.ts` | **PASS** — `{"ok":true,"port":60359,"ping":"PONG","exited":true}`, exit 0 | `redis-qualification.md` §2 |
+| ENV-01 | portable `02e007b3…` | pwsh, disposable copy, non-admin | launch copied portable, wait, inspect processes/data root/logs, close owned PIDs | **PASS** — title `EnvForge Community`, adjacent data root, 0 roaming-root writes, 0 orphaned processes | `environment-qualification.md` §5 |
+| REDIS-02a | `b430b41d` | native Redis 7.4.0, disposable temp root | occupy port P with a real `redis-server.exe`, configure managed instance on P, call `startService` | **PASS** — 2 runs, exit 0: `[REDIS_PORT_COLLISION:PORT=62493] … Open Redis Configuration …`; no managed process survived; fixture kept `PONG` | `redis-qualification.md` §3 |
+| REDIS-02 | portable `02e007b3…` + Redis 7.4.0 | — | packaged collision modal and recovery | **NOT RUN** — no GUI capability | `redis-qualification.md` §4 |
+| PL-01..PL-10 | portable `02e007b3…` | — | packaged plugin lifecycle | **NOT RUN** — no fixture, no GUI | `plugin-qualification.md` |
+| VM-01..VM-12 | setup + portable | — | clean-machine lifecycle | **NOT RUN / BLOCKED** — no disposable environment | `environment-qualification.md` (findings) + `clean-machine-plan.md` (procedure) |
+| COEX-01..COEX-09 | official + portable | — | official/community coexistence | **NOT RUN / BLOCKED** — no legitimate official build, no disposable environment | `clean-machine-plan.md` §3 |
+| RELOC-01..n | portable + runtime | — | per-service relocation | **NOT RUN** — no service runtimes/relocation executed | `clean-machine-plan.md` §4 |
+| CI-01 | `b430b41d` @ `master` | GitHub | `gh workflow run …` | **NOT RUN** — unauthorized | `ci-qualification.md` §4 |
+
+Note on VER-07: this is recorded as a **toolchain invocation** finding, not a release defect. The
+workflow's Windows runner uses pwsh by default, where the same commands succeed. The earlier
+report's exit 0 is therefore valid, but only under PowerShell; a bash-only invocation silently
+mis-parses the drive letter. Anyone re-running these locally from Git Bash should expect this and
+switch shells rather than "fix" the script.
+
+## Licensing
+
+| Component / scope | Applicable evidence | Outstanding obligations | Proposed route |
+|---|---|---|---|
+| Upstream FlyEnv source (K1) | BSD-3-Clause `LICENSE` created 2023 (`524cc31a`); `package.json` `"MIT"` from 2020 initial commit; GitHub API `BSD-3-Clause` | Confirm scope for modified source + binaries | Owner adopts BSD-3 and aligns metadata, or sends the drafted upstream question |
+| Fork contributions & branding | Original work, fork-controlled | none beyond K1 consistency | Follows K1 |
+| `plugins/*` source | No licence file, no registry field | Rights for source redistribution | Clear or exclude from public branch |
+| `libvips-42.dll` + 28 recorded components | 3 pinned archives verified by hash; `libimagequant` BSD-2; `libheif` LGPL-3 with HEVC disabled | `LGPL-3.0.txt`, `MPL-1.1.txt`, `sharp-libvips` notices, LGPL-linked corresponding source, practical DLL replacement | Packaging delta under a new candidate identity |
+| Electron / Chromium / npm deps / Sharp | `resources/legal/` texts present and validator-enforced | none identified | — |
+| Go helper | `go-winio` MIT, `x/sys` BSD-3 | Inherits K1 | Follows K1 |
+| Runtime downloads | Not redistributed | none | — |
+
+## Final gate counts
+
+Counted from `docs/release/release-acceptance-matrix.md`, verified by the totals test (VER-04):
+
+| Status | Count |
+|---|---:|
+| PASS | 53 |
+| NOT RUN | 5 |
+| BLOCKED | 9 |
+| ACCEPTED (unsigned) | 1 |
+| FAIL | 0 |
+| **Total rows** | **68** |
+
+Change from the previous record: 66 → **68** rows, 52 → **53** PASS, 4 → **5** NOT RUN. Two rows
+were added: `4.8` (packaged Redis collision modal, NOT RUN — previously buried in compound `4.5`)
+and `4.9` (native headless collision detection, **PASS**). Both are documented splits of checks that
+were previously hidden inside a compound row. No PASS was downgraded and no BLOCKED was relabelled.
+
+## Files changed
+
+Added:
+
+- `docs/release/qualification/baseline-verification.md`
+- `docs/release/qualification/k1-license-evidence.md`
+- `docs/release/qualification/k2-native-component-evidence.md`
+- `docs/release/qualification/k2-distribution-evidence.md`
+- `docs/release/qualification/k6-name-search.md`
+- `docs/release/qualification/environment-qualification.md`
+- `docs/release/qualification/redis-qualification.md`
+- `docs/release/qualification/plugin-qualification.md`
+- `docs/release/qualification/ci-qualification.md`
+- `docs/release/qualification/clean-machine-plan.md` (executable VM-01..VM-12, COEX-01..COEX-09, RELOC procedures)
+- `docs/release/qualification/owner-decisions.md`
+- `docs/release/qualification/qualification-summary.md` (this file)
+
+Modified:
+
+- `docs/release/workflow-dry-run.md` — `APPROVED` removed as a claimed input; `validate` documented as the first authorized run; actionlint 1.7.7 (CI) vs 1.7.12 (local) separated
+- `docs/release/libvips-compliance.md` — source-bundle size/hash corrected to the verified values; "28 transitive libraries" corrected (the list includes `vips`); `libimagequant` corrected to BSD-2-Clause
+- `docs/release/redistribution-report.md` — `plugins/*` source now recorded as redistributed and BLOCKED, not "not redistributed"
+- `docs/release/release-candidate.md` — ninth build labelled historical, not the current candidate; G4/G5 no longer claim the Redis binary is absent; G6 records the API-verified missing environment
+- `docs/release/known-issues.md` — K7 reserved for the protected environment, relocation renumbered K18 with a mapping note; K11 and K15 both corrected to state that the native Redis binary is present and was exercised headlessly
+- `docs/release/final-verdict.md` — totals reconciled; legacy-site-list wording replaced with the migration result and the downgrade limitation kept distinct; Redis not-run line corrected; "throwaway version" publish suggestion replaced
+- `docs/release/release-acceptance-matrix.md` — `1.1-a` HEAD corrected; `4.2` carries fifteenth-build re-verification; `4.5` evidence corrected; `4.8` added; `7.7`/`7.8` carry real API observations; totals re-derived
+
+## Known limitations of this packet
+
+- No GUI interaction was possible, so every visible-state claim is NOT RUN rather than inferred.
+- No disposable environment exists, so nothing here is a clean-machine result.
+- No GitHub Actions run happened; structural assertions are not runner results.
+- K1/K2/K6 remain legal questions. Nothing in this packet is a legal opinion, and an accepted
+  technical limitation is not a licence.
+- The `ENV-01` run is a single launch on a developer host with developer runtimes present.
+
+## Cleanup performed
+
+- Disposable portable copy and its extracted data root deleted (`D:\Mise\temp\…`).
+- Redis smoke harness removed its own temp root; no service left listening.
+- All 7 test-owned `EnvForge` processes closed, then terminated; 0 remaining.
+- `%APPDATA%\envforge-community` left untouched (pre-existing, not created here).
+- No privileged changes; no hosts, firewall, PATH, trust-store or task-scheduler modification.
+
+## Independent review findings addressed
+
+A verifier review of this packet reported five issues. Each was checked against the files first:
+
+| # | Finding | Verdict | Action |
+|---|---|---|---|
+| 1 | `release-candidate.md` G4/G5 still said the Redis binary was absent | **CONFIRMED** | G4/G5 rewritten; G6 also corrected to the API-verified state |
+| 2 | `known-issues.md` K11 contradicted the K15 correction | **CONFIRMED** | K11 rewritten to name what was not executed and to retract the absence claim for Redis |
+| 3 | The native collision test was executable headlessly and had been skipped; the blocker was misattributed to GUI | **CONFIRMED — the most consequential finding** | Verified in code that `detectRedisPortCollision` runs inside `buildStartFailureError`, reachable from `startService`. Wrote a disposable probe, ran it twice, and recorded REDIS-02a as PASS. The inaccurate "everything except clicking" claim in `redis-qualification.md` is retracted in place |
+| 4 | `final-verdict.md` said "No service binaries were exercised" while the next sentence said the opposite | **CONFIRMED** | Rewritten; the Redis relocation result is now attributed to matrix row 4.6 as earlier evidence, not this session's |
+| 5 | Matrix row 5.7 still named `libimagequant` as a BLOCKED library and said "28-library" | **CONFIRMED** | 5.7 rewritten: `libimagequant` explicitly marked not-an-open-item, `libheif` plus the missing LGPL-3.0/MPL-1.1 notices and missing component source named, "28 recorded components (libvips included)" |
+
+No finding was rejected as hallucinated; all five corresponded to real text in the workspace. Findings
+1, 2, 4 and 5 were documentation inconsistencies introduced by reconciling only part of a file.
+Finding 3 was a genuine testing gap: the collision decision is fork-level and was always reachable
+without a GUI.
+
+## Suppressions added
+
+None in the repository. The disposable probe used `catch {}`-style cleanup guards and `as any` casts
+copied from the approved `scripts/redis-module-live-smoke.ts` pattern; the file was deleted after the
+run and is not part of the candidate.
+
+## Recommended next action
+
+One batched decision from `owner-decisions.md`. The cheapest unblock now:
+
+1. **CI dispatch** (item 9) — the source is already public at exactly the frozen SHA, so
+   `mode=validate` requires no transfer, no commit and no push, and uploads nothing.
+2. **GUI-observed Redis run** (item 12) — narrower than before. Collision detection is now proven;
+   only the packaged modal and its recovery path remain, and the steps are written down.
+
+Neither closes a legal gate. K1 and K2 still require a real rights decision before any public
+release, and no amount of passing tests changes that.
