@@ -3,17 +3,18 @@
 One consolidated request. Each row is a single decision. **Default for every row is NO**: nothing
 below happens unless you answer. Answer with the field name(s) on the right.
 
-Candidate state (measured this pass, `session-ledger.md`): local `HEAD` `73ac2ef1`, clean tree,
-19 ahead of `origin/master` `178c55c2`; fifteenth at `release-community/`, sixteenth at
-`D:\Mise\builds\sixteenth\`; `test:community` 248/248 in Bash and PowerShell. Top-level verdict
-remains **BLOCKED FOR PUBLIC RELEASE**.
+Candidate state (re-measured at completion, `session-ledger.md`): `HEAD` `5260f11c`, `src/` clean at
+HEAD (`ImagePathSafety.ts` blob `0d5529b0…`, `ImageDestinationLock.ts` blob `339697f3…`), working tree
+carrying 9 uncommitted doc/script files from this pass; a third party advanced HEAD from `73ac2ef1`
+during the pass. Fifteenth at `release-community/`, sixteenth at `D:\Mise\builds\sixteenth\`;
+`test:community` **260/260** at completion (257/257 across the 20×20 loops). Top-level verdict remains **BLOCKED FOR PUBLIC RELEASE**.
 
 ## A. Production source patches (each needs its own field)
 
 | # | Operation | Why | Side effects | Default | If NO |
 |---|---|---|---|---|---|
-| A1 | Apply `statSync(path, { bigint: true })` + `0n` checks + string serialization in `src/fork/module/Image/ImagePathSafety.ts` | The number-based `inode:${dev}:${ino}` key provably collides for two ids above 2^53 (`image-identity-precision-test.ts`). Hypothesis for Failure A, not a proven NTFS reproduction | Small, isolated; changes identity key format; needs the image suite re-run | **NO** — `IMAGE_IDENTITY_PATCH=YES` | Failure A stays a documented hypothesis; no root-cause fix |
-| A2 | Add a bounded, ownership-aware retry around the metadata `rename` in `attachTempOutputToLock` | `EPERM` sharing violation can abort the lock winner under contention (liveness, fail-safe). `image-lock-liveness-investigation.md` | Adds retry logic to a frozen concurrency file; must not relax exclusivity | **NO** — `IMAGE_LOCK_LIVENESS_PATCH=YES` | Accept as residual with a distinct preserved test (`RESIDUAL_ACCEPTANCE=image-lock-liveness`) |
+| A1 | Apply `statSync(path, { bigint: true })` + `0n` checks + string serialization in `src/fork/module/Image/ImagePathSafety.ts` | The number-based `inode:${dev}:${ino}` key provably collides for two ids above 2^53 (`image-identity-precision-test.ts`). Hypothesis for Failure A, not a proven NTFS reproduction | Small, isolated; changes identity key format; needs the image suite re-run | **GRANTED (applied)** — `ask_user_question`, 2026-12-08 | — (applied) |
+| A2 | Add a bounded, ownership-aware retry around the metadata `rename` in `attachTempOutputToLock` | `EPERM` sharing violation can abort the lock winner under contention (liveness, fail-safe). `image-lock-liveness-investigation.md` | Adds retry logic to a frozen concurrency file; must not relax exclusivity | **GRANTED (applied)** — `ask_user_question`, 2026-12-08 | — (applied) |
 
 ## B. Remote identity and transfer (each is a separate grant)
 
@@ -57,15 +58,16 @@ remains **BLOCKED FOR PUBLIC RELEASE**.
 ## Independent work already completed (no grant needed)
 
 - Native-source validator hardened (manifest + byte hashes + trusted pins + unsafe-member rejection),
-  18 tests; strict mode requires the bundle, historical waiver kept distinct.
+  12 tests; strict mode requires the bundle, historical waiver kept distinct.
 - Native-source preparation entry (`yarn prepare:native-source`) with explicit out/cache and
   fail-closed missing-input errors.
 - Guarded, marker-owned build output; refuses frozen paths and junctions; update-descriptor
   sanitizer runs in the build runner.
 - Workflow asset parity: native source in checksums, upload, required-asset check and release; the prepare
-  step is fail-closed, but **clean-runner provisioning is still blocked** — 4 of 9 archives (`exif`,
-  `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable automatic download cannot be added
-  yet (packet row F1).
+  step runs only when its pinned cache (`.native-source-cache`) is seeded and is skipped on a clean runner,
+  where strict validation then reports the missing-bundle blocker. **Clean-runner provisioning is still
+  blocked** — 4 of 9 archives (`exif`, `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable
+  automatic download cannot be added yet (packet row F1).
 - Failure A characterized (test-only) and Failure B investigated (read-only); both documented.
 - Docs reconciled: `FINAL-REPORT.md` §0, `k2-native-component-evidence.md`, matrix row 5.14,
   `final-verdict.md`, `qualification-summary.md`, `session-ledger.md`.

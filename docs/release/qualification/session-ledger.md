@@ -38,8 +38,33 @@ setup `.blockmap`; the fifteenth directory still does (frozen, not cleaned).
 ## Grant audit (user-role + ask_user toolResult)
 
 - `COMPLIANCE_BUILD=YES` — 2026-12-08T08:37:51Z, **spent** on the sixteenth build. Not requested again.
-- No other owner grant for image-identity patch, image-lock liveness patch, build, push, dispatch,
-  environment creation, K1/K2/K4/K5/K6/K7 action, or publication exists in this session.
+- `A1` (filesystem identity) and `A2` (destination-lock liveness) — **GRANTED 2026-12-08** by an
+  `ask_user_question` answer (option "Authorize A1+A2 patches (Recommended)"; the answer is a toolResult
+  record, not a user-role message). Operative text: "Authorize A1+A2 production patches only" with the A1/A2
+  requirements and the mandatory verification (≥20 consecutive full suites per shell, ≥20 concurrent
+  image-stress rounds, zero failures). This grant authorizes exactly the two `src/` edits recorded below and
+  **no** build, commit, push, dispatch, environment or publication. It is spent on those two edits.
+- No other owner grant for build, push, dispatch, environment creation, K1/K2/K4/K5/K6/K7 action, or
+  publication exists in this session.
+
+## Completion provenance (re-measured 2026-12-08T10:19Z)
+
+- HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`; branch `master`; `origin/master` (local tracking ref)
+  `73ac2ef1fb8e1b71cef2352356f63cf997251d82` → **6 commits ahead**. A third party advanced both refs and
+  committed the tooling + A1/A2 work during the pass; none of those commits were made by this session.
+- `git status --short` — **9** modified files, all this session's uncommitted edits (re-measured after the
+  final edits):
+  `M .github/workflows/community-release.yml` (prepare-step gate),
+  `M scripts/prepare-native-source.ts` (ownership-marker guard),
+  `M scripts/release-safety-test.ts` (+2 guard tests),
+  `M scripts/community-workflows-test.ts` (+1 gate-agreement test),
+  `M docs/release/qualification/{FINAL-REPORT,session-ledger,image-lock-liveness-investigation,owner-decisions-packet-2026-12-08,qualification-summary}.md`.
+- `src/` clean at HEAD. A1/A2 source (blob at HEAD = worktree):
+  - `ImagePathSafety.ts` blob `0d5529b048fcb4ee7d027f718c3887a8ae4c9489`, sha256 `29b6ed2006f092249f47726994adceed35c0fb352103a4f8838e3f07cbc66cda`
+  - `ImageDestinationLock.ts` blob `339697f3b48fc0f9cbc742c0c096ccd056e4df6c`, sha256 `62c24029054008ddc64f282df7f92ad93122dd4bad2ded7478c841ef234b758e`
+- Modified test scripts (uncommitted; blob = `git hash-object` of the worktree):
+  - `scripts/release-safety-test.ts` blob `eb31a45294666e5ccd5e2f794582b80e472add63`
+  - `scripts/community-workflows-test.ts` blob `2b08441e053de38d260c05751c857b4dc2340379`
 
 ## Work units
 
@@ -48,17 +73,17 @@ Status legend: TODO / DOING / DONE / BLOCKED / NOT RUN.
 | # | Unit | Status | Evidence |
 |---|---|---|---|
 | 1 | Provenance + ledger | DONE | this file |
-| 2 | Harden `validateNativeSourceBundle` (manifest + byte hashes + LGPL-2.1 + unsafe members) | TODO | — |
-| 3 | Require native source bundle in strict mode; historical waiver distinct | TODO | — |
-| 4 | Native source preparation CLI (explicit out/cache, missing-input errors) | TODO | — |
-| 5 | Isolated output-path guard (reject frozen/aliased paths) | TODO | — |
-| 6 | Auto-remove generated update descriptors from owned fresh output | TODO | — |
-| 7 | Workflow asset contract parity including native source | TODO | — |
-| 8 | Deterministic >2^53 file-identity test (test-only) | TODO | — |
-| 9 | Failure B EPERM read-only investigation | TODO | — |
-| 10 | Docs reconciliation | TODO | — |
-| 11 | Targeted suites + community aggregate | TODO | — |
-| 12 | FINAL-REPORT rewrite + decision packet | TODO | — |
+| 2 | Harden `validateNativeSourceBundle` (manifest + byte hashes + LGPL-2.1 + unsafe members) | DONE | `native-source-validation-test.ts` 12/12; real sixteenth bundle 0 problems |
+| 3 | Require native source bundle in strict mode; historical waiver distinct | DONE | `community-release-artifacts-test.ts` 25/25 |
+| 4 | Native source preparation CLI (explicit out/cache, missing-input errors) | DONE | `release-safety-test.ts` 12/12 |
+| 5 | Isolated output-path guard (reject frozen/aliased paths) | DONE | `release-safety-test.ts`; refuses a non-empty directory lacking `.envforge-build-output` (protects `release-community/`), symlink refused, explicit `--frozen` |
+| 6 | Auto-remove generated update descriptors from owned fresh output | DONE | `release-safety-test.ts`, `scripts/lib/release-sanitize.ts` |
+| 7 | Workflow asset contract parity including native source | DONE (wiring); provisioning BLOCKED | `community-workflows-test.ts` 32/32; packet F1 |
+| 8 | Deterministic >2^53 file-identity test | DONE | `image-identity-precision-test.ts` 4/4 |
+| 9 | Failure B EPERM read-only investigation | DONE | `image-lock-liveness-investigation.md`; then patched under A2 |
+| 10 | Docs reconciliation | DONE | FINAL-REPORT §0, matrix 5.14, final-verdict, qualification-summary |
+| 11 | Targeted suites + community aggregate | DONE | 257/257; Bash 20/20 + PowerShell 20/20; stress 20/20 |
+| 12 | FINAL-REPORT rewrite + decision packet | DONE | FINAL-REPORT §0.4; packet F1 |
 
 ## Measured results (2026-12-08, this checkout)
 
@@ -66,8 +91,8 @@ All commands run from `D:\GitHub\FlyEnv`; raw logs under `/tmp/*.log`.
 
 | Suite | Shell | Result | Exit |
 |---|---|---|---|
-| `yarn test:community` | Bash | 248/248 pass, 0 fail | 0 |
-| `yarn test:community` | PowerShell | 248/248 pass, 0 fail | 0 |
+| `yarn test:community` | Bash | 260/260 pass, 0 fail (completion run); 257/257 across the 20 consecutive runs | 0 |
+| `yarn test:community` | PowerShell | 257/257 pass, 0 fail ×20 consecutive (before the 2 guard tests) | 0 |
 | `yarn test:plugin-policy` | Bash | 55/55 | 0 |
 | `yarn test:community-zip` | Bash | 9/9 | 0 |
 | `yarn test:native-compliance` | Bash | 34/34 | 0 |
@@ -77,20 +102,35 @@ All commands run from `D:\GitHub\FlyEnv`; raw logs under `/tmp/*.log`.
 | `validate:release-artifacts --historical --dir=release-community` (fifteenth) | Bash | fails on exactly the two update descriptors (expected) | 1 |
 | hardened `validateNativeSourceBundle` on real sixteenth bundle (read-only) | Bash | 0 problems, 9 components | 0 |
 
-New test files added: `native-source-validation-test.ts` (18), `release-safety-test.ts` (10),
-`image-identity-precision-test.ts` (4). Community aggregate grew from 219 to 248.
+## Verification environment and run metadata
 
-The image-compress image suite ran clean in both shells this session; the historical
-`217-219/219` instability (Failure A/B) is unpatched and recorded as residual, not reclassified
-PASS.
+- Node `v24.23.0`, Electron `39.8.10`, platform `win32` (NTFS volume on `D:`), 8 logical CPUs (the test
+  runner spawns one worker per test file, so concurrency scales with file count).
+- Timed completion run: `yarn test:community` → **260/260, exit 0**, `duration_ms 9216.622`, ~10 s wall,
+  log `/tmp/timed.log` (ephemeral, not retained).
+- **Not captured, stated plainly:** the earlier 20× Bash, 20× PowerShell and 20-round concurrency-stress
+  loops were recorded as **pass counts + exit codes only**. Per-run elapsed times, per-test name lists and
+  their log files were not retained (logs were ephemeral `/tmp/*.log`), so they cannot be reconstructed
+  after the fact and are not claimed here.
+
+New test files added: `native-source-validation-test.ts` (12), `release-safety-test.ts` (12),
+`image-identity-precision-test.ts` (4). Community aggregate grew from 219 to 257 (248 before the A1/A2
+fix tests), then to 259 with the two output-ownership guard tests, and 260 with the workflow
+prepare-gate agreement test.
+
+The image-compress image suite ran clean in both shells this session; the historical `217-219/219`
+instability (Failure A/B) was then patched under the A1/A2 grant — see the "A1/A2 patches" section — and the
+20/20 + 20/20 + 20-stress gates are clean.
 
 ## A1/A2 patches (after owner authorization, 2026-12-08)
 
 - Production files changed: only `src/fork/module/Image/ImagePathSafety.ts` (+17/−7) and
   `src/fork/module/Image/ImageDestinationLock.ts` (+67/−3). Full hunks: `a1-a2-diffs.diff`.
-- **Failure A root cause (evidenced):** this NTFS volume returns inodes above 2^53-1
-  (`23925373021956210`, `10133099163133764`). A double cannot represent every 64-bit id, so the old
-  number key can equate two distinct files — the reported symptom.
+- **Failure A — precision mechanism proven, aggregate reproduction not captured:** this NTFS volume returns
+  inodes above 2^53-1 (`23925373021956210`, `10133099163133764`). A double cannot represent every 64-bit
+  id, so the old number key *can* equate two distinct files. That is a necessary mechanism for the reported
+  symptom, but no aggregate run captured that specific failure, so as the root cause of the observed run it
+  remains a code-derived hypothesis (matches FINAL-REPORT §0.4 and packet row A1).
 - **Fix A:** `statSync(path, { bigint: true })` + `formatFileIdentity(dev, ino)` exact decimal strings;
   all absence/error guards preserved (missing, non-file, zero inode, stat error → `undefined`).
 - **Fix B:** bounded `publishLockMetadataRetry` — retries only `EPERM`/`EACCES`, re-verifies token+pid
@@ -110,8 +150,10 @@ PASS.
   texts"; `REQUIRED_NATIVE_BUNDLE_FILES` is `SOURCE-MANIFEST.json` + four texts (`LGPL-2.1`, `LGPL-3.0`,
   `GPL-3.0`, `MPL-1.1`). `Apache-2.0-sharp-win32-x64.txt` is in the packaged payload, not this bundle. Wording
   corrected.
-- **Confirmed (real gap, not a doc fix):** the workflow prepare step reads a cache nothing populates, so it
-  fails closed on a clean runner. The verifier's suggested "download the nine pinned archives" is only partly
-  possible: 4 of the 9 (`exif`, `fribidi`, `pango`, `rsvg`) have empty `sourceSha256`, so a verifiable
-  download would require inventing pins. Kept the fail-closed step, corrected the overclaim in FINAL-REPORT
-  §0.1/§0.3 and the packet, and recorded provisioning as blocked prerequisite F1. Validation was not relaxed.
+- **Confirmed (real gap, not a doc fix):** the workflow prepare step reads a cache nothing populates. It is
+  gated on that same cache (`.native-source-cache`) and is therefore skipped on a clean runner, where strict
+  validation then reports the missing-bundle blocker. The verifier's suggested "download the nine pinned
+  archives" is only partly possible: 4 of the 9 (`exif`, `fribidi`, `pango`, `rsvg`) have empty
+  `sourceSha256`, so a verifiable download would require inventing pins. Kept the strict missing-bundle
+  requirement (prepare step gated on a seeded cache), corrected the wording in FINAL-REPORT §0.1/§0.3 and the
+  packet, and recorded provisioning as blocked prerequisite F1. Validation was not relaxed.

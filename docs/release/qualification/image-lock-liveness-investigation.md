@@ -1,7 +1,8 @@
-# Image destination lock — EPERM liveness investigation (read-only)
+# Image destination lock — EPERM liveness investigation
 
-Date: 2026-12-08. Scope: diagnosis only. No `src/` change. A production patch needs
-`IMAGE_LOCK_LIVENESS_PATCH=YES`.
+Date: 2026-12-08. This section records the read-only diagnosis. Failure B was subsequently **patched under
+the owner's A2 grant** (`publishLockMetadataRetry` in `ImageDestinationLock.ts`); the hypothesis below is the
+diagnosis that justified that bounded retry, not a reproduction of the EPERM.
 
 ## What was observed (from prior aggregate runs)
 
@@ -47,6 +48,10 @@ therefore:
 - never touch the initial hard-link publish path, so exclusivity is unchanged.
 
 ## Decision needed from the owner
+
+**Decided.** The owner granted A2 on 2026-12-08 (`ask_user_question`, option "Authorize A1+A2 patches"); the
+bounded ownership-aware retry above is implemented and verified (20×Bash + 20×PowerShell + 20 concurrent
+stress rounds, zero failures). The table below is retained as the decision record.
 
 | Option | Effect | Field |
 |---|---|---|

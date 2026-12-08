@@ -1,11 +1,11 @@
 # EnvForge Community 4.21.1 — Final Qualification and Compliance Handoff
 
 Date: 2026-12-08 (UTC)
-Repository: `D:\GitHub\FlyEnv` · branch `master` · local HEAD `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, **19 commits ahead** of `origin/master` `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4`; working tree clean (re-measured at the start of the corrective pass; the `8b963412`/16-ahead figures below in §1.2 are historical, not current).
+Repository: `D:\GitHub\FlyEnv` · branch `master`. **Completion provenance (measured 2026-12-08T10:19Z, full record in `session-ledger.md`):** HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`, `src/` clean at HEAD, working tree carrying 9 uncommitted doc/script files from this pass; `origin/master` (local tracking ref) now `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, so HEAD is 6 commits ahead. The pass began at HEAD `73ac2ef1` (then 19 ahead of `178c55c2`); a third party advanced both refs and committed the tooling/A1–A2 work during the pass — none of those commits were made by this session. §1.2's `8b963412`/16-ahead figures remain historical.
 Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12).
 Verdict (unchanged at the top level): **`BLOCKED FOR PUBLIC RELEASE`**. The five layers are separated:
-- `APPLICATION FREEZE` — sixteenth payload preserved unchanged; no `src/` edit this pass.
-- `LOCAL TECHNICAL QUALIFICATION` — **257/257** in 20 consecutive Bash and 20 consecutive PowerShell runs, plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
+- `APPLICATION FREEZE` — the sixteenth payload and both frozen candidates are unchanged, but **two owner-authorized `src/` edits (A1/A2) were applied this pass and are committed at HEAD `5260f11c`** (§0.4, `a1-a2-diffs.diff`); no other production source changed.
+- `LOCAL TECHNICAL QUALIFICATION` — **260/260** at completion (the 257/257 figure was measured across 20 consecutive Bash and 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added), plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
 - `PACKAGING AND CORRESPONDING SOURCE` — the validator now enforces the native source (manifest + byte hashes + trusted pins) and the workflow wires it through every phase, but **librsvg 2.63.2 Rust crate sources remain incomplete** and **clean-runner provisioning of the native bundle is not implemented** (4 of 9 required archives lack a pinned checksum), so corresponding source is still open.
 - `LEGAL AND ENVIRONMENTAL CLEARANCE` — K1 (BSD-3 vs MIT), K2 (plugins), K4 (VM), K6 (name) and K7 (environment) all remain open.
 - `PUBLIC RELEASE` — blocked.
@@ -15,33 +15,33 @@ defect approval required`. That heading is superseded, not erased: the ten concu
 are still in §4.1, and the corrected harness evidence that replaced the verdict is in §3 and §4.1. Nothing
 here says the candidate is releasable; the release gate is still closed.
 
-No application source, dependency, lockfile or licence field was changed this session. Compliance
-material was added under `build/legal/`, test/build tooling was added and fixed, and documentation was
-reconciled. The packaged binaries are untouched.
+No dependency, lockfile or licence field was changed this session. Application source changed only via the
+two owner-authorized A1/A2 edits (§0.4). Compliance material was added under `build/legal/`, test/build
+tooling was added and fixed, and documentation was reconciled. The packaged binaries are untouched.
 
 ---
 
 ## 0. Corrective tooling pass — 2026-12-08T09:32Z (this pass)
 
-This pass closed reproducible tooling defects in the release pipeline. It did **not** change
-application source, dependencies, the lockfile, licence declarations, or either frozen candidate. Full
-command/exit evidence is in `session-ledger.md`.
+This pass closed reproducible tooling defects in the release pipeline. It did **not** change dependencies,
+the lockfile, licence declarations, or either frozen candidate; application source changed only through the
+two owner-authorized A1/A2 edits (§0.4). Full command/exit evidence is in `session-ledger.md`.
 
 ### 0.1 Fixes landed (with tests)
 
 | Area | Change | Tests |
 |---|---|---|
-| Native corresponding-source validation | `validateNativeSourceBundle` parses `SOURCE-MANIFEST.json`, extracts the bundle into a bounded temp dir, and verifies each selected component's **actual bytes** against both the manifest record and the trusted pin; it requires the four LGPL/MPL licence texts (`LGPL-2.1.txt`, `LGPL-3.0.txt`, `GPL-3.0.txt`, `MPL-1.1.txt`) plus `SOURCE-MANIFEST.json` (four texts, not five — `Apache-2.0-sharp-win32-x64.txt` ships in the packaged payload but is not part of this source bundle), rejects duplicate/missing components and unsafe members (traversal, absolute path, symlink, hard link), and fails closed with no success manifest | `native-source-validation-test.ts` (18) |
+| Native corresponding-source validation | `validateNativeSourceBundle` parses `SOURCE-MANIFEST.json`, extracts the bundle into a bounded temp dir, and verifies each selected component's **actual bytes** against both the manifest record and the trusted pin; it requires the four LGPL/MPL licence texts (`LGPL-2.1.txt`, `LGPL-3.0.txt`, `GPL-3.0.txt`, `MPL-1.1.txt`) plus `SOURCE-MANIFEST.json` (four texts, not five — `Apache-2.0-sharp-win32-x64.txt` ships in the packaged payload but is not part of this source bundle), rejects duplicate/missing components and unsafe members (traversal, absolute path, symlink, hard link), and fails closed with no success manifest | `native-source-validation-test.ts` (12) |
 | Strict candidate gate | `validateReleaseDirectory` requires the native source bundle in strict mode; `--historical` (alias `--without-native-compliance`) is the only waiver and still validates whatever is supplied | `community-release-artifacts-test.ts` (25) |
-| Native source preparation | new `yarn prepare:native-source --out=… --cache=…` assembles and verifies; a missing input fails closed with the component id and pinned URL | `release-safety-test.ts` (10) |
+| Native source preparation | new `yarn prepare:native-source --out=… --cache=…` assembles and verifies; a missing input fails closed with the component id and pinned URL; it refuses a non-empty output directory lacking the ownership marker, so the shipped `--out=release-community` cannot add a file to the frozen fifteenth candidate | `release-safety-test.ts` (12) |
 | Build output safety | guarded marker-owned output; refuses to delete a non-empty `release-community/`, a frozen path, or a junction into one | `release-safety-test.ts` |
 | Update descriptors | the build runner strips electron-builder's `latest*.yml`/`*.blockmap` from the owned output before validation | `release-safety-test.ts` |
-| Workflow asset parity | the native source is added to checksums, upload, the required-asset check and `gh release create`, and a fail-closed prepare step runs before strict validation. **The prepare step cannot succeed on a clean runner yet**: no cache is provisioned, and 4 of the 9 required archives (`exif`, `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable automatic download is not implementable without first recording their exact bytes. The asset contract is wired; provisioning is a recorded blocked prerequisite, not a closed gap | `community-workflows-test.ts` (31) |
+| Workflow asset parity | the native source is added to checksums, upload, the required-asset check and `gh release create`, and a prepare step (gated on a seeded pinned cache) runs before strict validation. **The prepare step is skipped on a clean runner where no cache exists**, and 4 of the 9 required archives (`exif`, `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable automatic download is not implementable without first recording their exact bytes. Strict validation then reports the authoritative missing-bundle blocker. The asset contract is wired; provisioning is a recorded blocked prerequisite, not a closed gap | `community-workflows-test.ts` (32) |
 | File-identity hypothesis | test-only characterization of >2^53 precision loss plus a real-filesystem probe; no `src/` edit | `image-identity-precision-test.ts` (4) |
 
 ### 0.2 Measured results this pass
 
-- `yarn test:community` — **257/257, exit 0** (20 consecutive Bash + 20 consecutive PowerShell runs; the pre-A1/A2 count was 248, see §0.4).
+- `yarn test:community` — **260/260, exit 0** at completion; 257/257 was the figure across 20 consecutive Bash + 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added (pre-A1/A2: 248, see §0.4).
 - `validate:release-artifacts --dir=<disposable sixteenth copy>` — **exit 0**; the native source `66402b8…` is now in `SHA256SUMS.txt`.
 - Hardened validator on the real sixteenth native bundle (read-only) — **0 problems, 9 components**.
 - Frozen fifteenth — strict **fails** (missing notices + native source); `--historical` fails on exactly the two update descriptors. Both are expected historical outcomes; the frozen directories were not modified.
@@ -63,20 +63,26 @@ See `owner-decisions-packet-2026-12-08.md` for the single consolidated decision 
 
 ### 0.4 A1/A2 production patches (owner-authorized 2026-12-08)
 
-The owner authorized A1 (identity) and A2 (lock liveness) only. Exactly two production files changed:
+The owner authorized A1 (identity) and A2 (lock liveness) only, via an `ask_user_question` answer on
+2026-12-08 (option "Authorize A1+A2 patches (Recommended)"; operative text "Authorize A1+A2 production
+patches only", plus the A1/A2 requirements and the mandatory verification below; the answer is a toolResult
+record, not a user-role message — see `session-ledger.md` "Grant audit"). Exactly two production files
+changed:
 `ImagePathSafety.ts` **+17/−7** and `ImageDestinationLock.ts` **+67/−3** (full hunks in
 `docs/release/qualification/a1-a2-diffs.diff`). `yarn.lock`, Electron `39.8.10`, the frozen candidates and
 all other `src/` files are untouched; no build was run.
 
-**Root cause of Failure A — evidenced, not hypothesised.** This host's NTFS volume returns inodes above
-`2^53-1` (observed: `23925373021956210`, `10133099163133764`). `fileIdentityKey` built `inode:${dev}:${ino}`
-from `statSync(path)` numbers, and a double cannot represent every 64-bit file id: an odd or otherwise
-non-representable id rounds to a neighbour, so two distinct files can collapse to one key — exactly the
-reported "two distinct files share filesystem identity" symptom. The fix calls
-`statSync(targetPath, { bigint: true })` and formats the exact ids as decimal strings via the new
-`formatFileIdentity(dev, ino)`. Safety guards are preserved: missing file → `undefined`, non-file (directory
-or junction) → `undefined`, zero inode → `undefined`, any stat error → `undefined`. A genuine hard link
-still collapses to one key; two distinct files with identical bytes never do.
+**Failure A — precision mechanism proven; the reported aggregate reproduction not captured.** This host's
+NTFS volume returns inodes above `2^53-1` (observed: `23925373021956210`, `10133099163133764`).
+`fileIdentityKey` built `inode:${dev}:${ino}` from `statSync(path)` numbers, and a double cannot represent
+every 64-bit file id: an odd or otherwise non-representable id rounds to a neighbour, so two distinct files
+**can** collapse to one key — a necessary mechanism for the reported "two distinct files share filesystem
+identity" symptom. No aggregate run captured that specific failure, so as a root cause for it this remains a
+code-derived hypothesis, not a reproduction, consistent with packet row A1 and
+`image-lock-liveness-investigation.md`. The fix calls `statSync(targetPath, { bigint: true })` and formats the
+exact ids as decimal strings via the new `formatFileIdentity(dev, ino)`. Safety guards are preserved: missing
+file → `undefined`, non-file (directory or junction) → `undefined`, zero inode → `undefined`, any stat error →
+`undefined`. A genuine hard link still collapses to one key; two distinct files with identical bytes never do.
 
 **Failure B — destination-lock `EPERM`.** `attachTempOutputToLock` replaced the lock with a plain `rename`,
 which a concurrent reader's open handle can make fail with `EPERM`/`EACCES` on Windows. Publishing now goes
