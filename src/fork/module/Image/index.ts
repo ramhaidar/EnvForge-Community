@@ -2,7 +2,8 @@ import { Base } from '../Base'
 import { ForkPromise } from '@shared/ForkPromise'
 import { getAllFileAsync } from '../../util/Dir'
 import { stat } from '@shared/fs-extra'
-import { basename, dirname, extname, join, normalize, sep } from 'node:path'
+import { basename, dirname, extname, normalize, sep } from 'node:path'
+import { resolveBatchOutputPaths, validateBatchCompressionInputs } from './ImagePathSafety'
 import { TaskQueue, TaskQueueProgress } from '@shared/TaskQueue'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { ImageCompressTask } from './ImageCompressTask'
@@ -148,9 +149,37 @@ class Image extends Base {
     backPath: string
   ) {
     return new ForkPromise(async (resolve, reject, on) => {
+      try {
+        validateBatchCompressionInputs({
+          rewrite: Boolean(backPath),
+          saveDir: savePath,
+          backupDir: backPath,
+          fileCount: files.length
+        })
+      } catch (e) {
+        reject(e)
+        return
+      }
       const format = config.format
       const commonPath = this.getLongestCommonPath(files.map((f) => f.path))
       console.log('doCompressTask commonPath', commonPath)
+      let tasks: ImageCompressTask[]
+      try {
+        tasks = files.map((p) => {
+          const { outputPath, backupPath } = resolveBatchOutputPaths({
+            sourcePath: p.path,
+            commonPath,
+            saveDir: savePath,
+            backupDir: backPath,
+            format: format ?? 'none'
+          })
+          console.log('doCompressTask name', p.path, outputPath, backupPath)
+          return new ImageCompressTask(p, config, outputPath, backupPath)
+        })
+      } catch (e) {
+        reject(e)
+        return
+      }
       const taskQueue = new TaskQueue(cpus().length)
       taskQueue
         .progress((progress: TaskQueueProgress) => {
@@ -159,24 +188,7 @@ class Image extends Base {
         .end(() => {
           resolve(true)
         })
-        .initQueue(
-          files.map((p) => {
-            let name = basename(p.path)
-            if (commonPath) {
-              name = p.path.replace(`${commonPath}${sep}`, '')
-            }
-            let path = savePath ? join(savePath, name) : p.path
-            let backupPath = backPath ? join(backPath, name) : ''
-            if (format !== 'none') {
-              path = path.replace(extname(path), `.${format}`)
-              if (backupPath) {
-                backupPath = backupPath.replace(extname(backupPath), `.${format}`)
-              }
-            }
-            console.log('doCompressTask name', name, path, backupPath)
-            return new ImageCompressTask(p, config, path, backupPath)
-          })
-        )
+        .initQueue(tasks)
         .run()
     })
   }

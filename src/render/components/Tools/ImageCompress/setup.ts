@@ -272,6 +272,9 @@ class ImageCompressSetup implements SharpConfig {
             MessageError(I18nT('base.fail'))
           })
       })
+      .catch((error: any) => {
+        MessageError(error?.message ?? I18nT('base.fail'))
+      })
   }
 }
 const setup = reactiveBind(new ImageCompressSetup())
@@ -409,11 +412,14 @@ class ImageBatchProcess {
         properties,
         filters
       })
-      .then(({ canceled, filePaths }: { canceled: boolean; filePaths: string[] }) => {
-        if (canceled || filePaths.length === 0) {
+      .then((result) => {
+        if (!result || result.canceled || !result.filePaths || result.filePaths.length === 0) {
           return
         }
-        this.imageSelected(filePaths)
+        this.imageSelected(result.filePaths)
+      })
+      .catch((error: any) => {
+        MessageError(error?.message ?? I18nT('base.fail'))
       })
   }
 
@@ -422,16 +428,19 @@ class ImageBatchProcess {
       .showOpenDialog({
         properties: ['openDirectory', 'showHiddenFiles', 'createDirectory', 'promptToCreate']
       })
-      .then(({ canceled, filePaths }: { canceled: boolean; filePaths: string[] }) => {
-        if (canceled || filePaths.length === 0) {
+      .then((result) => {
+        if (!result || result.canceled || !result.filePaths || result.filePaths.length === 0) {
           return
         }
-        const path = filePaths[0]
+        const path = result.filePaths[0]
         if (type === 'save') {
           this.saveDir = path
         } else {
           this.backupDir = path
         }
+      })
+      .catch((error: any) => {
+        MessageError(error?.message ?? I18nT('base.fail'))
       })
   }
 

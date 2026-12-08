@@ -293,6 +293,9 @@
         // 自动触发测试
         doTest()
       })
+      .catch((error: any) => {
+        MessageError(error?.message ?? I18nT('base.fail'))
+      })
   }
 
   // 执行压缩测试

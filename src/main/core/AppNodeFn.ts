@@ -28,6 +28,12 @@ import EnvSync from '@shared/EnvSync'
 import { mergeProcessOptions } from '@shared/process-options'
 import { LazyRuntime } from './lazy/LazyRuntime'
 import { getWindowsHelperBinaryPath } from '@shared/AppHelperCheck'
+import {
+  invokeDialogWithReply,
+  resolveDialogOwner,
+  sanitizeOpenDialogOptions,
+  sanitizeSaveDialogOptions
+} from './DialogHelper'
 import { handleCompleteModuleOnboardingRequest } from './ModuleOnboardingConfig'
 import {
   inspectManagedVersionDirectory,
@@ -92,6 +98,7 @@ export class AppNodeFn {
   mainWindow?: BrowserWindow
   trayWindow?: BrowserWindow
   configManager?: ConfigManager
+  currentSender?: Electron.WebContents
   private fileWatchers: Map<string, WatcherItem> = new Map()
   private dirWatchers: Map<string, WatcherItem> = new Map()
   private sseConnections: Map<string, AbortController> = new Map()
@@ -438,21 +445,84 @@ X-GNOME-Autostart-enabled=true`
       })
   }
 
+  private getDialogContext() {
+    const sender = this.currentSender
+    const owner = resolveDialogOwner({
+      sender,
+      fallbackWindow: this.mainWindow,
+      fromWebContents: (wc) => BrowserWindow.fromWebContents(wc),
+      getFocusedWindow: () => BrowserWindow.getFocusedWindow()
+    })
+    const replyTarget =
+      sender && !sender.isDestroyed() ? sender : this.mainWindow?.webContents
+    return { owner, replyTarget }
+  }
+
   dialog_showSaveDialog(command: string, key: string, options: Electron.SaveDialogOptions) {
-    dialog.showSaveDialog(this.mainWindow!, options).then((result) => {
-      this?.mainWindow?.webContents.send('command', command, key, result)
+    const { owner, replyTarget } = this.getDialogContext()
+    let sanitized: Electron.SaveDialogOptions
+    try {
+      sanitized = sanitizeSaveDialogOptions(options)
+    } catch (error) {
+      void invokeDialogWithReply({
+        command,
+        key,
+        owner,
+        replyTarget,
+        options: {} as Electron.SaveDialogOptions,
+        invoke: async () => {
+          throw error
+        }
+      })
+      return
+    }
+    void invokeDialogWithReply({
+      command,
+      key,
+      owner,
+      replyTarget,
+      options: sanitized,
+      invoke: (win, opts) => (win ? dialog.showSaveDialog(win, opts) : dialog.showSaveDialog(opts))
     })
   }
 
   dialog_showOpenDialog(command: string, key: string, options: Electron.OpenDialogOptions) {
-    dialog.showOpenDialog(this.mainWindow!, options).then((result) => {
-      this?.mainWindow?.webContents.send('command', command, key, result)
+    const { owner, replyTarget } = this.getDialogContext()
+    let sanitized: Electron.OpenDialogOptions
+    try {
+      sanitized = sanitizeOpenDialogOptions(options)
+    } catch (error) {
+      void invokeDialogWithReply({
+        command,
+        key,
+        owner,
+        replyTarget,
+        options: {} as Electron.OpenDialogOptions,
+        invoke: async () => {
+          throw error
+        }
+      })
+      return
+    }
+    void invokeDialogWithReply({
+      command,
+      key,
+      owner,
+      replyTarget,
+      options: sanitized,
+      invoke: (win, opts) => (win ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts))
     })
   }
 
   dialog_showMessageBox(command: string, key: string, options: Electron.MessageBoxOptions) {
-    dialog.showMessageBox(options).then((result) => {
-      this?.mainWindow?.webContents.send('command', command, key, result)
+    const { owner, replyTarget } = this.getDialogContext()
+    void invokeDialogWithReply({
+      command,
+      key,
+      owner,
+      replyTarget,
+      options,
+      invoke: (win, opts) => (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts))
     })
   }
 

@@ -26,9 +26,13 @@ type SaveDialogCompatOptions = Omit<Electron.SaveDialogOptions, 'properties'> & 
 // 工厂函数
 const createIPCCall = <T extends any[], R>(namespace: string, method: string): IPCMethod<T, R> => {
   return (...args: T): Promise<R> =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       IPC.send(`App-Node-FN`, namespace, method, ...args).then((key: string, res: R) => {
         IPC.off(key)
+        if (res && typeof res === 'object' && (res as any).__ipcError === true) {
+          reject(new Error((res as any).message || `${namespace}.${method} failed`))
+          return
+        }
         resolve(res)
       })
     })

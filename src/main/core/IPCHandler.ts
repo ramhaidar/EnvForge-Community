@@ -77,6 +77,7 @@ export default class IPCHandler extends EventEmitter {
   private deps: IPCHandlerDependencies
   private capturerConfig?: any
   private pluginRecovery?: Promise<void>
+  private currentSender?: Electron.WebContents
 
   constructor(dependencies: IPCHandlerDependencies) {
     super()
@@ -137,7 +138,12 @@ export default class IPCHandler extends EventEmitter {
    */
   init() {
     ipcMain.on('command', (event, command, key, ...args) => {
-      this.handleCommand(command, key, ...args)
+      this.currentSender = event.sender
+      try {
+        this.handleCommand(command, key, ...args)
+      } finally {
+        this.currentSender = undefined
+      }
     })
 
     ipcMain.on('event', (event, eventName, ...args) => {
@@ -969,13 +975,19 @@ export default class IPCHandler extends EventEmitter {
     const fn: keyof AppNodeFn = `${namespace}_${method}` as any
     console.log('App-Node-FN: ', fn)
 
+    const sender = this.currentSender
     try {
       if (typeof this.deps.appNodeFnManager[fn] === 'function') {
         const nodeFn = this.deps.appNodeFnManager[fn] as any
         // 用户触发的主进程 Node 函数也带独立交互上下文，如环境变量和自启动设置。
-        withWindowsPrivilegeInteraction(true, () =>
-          nodeFn.call(this.deps.appNodeFnManager, command, key, ...args)
-        )
+        withWindowsPrivilegeInteraction(true, () => {
+          this.deps.appNodeFnManager.currentSender = sender
+          try {
+            return nodeFn.call(this.deps.appNodeFnManager, command, key, ...args)
+          } finally {
+            this.deps.appNodeFnManager.currentSender = undefined
+          }
+        })
       }
     } catch {}
   }
