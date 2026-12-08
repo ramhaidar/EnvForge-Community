@@ -35,8 +35,10 @@ pinned too.
 
 `community-release.yml` (dispatch only) adds, in the `build` job:
 
-- input validation in a separate `guard` job (version regex, mode, `APPROVED`,
-  `legal_clearance`);
+- input validation in a separate `guard` job (`version` regex and `package.json`
+  equality, `mode`, `legal_clearance`). There is **no** `APPROVED` input; that string was
+  removed and must not be reintroduced as an approval mechanism. The `mode` input defaults
+  to `validate`, and `validate` never uploads;
 - exact source identity: `git rev-parse HEAD` must equal `GITHUB_SHA`; `v<version>`
   must resolve to that same commit or the job fails (publish mode) or records the tag
   as absent (dry-run);
@@ -55,26 +57,39 @@ environment, and before writing anything it calls
 present. It then re-verifies `SHA256SUMS.txt`, checks every required asset is non-empty,
 sets `GH_REPO` explicitly, and creates the release with `--verify-tag`.
 
-## How to run a dry run
+## How to run the first authorized qualification run
 
-1. Dispatch **Community Release** from the default branch with `mode: dry-run`,
+`validate` is the correct first run, not `dry-run`. `validate` builds, validates and
+uploads nothing, so it cannot create a distribution event.
+
+1. Dispatch **Community Release** from the default branch with `mode: validate`,
    `version: <package.json version>`, `legal_clearance: false`.
-2. The guard rejects `legal_clearance: true` in dry-run mode on purpose: exercising the
-   pipeline must never record a clearance nobody gave.
-3. Result: a validated build plus an artifact bundle. No tag, no release, no push.
+2. Dispatch **Community CI** separately if its suites are wanted; it is read-only.
+3. Result: a build that is validated in place. No artifact bundle, no tag, no release, no
+   push.
 
-Uploading a dry-run artifact bundle outside the repository is still a distribution
-action. Until the legal rows in `redistribution-report.md` are cleared, keep dry-run
-artifacts inside the repository's restricted Actions storage and do not attach them to
-any public page.
+`dry-run` may upload binaries. Under the current admission rules that is only permitted
+for approved private/internal repository storage, and private storage does not waive a
+redistribution right. Do not dispatch `dry-run` before the legal rows in
+`redistribution-report.md` are cleared, and never before the owner authorizes upload.
+`publish` requires legal clearance plus the protected `release` environment and is a
+separate, later decision.
+
+Dispatch itself is a remote operation requiring explicit owner authorization. The
+read-only discovery performed for this candidate, and the exact commands prepared, are
+recorded in `docs/release/qualification/ci-qualification.md`.
 
 ## Not run
 
 - No GitHub Actions runner has executed either workflow. Everything above is a
   structural assertion over the YAML plus local execution of the same commands the
   workflow runs.
-- `actionlint` is not installed on this machine, so the lint step is verified by
-  inspection and by the guard test, not by running the binary here.
+- `actionlint` is not installed as a binary on this machine. Two different lint facts
+  must not be conflated: CI pins `v1.7.7` (`ACTIONLINT_VERSION: '1.7.7'`, installed with
+  `go install …@v${ACTIONLINT_VERSION}` in the `workflow-lint` job), while the local lint
+  evidence quoted in the acceptance matrix came from `go run …@latest`, which resolved to
+  `v1.7.12` at the time it ran. The local run proves the YAML is lint-clean under 1.7.12;
+  it does not prove the runner's 1.7.7 run, which has never executed.
 - The protected `release` environment does not exist yet; the publish job will refuse to
   run until the owner creates it with required reviewers (Settings > Environments >
   New environment `release` > Required reviewers). Verify it afterwards with
