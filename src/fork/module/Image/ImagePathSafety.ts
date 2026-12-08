@@ -88,27 +88,37 @@ export function canonicalPathKey(
 }
 
 /**
+ * Formats an exact `(dev, ino)` filesystem identity. Device and inode numbers are passed as
+ * BigInt so ids above 2^53-1 are never rounded; a zero inode means the platform cannot supply
+ * a usable identity. Distinct ids therefore never collapse to one key.
+ */
+export function formatFileIdentity(dev: bigint, ino: bigint): string | undefined {
+  if (ino !== 0n) {
+    return `inode:${dev.toString()}:${ino.toString()}`
+  }
+  return undefined
+}
+
+/**
  * Returns a filesystem-level `(dev, ino)` identity key for an existing file so
  * hard-link aliases (including Windows NTFS hard links) are detected even when
- * their directory paths differ. Returns `undefined` if the file does not exist
- * or the platform reports a zero/non-finite inode.
+ * their directory paths differ. Uses BigInt stat to keep ids exact above 2^53-1.
+ * Returns `undefined` if the file does not exist, is not a regular file, or the
+ * platform reports a zero inode; any stat error is treated as an unknown identity.
  */
 export function fileIdentityKey(targetPath: string): string | undefined {
   try {
     if (!existsSync(targetPath)) {
       return undefined
     }
-    const st = statSync(targetPath)
+    const st = statSync(targetPath, { bigint: true })
     if (!st.isFile()) {
       return undefined
     }
-    if (Number.isFinite(st.dev) && Number.isFinite(st.ino) && st.ino !== 0) {
-      return `inode:${st.dev}:${st.ino}`
-    }
+    return formatFileIdentity(st.dev, st.ino)
   } catch {
     return undefined
   }
-  return undefined
 }
 
 function pathsEqual(
