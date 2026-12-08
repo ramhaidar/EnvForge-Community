@@ -12,6 +12,7 @@
  * exiting non-zero if the bundle is missing, partial, or does not verify. A missing input is
  * reported with the component id and the pinned URL so the next action is obvious.
  */
+import { existsSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { NATIVE_COMPONENTS, type NativeComponent } from './native-compliance'
@@ -20,7 +21,7 @@ import {
   assembleNativeSourceBundle,
   validateNativeSourceBundle
 } from './assemble-libvips-source'
-import { checkSafeOutputDir } from './lib/safe-output'
+import { OWNERSHIP_MARKER, checkSafeOutputDir } from './lib/safe-output'
 
 export interface PrepareNativeSourceOptions {
   outDir: string
@@ -46,12 +47,34 @@ export const runPrepareNativeSource = async (
     options.components ?? NATIVE_COMPONENTS.filter((component) => component.needsCorrespondingSource)
   const bundlePath = join(outDir, NATIVE_SOURCE_BUNDLE_NAME)
 
+  // Containment cannot be a meaningful guard here: the caller names the output directory, so an
+  // `allowedRoots: [outDir]` check would be trivially true. Real protection is (a) refusing a
+  // symlinked/junction output directory (handled by checkSafeOutputDir) and (b) refusing overlap
+  // with any preserved candidate the caller supplies via --frozen. Pass --frozen to protect one.
   const verdict = checkSafeOutputDir(outDir, {
-    allowedRoots: [outDir],
+    allowedRoots: [],
     frozenPaths: options.frozenPaths ?? []
   })
   if (!verdict.ok) {
     return { exitCode: 1, bundlePath, bundleSha256: '', problems: [verdict.reason ?? 'unsafe output path'] }
+  }
+
+  // Refuse to add a bundle to a non-empty directory this tooling does not own. A fresh build output
+  // carries OWNERSHIP_MARKER; the frozen fifteenth `release-community/` does not, so the shipped
+  // `--out=release-community` command cannot silently add a file to a preserved candidate. An empty
+  // or non-existent directory is allowed (it will be created).
+  if (existsSync(outDir)) {
+    const entries = readdirSync(outDir)
+    if (entries.length > 0 && !entries.includes(OWNERSHIP_MARKER)) {
+      return {
+        exitCode: 1,
+        bundlePath,
+        bundleSha256: '',
+        problems: [
+          `refusing to write into a non-empty directory without the ${OWNERSHIP_MARKER} marker: ${outDir}`
+        ]
+      }
+    }
   }
 
   try {

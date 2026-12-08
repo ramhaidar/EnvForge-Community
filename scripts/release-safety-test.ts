@@ -2,7 +2,7 @@
  * Tests for the build-output guard, update-descriptor sanitizer and native-source prep entry.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -204,4 +204,50 @@ test('the native-source prep entry fails with an actionable error when an input 
   const result = await runPrepareNativeSource({ outDir, cacheDir, components })
   assert.notEqual(result.exitCode, 0)
   assert.match(result.problems.join('\n'), /glib/)
+})
+
+test('the native-source prep entry refuses a non-empty directory without the ownership marker', async () => {
+  const outDir = mkdtempSync(join(workDir, 'prep-frozen-'))
+  writeFileSync(join(outDir, 'preserved-artifact.bin'), 'keep me')
+  const cacheDir = mkdtempSync(join(workDir, 'prep-cache-frozen-'))
+  const components = [
+    {
+      id: 'glib',
+      name: 'glib',
+      version: '1.0.0',
+      license: 'LGPL-3.0-or-later',
+      sourceUrl: 'https://example.invalid/glib.tar.gz',
+      sourceFile: 'glib-1.0.0.tar.gz',
+      sourceSha256: '',
+      licenseMember: 'glib/COPYING',
+      needsCorrespondingSource: true
+    }
+  ]
+  const result = await runPrepareNativeSource({ outDir, cacheDir, components })
+  assert.notEqual(result.exitCode, 0)
+  assert.match(result.problems.join('\n'), /\.envforge-build-output/)
+  assert.ok(existsSync(join(outDir, 'preserved-artifact.bin')), 'existing file must be untouched')
+  assert.ok(!existsSync(join(outDir, NATIVE_SOURCE_BUNDLE_NAME)), 'no bundle may be written')
+})
+
+test('the native-source prep entry accepts a non-empty directory that carries the ownership marker', async () => {
+  const outDir = mkdtempSync(join(workDir, 'prep-owned-'))
+  writeFileSync(join(outDir, OWNERSHIP_MARKER), 'owned\n')
+  const components = [
+    {
+      id: 'glib',
+      name: 'glib',
+      version: '1.0.0',
+      license: 'LGPL-3.0-or-later',
+      sourceUrl: 'https://example.invalid/glib.tar.gz',
+      sourceFile: 'glib-1.0.0.tar.gz',
+      sourceSha256: '',
+      licenseMember: 'glib/COPYING',
+      needsCorrespondingSource: true
+    }
+  ]
+  const cacheDir = stubCache(components)
+  const result = await runPrepareNativeSource({ outDir, cacheDir, components })
+  assert.equal(result.exitCode, 0, result.problems.join('\n'))
+  assert.ok(existsSync(join(outDir, NATIVE_SOURCE_BUNDLE_NAME)))
 })
