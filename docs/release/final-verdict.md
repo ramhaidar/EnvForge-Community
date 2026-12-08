@@ -13,6 +13,16 @@ still open.
 Publication, tagging, committing, and pushing were not performed. This document
 authorises none of them.
 
+> **Update 2026-12-08 (corrective tooling pass).** `test:community` now runs **257 tests** and passed
+> **257/257 across 20 consecutive Bash and 20 consecutive PowerShell runs**, plus 20 rounds × 3 concurrent
+> image-stress runs with zero failures, after the owner-authorized A1/A2 source patches (exact BigInt file
+> identity; bounded ownership-aware lock retry). The 219/28/22 figures in the verification table below are
+> the earlier pass and are kept as historical. The top-level verdict is unchanged: **BLOCKED for public
+> release**. New tooling closes the native-source validator gap, the missing native-source preparation
+> path, the build-output clobber risk, the update-descriptor debris and the workflow asset parity;
+> corresponding source is still incomplete for librsvg 2.63.2 and all legal/environment gates remain open.
+> See `docs/release/qualification/session-ledger.md` and `owner-decisions-packet-2026-12-08.md`.
+
 ## What was done
 
 | Area | Outcome |

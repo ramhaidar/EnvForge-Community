@@ -1,7 +1,12 @@
 # K2 Native Component Evidence — `libvips-42.dll` & `versions.json` (28 Entries)
 
 Date: 2026-12-08  
-Status: **PARTLY PREPARED, STILL BLOCKED.** The notice set and the LGPL/MPL corresponding-source bundle now exist and validate locally (matrix rows 5.9 and 5.10): `build/legal/` carries `LGPL-3.0.txt`, `GPL-3.0.txt`, `MPL-1.1.txt`, the upstream `sharp-libvips` v1.3.4 third-party table and one verbatim notice per component, and the bundle carries 9 pinned component archives. What remains blocked is that **no built artifact contains any of it** (matrix rows 5.13), `plugins/*` still declares no licence, and librsvg's Rust crate sources still need `cargo vendor` capture. `libimagequant` is verified BSD-2-Clause and is not part of this.
+Status: **PREPARED AND SHIPPED IN THE SIXTEENTH; STILL BLOCKED ON REMAINING SOURCE.** Counts below are per build, and the build each statement refers to is named explicitly.
+
+- **Fifteenth build** (`release-community/`): the notice set and the LGPL/MPL corresponding-source bundle existed as *prepared material* but were **not inside the packaged artifact** — `win-unpacked/resources/legal/licenses/` carried only `LGPL-2.1.txt` and `Apache-2.0-sharp-win32-x64.txt`. Sections below that describe that state are labelled "fifteenth".
+- **Sixteenth build** (`D:\Mise\builds\sixteenth\`): the packaged payload now carries all **five licence texts** and **32 component notices** under `win-unpacked/resources/legal/licenses/`, and the release directory carries the native corresponding-source bundle `EnvForge-Community-native-source-8.18.7.tar.gz` (SHA-256 `66402b867f1964a4d5034ba7a32e71a29871463a8e047c2ddb53dda506fb50e8`). Both were re-verified read-only this session (`docs/release/qualification/session-ledger.md`).
+
+What remains blocked: the librsvg 2.63.2 Rust crate sources still need a `cargo vendor --locked` capture (the embedded tree is incomplete), `plugins/*` still declares no licence (K2 plugins), and the project-level licence declaration conflict (K1) is unresolved. This is a corresponding-source and rights gap, not a packaged-notice gap. `libimagequant` is verified BSD-2-Clause and is not part of this.
 
 ## 1. Core Provenance Verified (Fifteenth Build)
 

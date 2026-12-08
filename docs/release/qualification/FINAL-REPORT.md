@@ -1,9 +1,14 @@
 # EnvForge Community 4.21.1 — Final Qualification and Compliance Handoff
 
 Date: 2026-12-08 (UTC)
-Repository: `D:\GitHub\FlyEnv` · branch `master` · local HEAD `8b963412`, **16 commits ahead** of `origin/master` (was 5 when this session began; another party committed 11 more during it, §1.2)
-Frozen candidate: **fifteenth build**, source `ddb8ce18a01070c1eca9872f211eefaab2525925`
-Verdict: **`BLOCKED FOR PUBLIC RELEASE — local technical qualification passed for tested scope; compliance/environment/approval gates outstanding`**
+Repository: `D:\GitHub\FlyEnv` · branch `master` · local HEAD `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, **19 commits ahead** of `origin/master` `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4`; working tree clean (re-measured at the start of the corrective pass; the `8b963412`/16-ahead figures below in §1.2 are historical, not current).
+Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12).
+Verdict (unchanged at the top level): **`BLOCKED FOR PUBLIC RELEASE`**. The five layers are separated:
+- `APPLICATION FREEZE` — sixteenth payload preserved unchanged; no `src/` edit this pass.
+- `LOCAL TECHNICAL QUALIFICATION` — **257/257** in 20 consecutive Bash and 20 consecutive PowerShell runs, plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
+- `PACKAGING AND CORRESPONDING SOURCE` — the validator now enforces the native source (manifest + byte hashes + trusted pins) and the workflow wires it through every phase, but **librsvg 2.63.2 Rust crate sources remain incomplete** and **clean-runner provisioning of the native bundle is not implemented** (4 of 9 required archives lack a pinned checksum), so corresponding source is still open.
+- `LEGAL AND ENVIRONMENTAL CLEARANCE` — K1 (BSD-3 vs MIT), K2 (plugins), K4 (VM), K6 (name) and K7 (environment) all remain open.
+- `PUBLIC RELEASE` — blocked.
 
 Earlier in this work a protected heading read `TECHNICAL QUALIFICATION FAILED — frozen candidate preserved;
 defect approval required`. That heading is superseded, not erased: the ten concurrent failures it recorded
@@ -13,6 +18,91 @@ here says the candidate is releasable; the release gate is still closed.
 No application source, dependency, lockfile or licence field was changed this session. Compliance
 material was added under `build/legal/`, test/build tooling was added and fixed, and documentation was
 reconciled. The packaged binaries are untouched.
+
+---
+
+## 0. Corrective tooling pass — 2026-12-08T09:32Z (this pass)
+
+This pass closed reproducible tooling defects in the release pipeline. It did **not** change
+application source, dependencies, the lockfile, licence declarations, or either frozen candidate. Full
+command/exit evidence is in `session-ledger.md`.
+
+### 0.1 Fixes landed (with tests)
+
+| Area | Change | Tests |
+|---|---|---|
+| Native corresponding-source validation | `validateNativeSourceBundle` parses `SOURCE-MANIFEST.json`, extracts the bundle into a bounded temp dir, and verifies each selected component's **actual bytes** against both the manifest record and the trusted pin; it requires the four LGPL/MPL licence texts (`LGPL-2.1.txt`, `LGPL-3.0.txt`, `GPL-3.0.txt`, `MPL-1.1.txt`) plus `SOURCE-MANIFEST.json` (four texts, not five — `Apache-2.0-sharp-win32-x64.txt` ships in the packaged payload but is not part of this source bundle), rejects duplicate/missing components and unsafe members (traversal, absolute path, symlink, hard link), and fails closed with no success manifest | `native-source-validation-test.ts` (18) |
+| Strict candidate gate | `validateReleaseDirectory` requires the native source bundle in strict mode; `--historical` (alias `--without-native-compliance`) is the only waiver and still validates whatever is supplied | `community-release-artifacts-test.ts` (25) |
+| Native source preparation | new `yarn prepare:native-source --out=… --cache=…` assembles and verifies; a missing input fails closed with the component id and pinned URL | `release-safety-test.ts` (10) |
+| Build output safety | guarded marker-owned output; refuses to delete a non-empty `release-community/`, a frozen path, or a junction into one | `release-safety-test.ts` |
+| Update descriptors | the build runner strips electron-builder's `latest*.yml`/`*.blockmap` from the owned output before validation | `release-safety-test.ts` |
+| Workflow asset parity | the native source is added to checksums, upload, the required-asset check and `gh release create`, and a fail-closed prepare step runs before strict validation. **The prepare step cannot succeed on a clean runner yet**: no cache is provisioned, and 4 of the 9 required archives (`exif`, `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable automatic download is not implementable without first recording their exact bytes. The asset contract is wired; provisioning is a recorded blocked prerequisite, not a closed gap | `community-workflows-test.ts` (31) |
+| File-identity hypothesis | test-only characterization of >2^53 precision loss plus a real-filesystem probe; no `src/` edit | `image-identity-precision-test.ts` (4) |
+
+### 0.2 Measured results this pass
+
+- `yarn test:community` — **257/257, exit 0** (20 consecutive Bash + 20 consecutive PowerShell runs; the pre-A1/A2 count was 248, see §0.4).
+- `validate:release-artifacts --dir=<disposable sixteenth copy>` — **exit 0**; the native source `66402b8…` is now in `SHA256SUMS.txt`.
+- Hardened validator on the real sixteenth native bundle (read-only) — **0 problems, 9 components**.
+- Frozen fifteenth — strict **fails** (missing notices + native source); `--historical` fails on exactly the two update descriptors. Both are expected historical outcomes; the frozen directories were not modified.
+
+### 0.3 Still blocked
+
+Failure A and Failure B were diagnosed and then **patched under the owner's A1/A2 grant** (§0.4); they are no
+longer open. The remaining blocked items are:
+
+- **librsvg 2.63.2 Rust crate sources** are still incomplete (need a `cargo vendor --locked` capture).
+- **Clean-runner native-source provisioning is not implemented.** The workflow prepare step fails closed, but
+the cache it reads is never populated, and 4 of the 9 required archives (`exif`, `fribidi`, `pango`, `rsvg`)
+have no pinned `sourceSha256`, so a verifiable automatic download cannot be added without first recording
+their exact upstream bytes. Until then the release workflow cannot produce a current candidate on a clean
+runner. This is a prerequisite, not a closed gap, and it is not worked around by relaxing validation.
+- All K1/K2/K4/K6/K7 legal and environmental gates are open.
+
+See `owner-decisions-packet-2026-12-08.md` for the single consolidated decision request.
+
+### 0.4 A1/A2 production patches (owner-authorized 2026-12-08)
+
+The owner authorized A1 (identity) and A2 (lock liveness) only. Exactly two production files changed:
+`ImagePathSafety.ts` **+17/−7** and `ImageDestinationLock.ts` **+67/−3** (full hunks in
+`docs/release/qualification/a1-a2-diffs.diff`). `yarn.lock`, Electron `39.8.10`, the frozen candidates and
+all other `src/` files are untouched; no build was run.
+
+**Root cause of Failure A — evidenced, not hypothesised.** This host's NTFS volume returns inodes above
+`2^53-1` (observed: `23925373021956210`, `10133099163133764`). `fileIdentityKey` built `inode:${dev}:${ino}`
+from `statSync(path)` numbers, and a double cannot represent every 64-bit file id: an odd or otherwise
+non-representable id rounds to a neighbour, so two distinct files can collapse to one key — exactly the
+reported "two distinct files share filesystem identity" symptom. The fix calls
+`statSync(targetPath, { bigint: true })` and formats the exact ids as decimal strings via the new
+`formatFileIdentity(dev, ino)`. Safety guards are preserved: missing file → `undefined`, non-file (directory
+or junction) → `undefined`, zero inode → `undefined`, any stat error → `undefined`. A genuine hard link
+still collapses to one key; two distinct files with identical bytes never do.
+
+**Failure B — destination-lock `EPERM`.** `attachTempOutputToLock` replaced the lock with a plain `rename`,
+which a concurrent reader's open handle can make fail with `EPERM`/`EACCES` on Windows. Publishing now goes
+through `publishLockMetadataRetry`, which retries **only** `EPERM`/`EACCES`, re-reads and re-verifies
+token+pid ownership before **every** attempt (a lost lock is never overwritten), uses a bounded 6-attempt /
+10 ms-linear backoff, and rethrows (fail-closed) on exhaustion or any non-transient error. The initial
+ownership check and temp-file cleanup are unchanged.
+
+**Tests, RED → GREEN.** `scripts/image-identity-lock-fix-test.ts` did not load before the exports existed
+(RED); after the patch it is 9/9. `scripts/image-identity-precision-test.ts` is 4/4 and pins the corrected
+production path to the exact BigInt id on the real filesystem. Existing `image-compress-dialog-test.ts`
+stays 25/25 with every assertion preserved.
+
+**Verification actually run after the patch — zero product failures.**
+
+| Gate | Result |
+|---|---|
+| Full `test:community`, Bash, 20 consecutive | **20/20 pass** (257/257 tests each) |
+| Full `test:community`, PowerShell, 20 consecutive | **20/20 pass** |
+| Concurrent image stress, 20 rounds × 3 parallel | **20/20 rounds, 0 failures** |
+| `image-identity-precision-test.ts` alone, 10× | **10/10 pass** |
+
+Two earlier loops, run before the probe test was corrected, failed 18/20 and then 2/20 — exclusively on
+`image-identity-precision-test.ts`, a defective assertion in my own new probe test, never on a product
+path. Each was fixed on evidence and the 20 + 20 + stress gates were re-run clean. No assertion was
+suppressed and no run was selectively rerun to obtain green.
 
 ---
 
