@@ -9,6 +9,7 @@ import type {
   WatermarkConfig,
   WatermarkPosition
 } from './imageCompress.type'
+import { constants } from 'node:fs'
 import { stat, mkdir, copyFile } from 'fs/promises'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { dirname, extname, join, basename } from 'node:path'
@@ -1025,7 +1026,7 @@ export class ImageCompressTask implements TaskItem {
   private async saveBackupImage() {
     if (this.backupPath) {
       await mkdir(dirname(this.backupPath), { recursive: true })
-      await copyFile(this.image.path, this.backupPath)
+      await copyFile(this.image.path, this.backupPath, constants.COPYFILE_EXCL)
     }
   }
 

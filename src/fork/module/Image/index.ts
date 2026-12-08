@@ -3,7 +3,7 @@ import { ForkPromise } from '@shared/ForkPromise'
 import { getAllFileAsync } from '../../util/Dir'
 import { stat } from '@shared/fs-extra'
 import { basename, dirname, extname, normalize, sep } from 'node:path'
-import { resolveBatchOutputPaths, validateBatchCompressionInputs } from './ImagePathSafety'
+import { planBatchCompressionTasks } from './ImagePathSafety'
 import { TaskQueue, TaskQueueProgress } from '@shared/TaskQueue'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { ImageCompressTask } from './ImageCompressTask'
@@ -149,32 +149,23 @@ class Image extends Base {
     backPath: string
   ) {
     return new ForkPromise(async (resolve, reject, on) => {
-      try {
-        validateBatchCompressionInputs({
-          rewrite: Boolean(backPath),
-          saveDir: savePath,
-          backupDir: backPath,
-          fileCount: files.length
-        })
-      } catch (e) {
-        reject(e)
-        return
-      }
-      const format = config.format
+      const format = config.format ?? 'none'
       const commonPath = this.getLongestCommonPath(files.map((f) => f.path))
       console.log('doCompressTask commonPath', commonPath)
       let tasks: ImageCompressTask[]
       try {
-        tasks = files.map((p) => {
-          const { outputPath, backupPath } = resolveBatchOutputPaths({
-            sourcePath: p.path,
-            commonPath,
-            saveDir: savePath,
-            backupDir: backPath,
-            format: format ?? 'none'
-          })
-          console.log('doCompressTask name', p.path, outputPath, backupPath)
-          return new ImageCompressTask(p, config, outputPath, backupPath)
+        const planned = planBatchCompressionTasks({
+          sourcePaths: files.map((f) => f.path),
+          commonPath,
+          saveDir: savePath,
+          backupDir: backPath,
+          format,
+          conflictPolicy: 'unique'
+        })
+        tasks = files.map((p, idx) => {
+          const plan = planned[idx]
+          console.log('doCompressTask name', p.path, plan.outputPath, plan.backupPath)
+          return new ImageCompressTask(p, config, plan.outputPath, plan.backupPath)
         })
       } catch (e) {
         reject(e)
