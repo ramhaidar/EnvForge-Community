@@ -35,7 +35,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 179/179, 55/55, exit 0 | run logs | PASS |
+| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 180/180, 55/55, exit 0 | run logs | PASS |
 | 3.1-b | Windows regression sweep | 27 commands | all exit 0 | `tmp/release/sweep-final.log` | PASS |
 | 3.1-c | Pre-existing failures classified | triage of four non-zero exits | 3 real defects fixed, 1 invocation misuse | audit A2–A4 | PASS |
 | 3.2 | Security posture review | 6 areas × claim/evidence table | every row carries a verdict; 3 rows remain NOT VERIFIED (hostile-archive fuzz, secret logging, foreign update file) | `docs/release/security-review.md` | PASS |
@@ -61,6 +61,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | 4.6 | Per-service relocation for Nginx/Apache/Caddy/FrankenPHP/PHP/MySQL/MariaDB/PostgreSQL/MongoDB | packaged GUI, relocated instance | Redis verified previously; the other services were not executed | `docs/release/portable-relocation.md` | NOT RUN |
 | 4.8 | Live packaged Redis port-collision UX (modal renders, names the port, Open-Configuration navigates, recovery works) | frozen portable GUI with a native Redis 7.4.0 fixture on a non-6379 loopback port | the collision **decision** is now proven natively and headlessly by 4.9; what remains unexecuted is the modal rendering and the recovery path, which are click-driven, and no GUI-automation capability existed | `docs/release/qualification/redis-qualification.md` §4 | NOT RUN |
 | 4.9 | Native Redis port-collision detection and attribution, headless | real fork module driven by `startService` against a real `redis-server.exe` holding the configured port | two runs (ports 57254, 62493). Managed start rejected with `[REDIS_PORT_COLLISION:PORT=<port>]` naming the actual port; no managed process survived; the unrelated fixture kept answering `PONG`; exit 0 both runs | `docs/release/qualification/redis-qualification.md` §3 | PASS |
+| 4.10 | Deterministic image destination-lock exclusivity under real contention | test-only harness: holder paused inside the real critical section (after `acquireDestinationLock`, inside `saveBackupImage`), acknowledged by pid/token, contender launched while the lock is provably held, mirror round with roles swapped, plus a negative control holding the real lock in-process | holder exit 0, contender exit 2 with `locked by active process`, on-disk token unchanged, no contender backup, original byte-identical while paused, winner-only backup byte-identical, output width authored only by holder, no lock residue, sequential overwrite after release succeeds. 25/25 isolated (bash 3/3, pwsh 3/3), 10/10 concurrent pairs, 180/180 aggregate (bash 3/3, pwsh 3/3) | `docs/release/qualification/test-harness-observations.md` §VER-09 | PASS |
 
 ## Phase 5 — Licensing and distribution
 
@@ -88,7 +89,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 7.1 | No upstream feeds, credentials, or identity in workflows | workflow inspection + structural test | inherited workflows deleted; no `xpf0000`, `phpstudy`, SignPath or `FlyEnv-Setup` | `.github/workflows/`, A7 | PASS |
-| 7.2 | Community CI workflow (structure) | `test:community-workflows` (28 tests, 179-test community total) | read-only, no secrets, notices verified, pinned actions, frozen-lockfile install, runs `test:community` and `test:community-release-artifacts` | `docs/release/workflow-dry-run.md` | PASS |
+| 7.2 | Community CI workflow (structure) | `test:community-workflows` (28 tests, 180-test community total) | read-only, no secrets, notices verified, pinned actions, frozen-lockfile install, runs `test:community` and `test:community-release-artifacts` | `docs/release/workflow-dry-run.md` | PASS |
 | 7.3 | Gated release workflow (structure) | same test suite | manual-only, `approval` job (`environment: release` + `required_reviewers`) gates `build` in `publish` mode before any public binary upload, `legal_clearance`, source-commit identity, artifact + source-bundle validation, remote-tag re-check before publication; no `owner_approval` input string | `docs/release/workflow-dry-run.md` | PASS |
 | 7.10 | Requested version must equal `package.json.version` | `scripts/release-version-preflight.mjs` wired as the first build step; structural test asserts it runs before `yarn install` | strict `X.Y.Z`, equality with `package.json`, malformed and missing inputs rejected, absolute path independent of cwd | `test:community-workflows` | PASS |
 | 7.11 | Upload admission fails closed | `scripts/release-upload-admission.mjs`; separate `visibility` step maps `gh api` output to private/public/unknown | unknown mode or uninterpretable visibility exits 1; binaries upload only for a private repo (`dry-run`), or for `publish` with protected-environment `approval` (`ENV_APPROVAL_GRANTED=true`) and `legal_clearance`; `validate` never uploads | `test:community-workflows`, `actionlint` | PASS |
@@ -129,12 +130,12 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 <!-- totals:start -->
 | Status | Count |
 | --- | --- |
-| PASS | 53 |
+| PASS | 54 |
 | NOT RUN | 5 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **68** |
+| **Total rows** | **69** |
 <!-- totals:end -->
 
 The verdict cannot be better than the worst required row. Both `NOT RUN` and `BLOCKED`

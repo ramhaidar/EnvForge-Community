@@ -62,7 +62,7 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 | ID | Candidate hash / revision | Environment | Command or steps | Result | Evidence |
 |---|---|---|---|---|---|
 | VER-01 | all five artifacts | this host, non-admin | `Get-FileHash` over the five frozen files | **PASS** — 5/5 match | this file |
-| VER-02 | `b430b41d` | bash and pwsh | `corepack yarn test:community` | **PASS 179/179, exit 0** in Bash (3/3 runs) — **but the aggregate is contention-sensitive; see VER-09** | run output + `test-harness-observations.md` |
+| VER-02 | `178c55c2` | bash and pwsh | `corepack yarn test:community` | **PASS 180/180, exit 0** in Bash (3/3 runs) and in pwsh (3/3 runs) after the VER-09 harness correction | run output |
 | VER-03 | `b430b41d` | pwsh | `corepack yarn test:plugin-policy` | **PASS** 55/55, exit 0 | run output |
 | VER-04 | `b430b41d` | pwsh | `corepack yarn test:community-workflows` | **PASS** 28/28, exit 0 (includes the matrix/verdict totals test) | run output |
 | VER-05 | `b430b41d` | pwsh | `corepack yarn test:community-release-artifacts` | **PASS** 17/17, exit 0 | run output |
@@ -104,17 +104,19 @@ Counted from `docs/release/release-acceptance-matrix.md`, verified by the totals
 
 | Status | Count |
 |---|---:|
-| PASS | 53 |
+| PASS | 54 |
 | NOT RUN | 5 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **68** |
+| **Total rows** | **69** |
 
-Change from the previous record: 66 → **68** rows, 52 → **53** PASS, 4 → **5** NOT RUN. Two rows
-were added: `4.8` (packaged Redis collision modal, NOT RUN — previously buried in compound `4.5`)
-and `4.9` (native headless collision detection, **PASS**). Both are documented splits of checks that
-were previously hidden inside a compound row. No PASS was downgraded and no BLOCKED was relabelled.
+Change from the previous record: 66 → **69** rows, 52 → **54** PASS, 4 → **5** NOT RUN. Three rows
+were added: `4.8` (packaged Redis collision modal, NOT RUN — previously buried in compound `4.5`),
+`4.9` (native headless collision detection, **PASS**), and `4.10` (deterministic image destination-lock
+exclusivity, **PASS**, added by the VER-09 harness correction). All are documented splits or new
+evidence of checks that were previously hidden inside a compound row. No PASS was downgraded and no
+BLOCKED was relabelled.
 
 ## Files changed
 
@@ -149,11 +151,14 @@ Modified:
 - No GUI interaction was possible, so every visible-state claim is NOT RUN rather than inferred.
 - No disposable environment exists, so nothing here is a clean-machine result.
 - No GitHub Actions run happened; structural assertions are not runner results.
-- `test:community` is not unconditionally green: the image-compression concurrency test is
-  contention-sensitive and can fail spuriously under load. It passes 179/179 in Bash and 24/24 in
-  isolation in both shells. The test cannot distinguish a genuine lock failure from workers that
-  simply did not overlap, so this is an **evidence gap**, not a cleared gate — see
-  `test-harness-observations.md` §VER-09.
+- `test:community` is green only with the corrected harness. The four timing-dependent harness
+  defects recorded in VER-09 were corrected test-only; the pristine HEAD file failed 10/10 under
+  10-way contention. Application lock code was not changed. Independent of the harness, one
+  environmental robustness observation remains open: under extreme contention a winner can abort
+  with a Windows `EPERM` sharing violation while another process reads the same lock file
+  (`attachTempOutputToLock` rename). It fails safe (no overwrite, no residue) but loses liveness;
+  it is recorded in `test-harness-observations.md` §VER-09 and needs an owner decision, because
+  changing it means changing production lock code.
 - K1/K2/K6 remain legal questions. Nothing in this packet is a legal opinion, and an accepted
   technical limitation is not a licence.
 - The `ENV-01` run is a single launch on a developer host with developer runtimes present.

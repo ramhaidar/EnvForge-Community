@@ -56,12 +56,12 @@ modified, `docs/release/qualification/test-harness-observations.md` untracked. N
 
 | Status | Count |
 |---|---:|
-| PASS | 53 |
+| PASS | 54 |
 | NOT RUN | 5 |
 | BLOCKED | 9 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **68** |
+| **Total rows** | **69** |
 
 Enforced by `scripts/community-workflows-test.ts` → *"the acceptance totals match the matrix rows and
 the verdict"*. The test re-derives counts from the matrix rows and cross-checks `final-verdict.md`, so a
@@ -91,8 +91,8 @@ the last two are gates that are **not run** rather than blocked.
 | ID | Command / action | Result | Exit |
 |---|---|---|---|
 | VER-01 | `Get-FileHash` over five frozen artifacts + `SHA256SUMS.txt` + `yarn.lock` | **PASS** — all match | 0 |
-| VER-02 | `corepack yarn test:community` | **PASS 179/179** in Bash, 3/3 runs — see §4 caveat | 0 |
-| VER-09 (isolated) | `tsx --test scripts/image-compress-dialog-test.ts` alone, Bash and PowerShell | **PASS 24/24** in both shells, 3/3 each — recorded as part of VER-09 | 0 |
+| VER-02 | `corepack yarn test:community` | **PASS 180/180** in Bash and in PowerShell, 3/3 runs each — see §4.1 | 0 |
+| VER-09 (isolated) | `tsx --test scripts/image-compress-dialog-test.ts` alone, Bash and PowerShell | **PASS 25/25** in both shells, 3/3 each — see §4.1 | 0 |
 | VER-03 | `corepack yarn test:plugin-policy` | **PASS 55/55** | 0 |
 | VER-04 | `corepack yarn test:community-workflows` | **PASS 28/28**, totals test included | 0 |
 | VER-05 | `corepack yarn test:community-release-artifacts` | **PASS 17/17** (Windows `tar.exe` first in `PATH`) | 0 |
@@ -313,7 +313,7 @@ only non-documentation change in this session; `docs/release/qualification/test-
 ## 11. Stop statement
 
 All independent authorised work is complete. The candidate is preserved with matching hashes, one
-authoritative matrix at 68 rows, and 13 batched owner decisions. Publication remains the owner's
+authoritative matrix at 69 rows, and 13 batched owner decisions. Publication remains the owner's
 decision and is **BLOCKED FOR PUBLIC RELEASE**.
 
 No sixteenth build, broad audit, feature work, lock redesign or unauthorised remote operation was

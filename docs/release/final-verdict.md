@@ -18,7 +18,7 @@ authorises none of them.
 | Area | Outcome |
 | --- | --- |
 | Baseline and audit | `docs/release/release-baseline.md`, `docs/release/release-readiness-audit.md` (A1–A17) |
-| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 68 rows — 53 PASS, 5 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
+| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 69 rows — 54 PASS, 5 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
 | Security review | `docs/release/security-review.md` — six areas, a verdict per claim, three rows deliberately left NOT VERIFIED |
 | Branding | original vector identity, 16–512 raster ladder, 7-frame ICO, NSIS graphics, tray and About wiring; `docs/legal/branding-assets.md` |
 | Locale branding | all 34 shipped locales audited; `setup.windowsPrivilege.elevated` leak fixed across 30 locales; the 48 remaining `flyenv.com` links are labelled upstream documentation |
@@ -35,14 +35,14 @@ authorises none of them.
 
 | Command | Result |
 | --- | --- |
-| `yarn test:community` | 179 tests, 179 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
+| `yarn test:community` | 180 tests, 180 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
 | `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
 | `yarn test:community-release-artifacts` | 17 tests, 17 pass, 0 fail |
 | `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
 | `test:redis-process-ownership`, `test:redis-config-relocation`, `redis-port-collision-test` | 2, 5, and 4 tests, all pass |
-| `image-compress-dialog-test` | 24 tests, 24 pass, 0 fail (dialog ownership, batch collision protection, serialized `.recovering` stale-lock recovery, `lstat` `dev`/`ino` temp-output ownership verification + v1 conservative recovery, verified dead-owner `.envforge-lock.tmp.*` residue cleanup, fail-closed non-overwrite `link()` finalization, streaming `pipeline.toFile` for standard compression while watermark/texture paths use `toBuffer()` intermediates, bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user sentinel preservation, NTFS hard-link & junction detection) |
+| `image-compress-dialog-test` | 25 tests, 25 pass, 0 fail (dialog ownership, batch collision protection, serialized `.recovering` stale-lock recovery, `lstat` `dev`/`ino` temp-output ownership verification + v1 conservative recovery, verified dead-owner `.envforge-lock.tmp.*` residue cleanup, fail-closed non-overwrite `link()` finalization, streaming `pipeline.toFile` for standard compression while watermark/texture paths use `toBuffer()` intermediates, bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user sentinel preservation, NTFS hard-link & junction detection) |
 | `actionlint` v1.7.12 over both workflows | 0 errors |
 | `corepack yarn build:win:community` | exit 0, 179.09 s (171 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
 | `corepack yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, replaceable libvips DLLs, libvips source bundle, no updater config, no key material, `SHA256SUMS.txt` written |
