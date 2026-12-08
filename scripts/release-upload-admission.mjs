@@ -8,10 +8,10 @@
  * instead of guessing.
  *
  * Inputs (environment only, so no workflow input is interpolated into a shell):
- *   RELEASE_MODE      validate | dry-run | publish
- *   REPO_VISIBILITY   private | internal | public | unknown
- *   LEGAL_CLEARANCE   true | false
- *   OWNER_APPROVAL    APPROVED | anything else
+ *   RELEASE_MODE          validate | dry-run | publish
+ *   REPO_VISIBILITY       private | internal | public | unknown
+ *   LEGAL_CLEARANCE       true | false
+ *   ENV_APPROVAL_GRANTED  true | false (from protected `release` environment job)
  *
  * Output: allow_binaries=true|false (also appended to GITHUB_OUTPUT when set),
  * plus allow_evidence=true when the text-only evidence may travel.
@@ -21,7 +21,7 @@ import { appendFileSync } from 'node:fs'
 const mode = process.env.RELEASE_MODE ?? ''
 const visibility = process.env.REPO_VISIBILITY ?? 'unknown'
 const clearance = process.env.LEGAL_CLEARANCE === 'true'
-const approved = process.env.OWNER_APPROVAL === 'APPROVED'
+const envApproved = process.env.ENV_APPROVAL_GRANTED === 'true'
 
 const emit = (key, value) => {
   console.log(`${key}=${value}`)
@@ -51,9 +51,9 @@ if (!['validate', 'dry-run', 'publish'].includes(mode)) {
   // nobody outside the repository can download them from an artifact.
   emit('allow_binaries', 'true')
   emit('allow_evidence', 'true')
-} else if (mode === 'publish' && clearance && approved) {
-  // Public binary distribution requires the owner approval and a legal clearance that
-  // the run itself declares; both are gated again in the guard job and the publish job.
+} else if (mode === 'publish' && clearance && envApproved) {
+  // Public binary distribution requires protected-environment human approval
+  // (never an input string) and declared legal clearance.
   emit('allow_binaries', 'true')
   emit('allow_evidence', 'true')
 } else {

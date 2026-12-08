@@ -31,5 +31,6 @@ test('no official FlyEnv release workflow remains, and community release stays m
   const release = read('.github/workflows/community-release.yml')
   assert.match(release, /^\s*workflow_dispatch:/m)
   assert.doesNotMatch(release, /^\s*push:/m)
-  assert.match(release, /APPROVED/)
+  assert.match(release, /environment:\s*release/)
+  assert.match(release, /required_reviewers/)
 })

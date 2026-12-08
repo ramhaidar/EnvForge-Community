@@ -104,9 +104,10 @@ test('inputs are mapped to environment variables before the shell sees them', ()
   const step = guard.steps.find((s: any) => s.id === 'validate')
   assert.ok(step, 'the input validation step must exist')
   assert.match(step.run, /\$\{INPUT_VERSION\}/)
-  for (const key of ['INPUT_VERSION', 'INPUT_MODE', 'INPUT_APPROVAL', 'INPUT_LEGAL']) {
+  for (const key of ['INPUT_VERSION', 'INPUT_MODE', 'INPUT_LEGAL']) {
     assert.ok(step.env?.[key], `${key} must be provided through env`)
   }
+  assert.equal(step.env?.INPUT_APPROVAL, undefined, 'approval input strings must not be used')
 })
 
 test('the release version is validated against an explicit supported format', () => {
@@ -187,14 +188,19 @@ test('the source commit and tag identity are established and checked', () => {
   assert.doesNotMatch(text, /git push/, 'the pipeline must never push')
 })
 
-test('release workflow is manual-only with an explicit owner and legal gate', () => {
+test('release workflow is manual-only with a protected environment approval gate before binary upload', () => {
   const { text, doc } = load('community-release.yml')
   assert.deepEqual(Object.keys(triggers(doc)), ['workflow_dispatch'])
   const inputs = triggers(doc).workflow_dispatch.inputs
-  assert.ok(inputs.owner_approval, 'owner_approval input is required')
+  assert.equal(inputs.owner_approval, undefined, 'owner_approval input string must not substitute for environment protection')
   assert.ok(inputs.legal_clearance, 'legal_clearance input is required')
-  assert.match(text, /APPROVED/)
   assert.match(text, /dry-run must not claim legal_clearance/)
+
+  const approval = doc.jobs.approval
+  assert.ok(approval, 'approval job must exist before build')
+  assert.equal(approval.environment, 'release')
+  assert.equal(approval.if, "needs.guard.outputs.mode == 'publish'")
+  assert.deepEqual([...doc.jobs.build.needs].sort(), ['approval', 'guard'])
 })
 
 test('a dry run exists and cannot publish', () => {
@@ -202,7 +208,8 @@ test('a dry run exists and cannot publish', () => {
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
   assert.deepEqual(modes, ['validate', 'dry-run', 'publish'])
   const publish = doc.jobs.publish
-  assert.equal(publish.if, "needs.guard.outputs.mode == 'publish'")
+  assert.match(publish.if, /needs\.guard\.outputs\.mode == 'publish'/)
+  assert.match(publish.if, /needs\.approval\.result == 'success'/)
   const buildScripts = doc.jobs.build.steps.map((s: any) => s.run ?? '').join('\n')
   assert.doesNotMatch(buildScripts, /gh release/, 'the build job must never publish')
 })
@@ -219,7 +226,7 @@ test('build job has no write scope, no secrets, and no signing identity', () => 
 test('publish job is gated, proves the environment protects it, and is the only writer', () => {
   const { doc } = load('community-release.yml')
   const publish = doc.jobs.publish
-  assert.deepEqual([...publish.needs].sort(), ['build', 'guard'])
+  assert.deepEqual([...publish.needs].sort(), ['approval', 'build', 'guard'])
   assert.equal(publish.environment, 'release')
   assert.equal(publish.permissions?.contents, 'write')
   for (const [name, job] of Object.entries<any>(doc.jobs)) {
@@ -376,7 +383,7 @@ test('a build-only mode exists and never uploads executables', () => {
     RELEASE_MODE: 'validate',
     REPO_VISIBILITY: 'private',
     LEGAL_CLEARANCE: 'false',
-    OWNER_APPROVAL: ''
+    ENV_APPROVAL_GRANTED: 'false'
   })
   assert.equal(result.status, 0)
   assert.match(result.stdout, /allow_binaries=false/)
@@ -387,19 +394,19 @@ test('binary upload admission fails closed when visibility is unknown', () => {
     RELEASE_MODE: 'publish',
     REPO_VISIBILITY: 'unknown',
     LEGAL_CLEARANCE: 'true',
-    OWNER_APPROVAL: 'APPROVED'
+    ENV_APPROVAL_GRANTED: 'true'
   })
   assert.equal(result.status, 1, 'an unknown visibility must abort the run')
   assert.match(result.stderr, /visibility/, 'the abort must name the visibility it could not read')
   assert.doesNotMatch(result.stdout, /allow_binaries=true/, 'an unknown visibility never allows binaries')
 })
 
-test('public binaries need clearance; private ones do not', () => {
+test('public binaries need protected-environment approval and clearance; private dry-runs do not', () => {
   const denied = runNodeScript('scripts/release-upload-admission.mjs', [], {
     RELEASE_MODE: 'dry-run',
     REPO_VISIBILITY: 'public',
     LEGAL_CLEARANCE: 'false',
-    OWNER_APPROVAL: ''
+    ENV_APPROVAL_GRANTED: 'false'
   })
   assert.equal(denied.status, 0, 'a refusal is not a crash')
   assert.match(denied.stdout, /allow_binaries=false/)
@@ -408,7 +415,7 @@ test('public binaries need clearance; private ones do not', () => {
     RELEASE_MODE: 'dry-run',
     REPO_VISIBILITY: 'private',
     LEGAL_CLEARANCE: 'false',
-    OWNER_APPROVAL: ''
+    ENV_APPROVAL_GRANTED: 'false'
   })
   assert.match(privateOk.stdout, /allow_binaries=true/)
 
@@ -416,15 +423,23 @@ test('public binaries need clearance; private ones do not', () => {
     RELEASE_MODE: 'publish',
     REPO_VISIBILITY: 'public',
     LEGAL_CLEARANCE: 'true',
-    OWNER_APPROVAL: 'APPROVED'
+    ENV_APPROVAL_GRANTED: 'true'
   })
   assert.match(cleared.stdout, /allow_binaries=true/)
+
+  const unapproved = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'publish',
+    REPO_VISIBILITY: 'public',
+    LEGAL_CLEARANCE: 'true',
+    ENV_APPROVAL_GRANTED: 'false'
+  })
+  assert.match(unapproved.stdout, /allow_binaries=false/)
 
   const uncleared = runNodeScript('scripts/release-upload-admission.mjs', [], {
     RELEASE_MODE: 'publish',
     REPO_VISIBILITY: 'public',
     LEGAL_CLEARANCE: 'false',
-    OWNER_APPROVAL: 'APPROVED'
+    ENV_APPROVAL_GRANTED: 'true'
   })
   assert.match(uncleared.stdout, /allow_binaries=false/)
 })

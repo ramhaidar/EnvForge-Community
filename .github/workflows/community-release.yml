@@ -31,11 +31,6 @@ on:
           - dry-run
           - publish
         default: validate
-      owner_approval:
-        description: 'Type APPROVED to confirm the owner authorised publication (publish only)'
-        required: false
-        type: string
-        default: ''
       legal_clearance:
         description: 'True only when licence and redistribution questions are cleared (publish only)'
         required: false
@@ -72,7 +67,6 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_MODE: ${{ inputs.mode }}
-          INPUT_APPROVAL: ${{ inputs.owner_approval }}
           INPUT_LEGAL: ${{ inputs.legal_clearance }}
         run: |
           set -eu
@@ -87,10 +81,6 @@ jobs:
             *) echo "::error::mode must be validate, dry-run or publish"; exit 1 ;;
           esac
           if [ "${mode}" = "publish" ]; then
-            if [ "${INPUT_APPROVAL}" != "APPROVED" ]; then
-              echo "::error::owner_approval must be the literal string APPROVED to publish"
-              exit 1
-            fi
             if [ "${INPUT_LEGAL}" != "true" ]; then
               echo "::error::legal_clearance must be true before a public release"
               exit 1
@@ -106,9 +96,41 @@ jobs:
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
 
+  approval:
+    name: Human approval gate (publish mode only)
+    needs: guard
+    if: needs.guard.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Protected environment approval must occur BEFORE any public binary artifact is built
+    # or uploaded, so unapproved runs never expose executables in workflow artifacts.
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      approved: ${{ steps.verify.outputs.approved }}
+    steps:
+      - name: Confirm the release environment enforces required reviewers
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if ! rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" --jq '.protection_rules // []')"; then
+            echo "::error::Cannot read the release environment. Confirm it exists and is protected, and that this token may read it."
+            exit 1
+          fi
+          echo "${rules}"
+          if ! printf '%s' "${rules}" | grep -q 'required_reviewers'; then
+            echo "::error::The release environment has no required reviewers; it is not an approval gate."
+            exit 1
+          fi
+          echo "approved=true" >> "${GITHUB_OUTPUT}"
+
   build:
     name: Build, test and validate
-    needs: guard
+    needs: [guard, approval]
+    if: ${{ !cancelled() && (needs.guard.outputs.mode != 'publish' || needs.approval.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 150
     permissions:
@@ -317,7 +339,7 @@ jobs:
         env:
           REPO_VISIBILITY: ${{ steps.visibility.outputs.visibility }}
           LEGAL_CLEARANCE: ${{ inputs.legal_clearance }}
-          OWNER_APPROVAL: ${{ inputs.owner_approval }}
+          ENV_APPROVAL_GRANTED: ${{ needs.approval.outputs.approved == 'true' }}
         run: node scripts/release-upload-admission.mjs
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -339,8 +361,8 @@ jobs:
 
   publish:
     name: Publish release (gated, publish mode only)
-    needs: [guard, build]
-    if: needs.guard.outputs.mode == 'publish'
+    needs: [guard, approval, build]
+    if: ${{ needs.guard.outputs.mode == 'publish' && needs.approval.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # `release` must be a protected environment with required reviewers. The job proves the
