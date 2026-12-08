@@ -51,9 +51,10 @@ if (onWindowsX64) {
   }
 }
 
-for (const output of ['dist', 'release-community', 'node_modules/node-pty/build']) {
-  rmSync(path.join(root, output), { recursive: true, force: true })
-}
+// Guarded, marker-owned output preparation. This refuses to delete a non-empty
+// `release-community/` that this tooling did not create (for example a preserved
+// candidate) and tells the operator to build in an isolated checkout.
+run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/prepare-release-output.ts'])
 
 await esbuild({
   entryPoints: [path.join(root, 'scripts/app-builder-win-community.ts')],
@@ -69,4 +70,7 @@ if (onWindowsX64 && !existsSync(helperPath)) {
   throw new Error(`Required Windows Go helper is missing before Electron Builder: ${helperRelativePath}`)
 }
 run(process.execPath, ['electron/app-builder-win-community.mjs', ...process.argv.slice(2)])
+// Strip electron-builder's generated auto-update descriptors from the fresh owned output
+// before anything validates or publishes the directory.
+run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/sanitize-release-output.ts'])
 run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/assemble-libvips-source.ts'])
