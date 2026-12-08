@@ -81,7 +81,7 @@ migration created. It is the exact pre-migration bytes.
 
 ## Tests
 
-`scripts/community-host-store-test.ts` (19 tests) covers: real legacy fixture migration,
+`scripts/community-host-store-test.ts` (27 tests) covers: real legacy fixture migration,
 plain-array migration, v2 roundtrip, unknown version, corrupted checksum, invalid record
 schema in both legacy and v2 files, empty and truncated files, failed atomic
 replacement, existing-backup preservation, interrupted migration, repeated migration,

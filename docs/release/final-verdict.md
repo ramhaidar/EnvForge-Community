@@ -26,9 +26,9 @@ authorises none of them.
 | Public docs | `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, three guides, `docs/release/known-issues.md` |
 | Automation | upstream release workflows deleted; `community-ci.yml` (read-only) and `community-release.yml` (gated) added and structurally tested; `docs/release/workflow-dry-run.md` |
 | Portable behaviour | two concurrent portable instances isolated; scrubbed-environment launch passed; `docs/release/portable-relocation.md`, `docs/release/isolation-proxy-report.md` |
-| Persistence | `docs/release/upgrade-persistence-report.md` — path matrix and store separation verified; upgrade/uninstall NOT RUN |
-| Packaged GUI | `docs/release/gui-acceptance-report.md` — launch, branding, onboarding, site migration, About, Auto Update, feedback export |
-| Release candidate | rebuilt nine times; `docs/release/release-candidate.md` carries the hashes of the final pair |
+| Persistence | `docs/release/upgrade-persistence-report.md` — path matrix, store separation, and NSIS upgrade + silent `QuietUninstallString` (`/S /currentuser`) verified |
+| Packaged GUI | `docs/release/gui-acceptance-report.md` — launch, branding, onboarding, Image Compression Add Image (single/multiple PNGs, compression, cancel), site migration, About, Auto Update, feedback export |
+| Release candidate | rebuilt ten times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
 | Security remediation | embedded RSA key pair removed from the site-list store; unused `node-rsa` excluded from the package; upstream feedback submission disabled and replaced by a local export |
 
 ## Verification actually run at the end of this review
@@ -38,15 +38,15 @@ authorises none of them.
 | `yarn test:community` | 150 tests, 150 pass, 0 fail |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
 | `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
-| `yarn test:community-release-artifacts` | 15 tests, 15 pass, 0 fail |
+| `yarn test:community-release-artifacts` | 17 tests, 17 pass, 0 fail |
 | `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
-| `test:redis-process-ownership`, `test:redis-config-relocation` | 2 and 5 tests, all pass |
-| `tsc --noEmit` | 50 pre-existing errors project-wide, none in a file touched by this cycle |
-| `actionlint` v1.7.7 over both workflows | 0 errors; shellcheck and pyflakes rules disabled (binaries absent) and therefore not exercised |
-| `yarn build:win:community` | exit 0, 144 s community stage, unsigned; no `app-update.yml`; notices in `resources/legal/` |
-| `yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, no updater config, no key material, `SHA256SUMS.txt` written |
-| Packaged UI (portable and installed) | installed and launched from an isolated directory, Redis start/PING/stop on a relocated port, portable data root in use, unreadable site store preserved with recovery copies and marker, clean uninstall |
+| `test:redis-process-ownership`, `test:redis-config-relocation`, `redis-port-collision-test` | 2, 5, and 4 tests, all pass |
+| `image-compress-dialog-test` | 6 tests, 6 pass, 0 fail |
+| `actionlint` v1.7.12 over both workflows | 0 errors |
+| `corepack yarn build:win:community` | exit 0, 178.44 s (171 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
+| `corepack yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, replaceable libvips DLLs, libvips source bundle, no updater config, no key material, `SHA256SUMS.txt` written |
+| Packaged UI (portable and installed) | portable Image Compression Add Image (single/multiple PNGs, compression, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation, NSIS silent install/upgrade/silent `QuietUninstallString` (`/S /currentuser`) |
 
 No assertion was weakened to reach these results. Where a test could not be satisfied the
 code was fixed (`plugins/ntp-server/render/aside.vue`, the tray icon path, the missing
@@ -80,16 +80,15 @@ Windows may show a SmartScreen prompt without overstating it.
 
 ## Not run — must not be read as passed
 
-- Upgrade over an existing installation (install, launch and uninstall were executed on
-  the final build).
-- Per-service portable relocation for every service except Redis.
-- The GUI path for Sharp compression and `node-pty` (the tool's add-image control renders
-  no picker); both modules were exercised inside the packaged runtime instead, matrix 4.7.
-  Plugin install/remove, feedback export and the tray icon review were not executed.
-- A plugin install from a live registry, hostile-archive traversal, secret logging, a
-  foreign update file.
-- Any GitHub Actions execution; the workflows were validated structurally only, and the
-  protected environment does not exist yet.
+- Per-service portable relocation and live-binary sweeps for Nginx, Apache, Caddy,
+  FrankenPHP, PHP, MySQL, MariaDB, PostgreSQL, MongoDB, and Redis (no `redis-server.exe`
+  or service binaries installed on this host; Redis port-collision UX is unit-tested).
+- Live plugin registry install/remove (no live third-party registry configured/published).
+- Hostile-archive traversal, secret logging, a foreign update file.
+- Any GitHub Actions execution; the workflows were validated structurally (`actionlint`
+  v1.7.12 + 28 workflow tests), and the protected `release` environment does not exist yet
+  (note: GitHub Free on private repositories does not support protected environment
+  required reviewers; public repositories support it).
 - All-locale UI switching (only `en` observed).
 - Reading a site list written by a build that shipped the removed key: it is preserved
   but not loaded (`docs/release/known-issues.md` K13).

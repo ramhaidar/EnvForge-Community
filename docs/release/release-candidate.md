@@ -1,20 +1,21 @@
 # Release Candidate — EnvForge Community 4.21.1
 
-Built 2026-12-08 (ninth build) from the working tree on `master` at `83390812` plus the
-uncommitted changes listed in `CHANGELOG.md` — version preflight, upload admission,
-host-store recovery and the recovery-message filename. The review baseline was `14a46df6`; 17 local commits
-were made on top of it during the review (identity rename, workflow gating, test wiring,
-plugin fix, documentation), all of them by the owner or another session, not by this one.
+Built 2026-12-08 (tenth build) from `master` with the final confirmed defect-closure
+remediations: Image Compression dialog ownership/error handling/path safety, silent NSIS
+`QuietUninstallString` (`/S /currentuser`), Redis port-collision detection and config
+guidance, protected-environment approval gating before public binary upload, and the
+libvips corresponding-source bundle (`EnvForge-Community-libvips-8.18.7-source.tar.gz`).
 Not published, not tagged, and nothing was committed, amended, or pushed by this review.
 
 ## Artifacts
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,297,077 | `c7c418036d59fb123f4846746fa79a9c879fba310503bcd39925c8fc1d180449` |
-| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,017,947 | `26942c84986d324fa35bcdca282b28da2d9356b419250f113496aac4336c724a` |
-| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `464c7a96c1447707a0beaa56561b10c39bca041b37a84a92b20558b568313867` |
-| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `afab3639fce24e4e93e4171563c63e0340663ced319d8c841735c578ab4dd411` |
+| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,299,457 | `09cf0971f31271f432dde31c328341fd5569eed5c6fc81007ef9cdb401614c50` |
+| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,020,323 | `70909ca6324aeff0b190237fdedb3a5724e647b57795c23f8db616cb6b5b9a8b` |
+| `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,481 | `ab279b49b9520d458cf1f4916fbc24d7f4f108b16419e93ff361692a228df85c` |
+| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `aeba7ea3f3ffefd1209c4e7ae24f9b1948650ad2da5225637a16359ef4cc6921` |
+| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `b842a23a5db8565a8f4fca3d5cb6d9f501bac3d0bc3f8f9d0636c2f5357622c5` |
 
 The hashes above supersede every earlier pair in this document's history. Earlier
 values (`368c62a7…`/`b65db211…`, `00bb91f9…`/`90b08dcc…`, and the four pairs before
@@ -27,9 +28,9 @@ covers the installer and the portable executable. The helper binary must be hash
 after each `go build`: the two most recent builds produced the same source with different
 bytes, so its digest is a build fingerprint, not a stable identifier.
 
-Build command: `yarn build:win:community` (helper `go` build + version sync check +
-electron-builder 26.16.1, Electron 39.8.10). The candidate is the ninth full build; the
-community stage took 144 s and the command 151 s.
+Build command: `corepack yarn build:win:community` (helper `go` build + version sync check +
+electron-builder 26.16.1, Electron 39.8.10 + libvips source bundle assembly). The
+candidate is the tenth full build; the community stage took 171 s and the command 178.44 s.
 
 **These artifacts are unsigned.** A checksum proves the file is the build listed here;
 it does not authenticate a publisher the way a code signature would. Do not describe
@@ -84,10 +85,10 @@ the checksums as a substitute for signing.
 | K1 | `LICENSE` (BSD-3) vs `package.json` (MIT) | the candidate cannot be described as having a settled licence |
 | K2 | libvips LGPL corresponding source, plugin licences, helper licence cascade | redistribution is not fully cleared |
 | K3 | no code signing | accepted by the owner for an unsigned first release; SmartScreen may warn; no verified-publisher claim is made |
-| G3 | upgrade over an existing installation never executed (install, launch and uninstall were, see matrix 4.1-b) | the upgrade path is untested |
-| G4 | per-service relocation verified for Redis only | other services' relocation is unproven |
-| G5 | module sweep partly executed on this build: Redis start/PING/stop on a relocated port, the Tools panel and Image Compression page, and Sharp and `node-pty` inside the packaged runtime (matrix 4.7). Not executed: plugin install/remove, feedback export, tray icon review, a GUI image job | plugin install/remove needs a live registry and a crafted archive |
-| G6 | neither workflow has run on a runner; the protected `release` environment does not exist | automation is statically verified only |
+| G3 | upgrade over an existing installation executed and verified (`Upgrade exit: 0`, user data preserved); silent `QuietUninstallString` (`/S /currentuser`) verified (exit 0, no wizard) | resolved on host; clean-machine Sandbox/VM remains blocked (K4) |
+| G4 | per-service relocation and live-binary Redis start/PING/stop | Redis binary not installed on host; Redis port-collision UX unit-tested; other services NOT RUN |
+| G5 | GUI acceptance sweep on this build: Image Compression Add Image (single/multiple PNGs, compression output, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation; not executed: live plugin registry install/remove, live Redis binary | live plugin registry and Redis runtime not present on host |
+| G6 | neither workflow has run on a runner; the protected `release` environment does not exist (GitHub Free on private repos also lacks protected environment reviewers) | automation is statically verified (`actionlint` v1.7.12 + 28 workflow tests) |
 
 ## Release decision
 
