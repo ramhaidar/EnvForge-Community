@@ -100,6 +100,8 @@ jobs:
         run: yarn test:community-branding-assets
       - name: Workflow guard tests
         run: yarn test:community-workflows
+      - name: Release artifact validator tests
+        run: yarn test:community-release-artifacts
       - name: Windows regression sweep
         shell: bash
         run: |

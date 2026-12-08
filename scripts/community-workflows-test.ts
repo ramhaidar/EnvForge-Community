@@ -163,7 +163,8 @@ test('the build runs every required suite before packaging', () => {
     'yarn test:redis-process-ownership',
     'yarn test:redis-config-relocation',
     'yarn test:smoke-runtime-root',
-    'yarn test:community-plugin-install'
+    'yarn test:community-plugin-install',
+    'yarn test:community-release-artifacts'
   ]
   for (const suite of required) {
     assert.ok(buildSteps.includes(suite), `${suite} must run before packaging`)
@@ -171,8 +172,22 @@ test('the build runs every required suite before packaging', () => {
   const firstTest = text.indexOf('yarn test:community\n')
   const buildIndex = text.indexOf('yarn build:win:community')
   assert.ok(firstTest > 0 && buildIndex > firstTest, 'tests must precede the build')
+  const releaseArtifactTestIndex = text.indexOf('yarn test:community-release-artifacts')
+  assert.ok(
+    releaseArtifactTestIndex > 0 && buildIndex > releaseArtifactTestIndex,
+    'release-artifact tests must precede packaging'
+  )
   assert.match(text, /yarn sbom/, 'a fresh SBOM must be generated')
   assert.match(text, /yarn validate:release-artifacts/)
+
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const aggregate = String(pkg.scripts?.['test:community'] ?? '')
+  assert.match(aggregate, /scripts\/image-compress-dialog-test\.ts/)
+  assert.match(aggregate, /scripts\/redis-port-collision-test\.ts/)
+
+  const ci = load('community-ci.yml').text
+  assert.match(ci, /yarn test:community\b/)
+  assert.match(ci, /yarn test:community-release-artifacts\b/)
 })
 
 test('the source commit and tag identity are established and checked', () => {

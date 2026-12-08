@@ -239,6 +239,9 @@ jobs:
       - name: Required test - branding
         run: yarn test:community-branding
 
+      - name: Required test - release artifact validator
+        run: yarn test:community-release-artifacts
+
       - name: Required test - Windows regressions
         shell: bash
         run: |
