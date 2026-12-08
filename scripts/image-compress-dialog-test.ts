@@ -1154,8 +1154,14 @@ test('atomic lock publication handles write failure, unsupported link, pre/post-
         `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
           await acquireDestinationLock(${JSON.stringify(target)}, {
             beforePublishLock: () => {
+              // The production hook is awaited before link() publishes the lock, so a
+              // callback that returns undefined does NOT block publication. Hold the
+              // critical section open with a promise that is never settled here; the
+              // interval only keeps the child's event loop alive so the parent can
+              // observe that the final lock is still absent before killing it.
               process.stdout.write('BEFORE_PUBLISH\\n');
               setInterval(() => {}, 1000);
+              return new Promise(() => {});
             }
           });
         });`
@@ -1633,8 +1639,11 @@ test('temporary lock-file residue from pre-publication kill is cleaned only when
         `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
           await acquireDestinationLock(${JSON.stringify(target)}, {
             beforePublishLock: () => {
+              // Must not return: the hook is awaited before link() publishes the lock,
+              // so returning here would race the parent's kill and usually publish.
               process.stdout.write('READY_TO_KILL\\n');
               setInterval(() => {}, 1000);
+              return new Promise(() => {});
             }
           });
         });`
