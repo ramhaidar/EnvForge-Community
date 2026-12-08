@@ -31,6 +31,7 @@ import {
 } from '../src/fork/module/Image/ImagePathSafety'
 import {
   acquireDestinationLock,
+  attachTempOutputToLock,
   releaseDestinationLock,
   resolveImageTaskConcurrency
 } from '../src/fork/module/Image/ImageDestinationLock'
@@ -1020,12 +1021,16 @@ test('crash orphan cleanup removes only dead-owner temp outputs while preserving
         '--import',
         'tsx',
         '-e',
-        `import { writeFileSync } from 'node:fs';
-         import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
-          await acquireDestinationLock(${JSON.stringify(destImg)}, {
-            tempOutputPath: ${JSON.stringify(orphanTempPath)}
-          });
+        `import { lstatSync, writeFileSync } from 'node:fs';
+         import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock, attachTempOutputToLock }) => {
+          const lock = await acquireDestinationLock(${JSON.stringify(destImg)});
           writeFileSync(${JSON.stringify(orphanTempPath)}, 'partial-sharp-stream');
+          const st = lstatSync(${JSON.stringify(orphanTempPath)}, { bigint: true });
+          await attachTempOutputToLock(lock, {
+            path: ${JSON.stringify(orphanTempPath)},
+            dev: String(st.dev),
+            ino: String(st.ino)
+          });
           process.stdout.write('TEMP_ACTIVE\\n');
           setInterval(() => {}, 1000);
         });`
@@ -1066,6 +1071,334 @@ test('crash orphan cleanup removes only dead-owner temp outputs while preserving
     assert.equal(existsSync(orphanTempPath), false)
     assert.equal(existsSync(`${destImg}.envforge-lock`), false)
     assert.equal(readFileSync(userTempFile, 'utf8'), 'user-created-temp')
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('serialized stale-lock recovery prevents Process B from moving or deleting Process A lock', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-serial-recovery-'))
+  try {
+    const target = join(work, 'out.webp')
+    const lockPath = `${target}.envforge-lock`
+    const lockModuleUrl = pathToFileURL(
+      resolve('src/fork/module/Image/ImageDestinationLock.ts')
+    ).href
+
+    // 1. Seed a valid stale lock from a guaranteed-dead PID.
+    writeFileSync(
+      lockPath,
+      JSON.stringify({
+        kind: 'envforge-image-lock',
+        version: 2,
+        pid: 99999999,
+        createdAt: Date.now(),
+        token: 'dead-stale-token'
+      })
+    )
+
+    // 2. Spawn Process B: reads the stale lock, then pauses right before acquiring .recovering.
+    const procB = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
+          try {
+            await acquireDestinationLock(${JSON.stringify(target)}, {
+              beforeAcquireRecoveryLock: () => new Promise((resolveResume) => {
+                process.stdout.write('B_READ_STALE\\n');
+                process.stdin.once('data', () => resolveResume());
+              })
+            });
+            process.stdout.write('B_ACQUIRED\\n');
+          } catch (err) {
+            process.stdout.write('B_FAILED:' + err.message + '\\n');
+          }
+          process.exit(0);
+        });`
+      ],
+      { stdio: ['pipe', 'pipe', 'pipe'] }
+    )
+
+    let procBOut = ''
+    await new Promise<void>((resolveReady, rejectReady) => {
+      procB.stdout.on('data', (d) => {
+        procBOut += d.toString()
+        if (procBOut.includes('B_READ_STALE')) resolveReady()
+      })
+      procB.on('exit', (code) => {
+        if (!procBOut.includes('B_READ_STALE')) {
+          rejectReady(new Error(`Process B exited early with ${code}: ${procBOut}`))
+        }
+      })
+    })
+
+    // 3. Spawn Process A: recovers the stale lock and holds the new lock until signaled.
+    const procA = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock, releaseDestinationLock }) => {
+          const lock = await acquireDestinationLock(${JSON.stringify(target)});
+          process.stdout.write('A_ACQUIRED:' + lock.token + '\\n');
+          await new Promise((resolveDone) => process.stdin.once('data', () => resolveDone()));
+          await releaseDestinationLock(lock);
+          process.stdout.write('A_RELEASED\\n');
+          process.exit(0);
+        });`
+      ],
+      { stdio: ['pipe', 'pipe', 'pipe'] }
+    )
+
+    let procAOut = ''
+    await new Promise<void>((resolveReady, rejectReady) => {
+      procA.stdout.on('data', (d) => {
+        procAOut += d.toString()
+        if (procAOut.includes('A_ACQUIRED:')) resolveReady()
+      })
+      procA.on('exit', (code) => {
+        if (!procAOut.includes('A_ACQUIRED:')) {
+          rejectReady(new Error(`Process A exited early with ${code}: ${procAOut}`))
+        }
+      })
+    })
+
+    const tokenAMatch = procAOut.match(/A_ACQUIRED:([^\r\n]+)/)
+    assert.ok(tokenAMatch)
+    const tokenA = tokenAMatch[1]
+
+    // 4. Resume Process B while A holds the lock.
+    procB.stdin.write('go\n')
+    await new Promise<void>((resolveExit) => procB.on('exit', () => resolveExit()))
+
+    // 5. Verify B failed and could NOT move or delete A's lock.
+    assert.match(procBOut, /B_FAILED:/)
+    assert.doesNotMatch(procBOut, /B_ACQUIRED/)
+    assert.equal(existsSync(lockPath), true)
+
+    // 6. Verify A remains the sole owner.
+    const currentLock = JSON.parse(readFileSync(lockPath, 'utf8'))
+    assert.equal(currentLock.token, tokenA)
+    assert.equal(currentLock.pid, procA.pid)
+
+    // 7. Verify a third acquisition cannot succeed while A owns the lock.
+    await assert.rejects(acquireDestinationLock(target), /locked by active process/)
+
+    // 8. Release A and verify a subsequent acquisition succeeds.
+    procA.stdin.write('release\n')
+    await new Promise<void>((resolveExit) => procA.on('exit', () => resolveExit()))
+    assert.match(procAOut, /A_RELEASED/)
+
+    const lockC = await acquireDestinationLock(target)
+    await releaseDestinationLock(lockC)
+
+    // 9. Repeated simultaneous recovery contention across 4 concurrent processes (4 rounds).
+    for (let round = 0; round < 4; round++) {
+      writeFileSync(
+        lockPath,
+        JSON.stringify({
+          kind: 'envforge-image-lock',
+          version: 2,
+          pid: 99999990 + round,
+          createdAt: Date.now(),
+          token: `round-${round}`
+        })
+      )
+      const racers = Array.from({ length: 4 }, (_, idx) =>
+        new Promise<{ idx: number; status: string }>((resolveRacer) => {
+          const child = spawn(
+            process.execPath,
+            [
+              '--import',
+              'tsx',
+              '-e',
+              `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock, releaseDestinationLock }) => {
+                try {
+                  const lock = await acquireDestinationLock(${JSON.stringify(target)});
+                  await new Promise((r) => setTimeout(r, 80));
+                  await releaseDestinationLock(lock);
+                  process.stdout.write('WIN');
+                } catch {
+                  process.stdout.write('LOSE');
+                }
+              });`
+            ],
+            { stdio: ['ignore', 'pipe', 'pipe'] }
+          )
+          let out = ''
+          child.stdout.on('data', (d) => (out += d.toString()))
+          child.on('exit', () => resolveRacer({ idx, status: out.trim() }))
+        })
+      )
+      const results = await Promise.all(racers)
+      const winners = results.filter((r) => r.status === 'WIN')
+      assert.equal(winners.length, 1, `Expected 1 winner in round ${round}, got ${JSON.stringify(results)}`)
+      assert.equal(existsSync(lockPath), false)
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('temp output ownership verification protects unverified sentinels, replaced files, symlink targets, and v1 locks', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-temp-ownership-'))
+  try {
+    const target = join(work, 'out.webp')
+    const lockPath = `${target}.envforge-lock`
+
+    // 1. User sentinel at exact path recorded in legacy v1 stale lock survives recovery.
+    const v1TempPath = join(work, 'out.webp.12345.v1.tmp')
+    writeFileSync(v1TempPath, 'user-sentinel-v1')
+    writeFileSync(
+      lockPath,
+      JSON.stringify({
+        kind: 'envforge-image-lock',
+        version: 1,
+        pid: 99999999,
+        createdAt: Date.now(),
+        token: 'v1-token',
+        tempOutputPath: v1TempPath
+      })
+    )
+    const lockAfterV1 = await acquireDestinationLock(target)
+    await releaseDestinationLock(lockAfterV1)
+    assert.equal(readFileSync(v1TempPath, 'utf8'), 'user-sentinel-v1')
+
+    // 2. Replaced temporary file with different inode/identity survives v2 stale-lock recovery.
+    const originalTemp = join(work, 'out.webp.22222.replaced.tmp')
+    writeFileSync(originalTemp, 'original-temp')
+    const lockForReplace = await acquireDestinationLock(target)
+    const origStat = await import('node:fs/promises').then((m) => m.lstat(originalTemp, { bigint: true }))
+    await attachTempOutputToLock(lockForReplace, {
+      path: originalTemp,
+      dev: String(origStat.dev),
+      ino: String(origStat.ino)
+    })
+    // Simulate stale lock from dead PID with that recorded identity, while user replaces file.
+    const lockData = JSON.parse(readFileSync(lockPath, 'utf8'))
+    lockData.pid = 99999998
+    writeFileSync(lockPath, JSON.stringify(lockData))
+    rmSync(originalTemp)
+    writeFileSync(originalTemp, 'user-replaced-file')
+    const newStat = await import('node:fs/promises').then((m) => m.lstat(originalTemp, { bigint: true }))
+    if (String(newStat.ino) !== String(origStat.ino)) {
+      const lockAfterReplace = await acquireDestinationLock(target)
+      await releaseDestinationLock(lockAfterReplace)
+      assert.equal(readFileSync(originalTemp, 'utf8'), 'user-replaced-file')
+    } else {
+      // If Windows NTFS reuses the exact inode immediately, test mismatched identity explicitly:
+      lockData.tempOutput.ino = String(origStat.ino + 1n)
+      writeFileSync(lockPath, JSON.stringify(lockData))
+      const lockAfterMismatch = await acquireDestinationLock(target)
+      await releaseDestinationLock(lockAfterMismatch)
+      assert.equal(readFileSync(originalTemp, 'utf8'), 'user-replaced-file')
+    }
+
+    // 3. Symlink substitution cannot delete an unrelated target (best-effort on Windows).
+    const unrelatedTarget = join(work, 'important-user-file.txt')
+    writeFileSync(unrelatedTarget, 'do-not-delete')
+    const symlinkTemp = join(work, 'out.webp.33333.symlink.tmp')
+    let symlinkCreated = false
+    try {
+      symlinkSync(unrelatedTarget, symlinkTemp, 'file')
+      symlinkCreated = true
+    } catch {
+      // Unprivileged Windows without Developer Mode may forbid file symlinks.
+    }
+    if (symlinkCreated) {
+      const targetStat = await import('node:fs/promises').then((m) => m.lstat(unrelatedTarget, { bigint: true }))
+      writeFileSync(
+        lockPath,
+        JSON.stringify({
+          kind: 'envforge-image-lock',
+          version: 2,
+          pid: 99999997,
+          createdAt: Date.now(),
+          token: 'symlink-test-token',
+          tempOutput: {
+            path: symlinkTemp,
+            dev: String(targetStat.dev),
+            ino: String(targetStat.ino)
+          }
+        })
+      )
+      const lockAfterSymlink = await acquireDestinationLock(target)
+      await releaseDestinationLock(lockAfterSymlink)
+      assert.equal(readFileSync(unrelatedTarget, 'utf8'), 'do-not-delete')
+      assert.equal(existsSync(symlinkTemp), true)
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('temporary lock-file residue from pre-publication kill is cleaned only when verified dead', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-temp-lock-residue-'))
+  try {
+    const target = join(work, 'out.webp')
+    const lockPath = `${target}.envforge-lock`
+    const lockModuleUrl = pathToFileURL(
+      resolve('src/fork/module/Image/ImageDestinationLock.ts')
+    ).href
+
+    // Arbitrary user file and unparseable partial temp lock file must never be deleted.
+    const arbitraryFile = join(work, 'out.webp.envforge-lock.tmp.user')
+    const partialFile = join(work, 'out.webp.envforge-lock.tmp.12345.partial')
+    writeFileSync(arbitraryFile, 'user-data')
+    writeFileSync(partialFile, '{"kind":"envforge-image-lock"')
+
+    const child = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '-e',
+        `import(${JSON.stringify(lockModuleUrl)}).then(async ({ acquireDestinationLock }) => {
+          await acquireDestinationLock(${JSON.stringify(target)}, {
+            beforePublishLock: () => {
+              process.stdout.write('READY_TO_KILL\\n');
+              setInterval(() => {}, 1000);
+            }
+          });
+        });`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+    await new Promise<void>((resolveReady, rejectReady) => {
+      let buf = ''
+      child.stdout.on('data', (d) => {
+        buf += d.toString()
+        if (buf.includes('READY_TO_KILL')) resolveReady()
+      })
+      child.on('exit', (code) => {
+        if (!buf.includes('READY_TO_KILL')) {
+          rejectReady(new Error(`Pre-publish residue child exited early with ${code}`))
+        }
+      })
+    })
+    child.kill('SIGKILL')
+    await new Promise<void>((resolveExit) => child.on('exit', () => resolveExit()))
+
+    // Inspect directory right after SIGKILL before publication.
+    assert.equal(existsSync(lockPath), false)
+    const beforeFiles = readdirSync(work)
+    const deadTempLock = beforeFiles.find(
+      (f) => f.startsWith(`out.webp.envforge-lock.tmp.${child.pid}.`)
+    )
+    assert.ok(deadTempLock, `Expected verified temp lock residue for PID ${child.pid}`)
+
+    // Next acquisition cleans ONLY the verified dead-owner temp lock, preserving arbitrary & partial files.
+    const lock = await acquireDestinationLock(target)
+    await releaseDestinationLock(lock)
+    const afterFiles = readdirSync(work).sort()
+    assert.deepEqual(afterFiles, [
+      'out.webp.envforge-lock.tmp.12345.partial',
+      'out.webp.envforge-lock.tmp.user'
+    ])
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }

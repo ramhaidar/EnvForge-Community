@@ -14,6 +14,7 @@ import { constants, existsSync } from 'node:fs'
 import { stat, mkdir, copyFile, link, open, rename, unlink } from 'fs/promises'
 import {
   acquireDestinationLock,
+  attachTempOutputToLock,
   releaseDestinationLock,
   type DestinationLockHandle
 } from './ImageDestinationLock'
@@ -1059,13 +1060,9 @@ export class ImageCompressTask implements TaskItem {
         }
       }
 
-      const candidateTempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
-
-      // Acquire cross-process per-destination lock (recording the associated temp path)
-      // before checking existence, backing up, or writing any output.
-      lockHandle = await acquireDestinationLock(this.path, {
-        tempOutputPath: candidateTempOutputPath
-      })
+      // Acquire cross-process per-destination lock before checking existence, backing up,
+      // or writing any output.
+      lockHandle = await acquireDestinationLock(this.path)
 
       const isExplicitOverwrite = Boolean(this.backupPath)
       if (!isExplicitOverwrite && existsSync(this.path)) {
@@ -1103,14 +1100,25 @@ export class ImageCompressTask implements TaskItem {
         await this.saveBackupImage()
       }
 
-      // Reserve the lock-associated temporary sibling exclusively, then stream directly
-      // with Sharp's toFile() so large batches do not buffer whole encoded images in Node heap.
+      // Reserve a temporary sibling exclusively, record its verified dev/ino identity
+      // in the owned lock, then stream directly with Sharp's toFile().
+      const candidateTempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
       const tempHandle = await open(
         candidateTempOutputPath,
         constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
       )
       tempOutputPath = candidateTempOutputPath
-      await tempHandle.close()
+      let tempStat: Awaited<ReturnType<typeof tempHandle.stat>>
+      try {
+        tempStat = await tempHandle.stat({ bigint: true })
+      } finally {
+        await tempHandle.close()
+      }
+      await attachTempOutputToLock(lockHandle, {
+        path: tempOutputPath,
+        dev: String(tempStat.dev),
+        ino: String(tempStat.ino)
+      })
 
       await pipeline.toFile(tempOutputPath)
 
