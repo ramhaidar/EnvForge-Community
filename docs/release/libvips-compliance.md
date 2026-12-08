@@ -29,8 +29,8 @@ are not statically linked into the executable.
    names the loader resolves).
 4. Access to the corresponding source of the covered library — **ASSEMBLED AND
    INTEGRATED**: `scripts/assemble-libvips-source.ts` builds
-   `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` (28,065,481 bytes,
-   SHA-256 `ab279b49b9520d458cf1f4916fbc24d7f4f108b16419e93ff361692a228df85c`), hashed
+   `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` (28,065,484 bytes,
+   SHA-256 `025ed83eb64f038eda338c7b629d51128a96ca6671a1a179ee115deeaa1cfa04`), hashed
    in `SHA256SUMS.txt`, enforced by `scripts/community-release-artifacts.ts`, and
    attached in `.github/workflows/community-release.yml`.
 
@@ -66,9 +66,23 @@ incorporated into the prebuilt `libvips-42.dll` binary:
 Because these libraries are statically linked into `libvips-42.dll`, assembling the
 `libvips` + `sharp-libvips` + `build-win64-mxe` corresponding-source bundle satisfies the
 engineering packaging step for libvips itself, **not** a blanket legal clearance for all
-statically linked transitive dependencies (in particular `libimagequant` GPLv3/commercial
-and `libheif` LGPL-3.0/codec terms). Transitive licensing clearance remains **BLOCKED**
-pending legal review.
+statically linked transitive dependencies. Two corrections to earlier wording in this
+document:
+
+- The 28 `versions.json` entries are **not** all "transitive dependencies of libvips": the
+  list includes `vips` (8.18.7) itself, which is the library the others are linked into.
+  Read the list as "28 recorded components, libvips included".
+- `libimagequant` 2.4.1 must not be repeated as "GPLv3/commercial". The pinned MXE recipe
+  (`build/libimagequant.mk` in `build-win64-mxe` v8.18.7) points at the `lovell` fork at
+  v2.4.1 and records it as **BSD 2-Clause**; the GPLv3/commercial label belongs to other
+  releases of that project. The live open question is `libheif` (LGPL-3.0-or-later, with
+  `libde265`/`x265` disabled in the recipe) and the LGPLv3 texts/notices missing from
+  `resources/legal/`, not `imagequant`.
+
+Per-component findings, including the licensing of each of the 28 entries, are recorded in
+`docs/release/qualification/k2-native-component-evidence.md`. Transitive licensing
+clearance remains **BLOCKED** pending legal review; that document replaces the informal
+label list as the evidence record.
 
 Owner approval does not create a redistribution right: that is the upstream licensors' to
 grant, not the fork's to waive.
