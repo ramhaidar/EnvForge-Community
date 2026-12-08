@@ -29,6 +29,7 @@ import {
   resolveBatchOutputPaths,
   validateBatchCompressionInputs
 } from '../src/fork/module/Image/ImagePathSafety'
+import { resolveImageTaskConcurrency } from '../src/fork/module/Image/ImageDestinationLock'
 import { ImageCompressTask } from '../src/fork/module/Image/ImageCompressTask'
 import { ImageInfoFetchTask } from '../src/fork/module/Image/ImageInfoFetchTask'
 
@@ -628,6 +629,202 @@ test('detects NTFS hard-link aliases and directory junction aliases', async () =
         }),
       /Duplicate source image/i
     )
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('explicit overwrite concurrency across independent processes protects backup and final output', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-overwrite-race-'))
+  try {
+    const sharedSrc = join(work, 'shared.png')
+    const backup1 = join(work, 'backup1', 'shared.png')
+    const backup2 = join(work, 'backup2', 'shared.png')
+    const workerScript = join(work, 'overwrite-worker.ts')
+
+    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(sharedSrc)
+    const originalHash = sha256(sharedSrc)
+
+    writeFileSync(
+      workerScript,
+      `
+import { ImageInfoFetchTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageInfoFetchTask.ts')).href)}
+import { ImageCompressTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageCompressTask.ts')).href)}
+async function main() {
+  const [src, backup, widthStr] = process.argv.slice(2)
+  const info = new ImageInfoFetchTask(src)
+  await info.run()
+  const task = new ImageCompressTask(info, {
+    width: Number(widthStr),
+    fit: 'cover', position: 'centre', kernel: 'cubic',
+    withoutEnlargement: true, withoutReduction: false, fastShrinkOnLoad: true,
+    format: 'none', compressOpen: true, png: { quality: 80, compressionLevel: 6 }
+  } as any, src, backup)
+  const ok = await task.run()
+  process.exit(ok ? 0 : 2)
+}
+main().catch((err) => { console.error(err); process.exit(1) })
+`,
+      'utf8'
+    )
+
+    const runWorker = (backup: string, width: number) =>
+      new Promise<number | null>((resolveExit, rejectExit) => {
+        const cp = spawn(
+          process.execPath,
+          [resolve('node_modules/tsx/dist/cli.mjs'), workerScript, sharedSrc, backup, String(width)],
+          { stdio: 'ignore' }
+        )
+        cp.on('error', rejectExit)
+        cp.on('exit', (code) => resolveExit(code))
+      })
+
+    const codes = await Promise.all([runWorker(backup1, 128), runWorker(backup2, 64)])
+    assert.deepEqual(codes.sort(), [0, 2])
+
+    const b1Exists = existsSync(backup1)
+    const b2Exists = existsSync(backup2)
+    assert.notEqual(b1Exists, b2Exists, 'only the winning process may create a backup')
+    const winningBackup = b1Exists ? backup1 : backup2
+    assert.equal(sha256(winningBackup), originalHash)
+
+    const outMeta = await sharp(sharedSrc).metadata()
+    assert.equal(outMeta.format, 'png')
+    assert.ok(outMeta.width === 128 || outMeta.width === 64)
+    assert.equal(existsSync(`${sharedSrc}.envforge-lock`), false)
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('bounded concurrency policy and streaming toFile handle large concurrent images cleanly', async () => {
+  assert.equal(resolveImageTaskConcurrency(32), 4)
+  assert.equal(resolveImageTaskConcurrency(2), 2)
+  assert.equal(resolveImageTaskConcurrency(0), 1)
+
+  const work = mkdtempSync(join(tmpdir(), 'envforge-large-stream-'))
+  try {
+    const outDir = join(work, 'out')
+    mkdirSync(outDir, { recursive: true })
+    const sources: string[] = []
+    const sourceHashes: string[] = []
+
+    for (let i = 0; i < 4; i++) {
+      const src = join(work, `large-${i}.png`)
+      await sharp({
+        create: {
+          width: 1200,
+          height: 900,
+          channels: 3,
+          background: { r: 40 + i * 30, g: 120, b: 200 - i * 25 }
+        }
+      })
+        .png()
+        .toFile(src)
+      sources.push(src)
+      sourceHashes.push(sha256(src))
+    }
+
+    const planned = planBatchCompressionTasks({
+      sourcePaths: sources,
+      commonPath: work,
+      saveDir: outDir,
+      backupDir: '',
+      format: 'webp',
+      conflictPolicy: 'unique'
+    })
+
+    const results = await Promise.all(
+      planned.map(async (item) => {
+        const info = new ImageInfoFetchTask(item.sourcePath)
+        await info.run()
+        const task = new ImageCompressTask(info, baseSharpConfig('webp'), item.outputPath, item.backupPath)
+        return task.run()
+      })
+    )
+    assert.deepEqual(results, [true, true, true, true])
+    for (let i = 0; i < planned.length; i++) {
+      assert.equal(sha256(sources[i]), sourceHashes[i])
+      const meta = await sharp(planned[i].outputPath).metadata()
+      assert.equal(meta.format, 'webp')
+      assert.equal(meta.width, 1200)
+      assert.equal(meta.height, 900)
+    }
+    assert.equal(readdirSync(outDir).filter((f) => f.endsWith('.tmp') || f.endsWith('.envforge-lock')).length, 0)
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('recovers stale lock after forced child termination while preserving zero-byte user sentinels', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'envforge-crash-recovery-'))
+  try {
+    const srcImg = join(work, 'src.png')
+    const outDir = join(work, 'out')
+    const destImg = join(outDir, 'recovered.webp')
+    const zeroByteSentinel = join(outDir, 'user-zero-byte.webp')
+    const lockHolderScript = join(work, 'lock-holder.ts')
+    mkdirSync(outDir, { recursive: true })
+
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(srcImg)
+    writeFileSync(zeroByteSentinel, '')
+
+    writeFileSync(
+      lockHolderScript,
+      `
+import { acquireDestinationLock } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageDestinationLock.ts')).href)}
+async function main() {
+  const [dest] = process.argv.slice(2)
+  await acquireDestinationLock(dest)
+  console.log('LOCK_ACQUIRED')
+  setInterval(() => {}, 1000)
+}
+main().catch((err) => { console.error(err); process.exit(1) })
+`,
+      'utf8'
+    )
+
+    const child = spawn(
+      process.execPath,
+      [resolve('node_modules/tsx/dist/cli.mjs'), lockHolderScript, destImg],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+
+    await new Promise<void>((resolveReady, rejectReady) => {
+      let buf = ''
+      child.stdout.on('data', (chunk) => {
+        buf += chunk.toString()
+        if (buf.includes('LOCK_ACQUIRED')) resolveReady()
+      })
+      child.on('error', rejectReady)
+      child.on('exit', (code) => {
+        if (!buf.includes('LOCK_ACQUIRED')) {
+          rejectReady(new Error(`Lock holder exited early with ${code}`))
+        }
+      })
+    })
+
+    // While child is alive, a new compression attempt must NOT steal the active lock.
+    const info = new ImageInfoFetchTask(srcImg)
+    await info.run()
+    const blockedTask = new ImageCompressTask(info, baseSharpConfig('webp'), destImg, '')
+    assert.equal(await blockedTask.run(), false)
+
+    // Forcibly terminate child without running cleanup, leaving a stale .envforge-lock.
+    child.kill('SIGKILL')
+    await new Promise<void>((resolveExit) => child.on('exit', () => resolveExit()))
+    assert.equal(existsSync(`${destImg}.envforge-lock`), true)
+
+    // New compression attempt recovers the stale lock and writes valid output.
+    const recoveryTask = new ImageCompressTask(info, baseSharpConfig('webp'), destImg, '')
+    assert.equal(await recoveryTask.run(), true, recoveryTask.errorMessage)
+    const meta = await sharp(destImg).metadata()
+    assert.equal(meta.format, 'webp')
+    assert.equal(existsSync(`${destImg}.envforge-lock`), false)
+
+    // User-created 0-byte sentinel must never be deleted.
+    assert.equal(existsSync(zeroByteSentinel), true)
+    assert.equal(readFileSync(zeroByteSentinel).length, 0)
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }
