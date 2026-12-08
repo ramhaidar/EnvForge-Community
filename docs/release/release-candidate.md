@@ -1,21 +1,23 @@
 # Release Candidate — EnvForge Community 4.21.1
 
-Built 2026-12-08 (twelfth build) from `master` with atomic image output protection
-(`O_EXCL` reservation, `toBuffer()` + exclusive temp file + `rename`, `COPYFILE_EXCL`
-backup before replacement, NTFS `dev`/`ino` hard-link alias detection), batch-wide
-collision protection, CI/release test-suite wiring, and all prior defect-closure
-remediations.
+Built 2026-12-08 (thirteenth build) from `master` with final Image Persistence
+Hardening (`<dest>.envforge-lock` `O_EXCL` per-destination lock + `ESRCH` PID-liveness
+stale lock recovery in both explicit overwrite and non-overwrite modes, `COPYFILE_EXCL`
+backup before replacement, streaming `pipeline.toFile` via exclusive sibling `.tmp` +
+atomic finalization, bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user
+sentinel preservation, NTFS `dev`/`ino` hard-link alias detection), batch-wide collision
+protection, CI/release test-suite wiring, and all prior defect-closure remediations.
 Not published, not tagged, and nothing was committed, amended, or pushed by this review.
 
 ## Artifacts
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,300,341 | `a64d154f1cdc11c126a79908dfb5f0f4ac6775ca852b54f6050a7bb96cdee85c` |
-| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,021,208 | `42e61a0f1af2afe63c75a45586f0c5e9684981f676519a24e79087d635cb452a` |
-| `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,482 | `bb157b47844f480e14463f775a4f000a53770dec604263ce0801b7cfad86b961` |
-| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `2d242a9616d15d8627561700417d1182261a9b0cb73d4ab23db3ac41eeae1d7c` |
-| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `37c5d63aff8026f45bfa9065ee7708d8ce6817efe6a8dcb214fe29ad4e146015` |
+| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,302,462 | `eaf11ce130807127f52feecc0431122a622ce380f22e56b4cebeea247354811a` |
+| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,023,335 | `6277af672dcfa4c7ef7c1e3bfc7ec45b27dd4c889a36277d8e1f11056961437f` |
+| `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,486 | `6cad8173f3f32da23ea961d5838feca828531d3b03bcf666cc29753559ec059c` |
+| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `df0d540f4f8423e971cc216a1ffb345c4dec76d83fecc29b1ba390b7ce932efb` |
+| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `6e03d55d1b6949cead39193cd8e8c493347e515f12e0575a332b9c094b1e731d` |
 
 The hashes above supersede every earlier pair in this document's history. Earlier
 values (`368c62a7…`/`b65db211…`, `00bb91f9…`/`90b08dcc…`, and the four pairs before
@@ -30,7 +32,7 @@ bytes, so its digest is a build fingerprint, not a stable identifier.
 
 Build command: `corepack yarn build:win:community` (helper `go` build + version sync check +
 electron-builder 26.16.1, Electron 39.8.10 + libvips source bundle assembly). The
-candidate is the twelfth full build; the community stage took 183 s and the command 190.75 s.
+candidate is the thirteenth full build; the community stage took 169 s and the command 176.33 s.
 
 **These artifacts are unsigned.** A checksum proves the file is the build listed here;
 it does not authenticate a publisher the way a code signature would. Do not describe
@@ -52,7 +54,7 @@ the checksums as a substitute for signing.
 | Portable isolation | two concurrent portable instances wrote only inside their own `EnvForge-Community-Data`; no `%APPDATA%` writes (`docs/release/portable-relocation.md`) |
 | Tray icon path | fixed from a non-existent `static/32x32.png` to the shipped community `32x32@1x.png` pair |
 | All-locale branding | 34 locales audited; every remaining `flyenv.com` link is labelled as upstream documentation |
-| Test aggregates (final run) | `test:community` 170/170 (including `image-compress-dialog-test.ts` 15/15 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
+| Test aggregates (final run) | `test:community` 173/173 (including `image-compress-dialog-test.ts` 18/18 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
 
 ## What each build changed
 
