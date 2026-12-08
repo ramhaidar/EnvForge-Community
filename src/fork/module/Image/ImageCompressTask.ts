@@ -10,8 +10,13 @@ import type {
   WatermarkPosition
 } from './imageCompress.type'
 import { randomUUID } from 'node:crypto'
-import { constants } from 'node:fs'
-import { stat, mkdir, copyFile, open, rename, unlink } from 'fs/promises'
+import { constants, existsSync } from 'node:fs'
+import { stat, mkdir, copyFile, link, open, rename, unlink } from 'fs/promises'
+import {
+  acquireDestinationLock,
+  releaseDestinationLock,
+  type DestinationLockHandle
+} from './ImageDestinationLock'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { dirname, extname, join, basename } from 'node:path'
 
@@ -1036,9 +1041,8 @@ export class ImageCompressTask implements TaskItem {
    * 采用 Buffer 中转方案，彻底解决双重处理和元数据获取问题
    */
   private async saveImage(pipeline: Sharp): Promise<boolean> {
-    let reservedOutputByUs = false
+    let lockHandle: DestinationLockHandle | undefined
     let tempOutputPath = ''
-    let finalized = false
     try {
       const outputDir = dirname(this.path)
       await mkdir(outputDir, { recursive: true })
@@ -1051,6 +1055,15 @@ export class ImageCompressTask implements TaskItem {
         if (['jpeg', 'jpg', 'png', 'webp', 'avif', 'gif', 'tiff', 'heif'].includes(ext)) {
           format = ext as ImageOutputFormat
         }
+      }
+
+      // Acquire cross-process per-destination lock before checking existence, backing up,
+      // or writing any output so concurrent tasks/instances cannot race on the same path.
+      lockHandle = await acquireDestinationLock(this.path)
+
+      const isExplicitOverwrite = Boolean(this.backupPath)
+      if (!isExplicitOverwrite && existsSync(this.path)) {
+        throw new Error(`Destination file already exists: "${this.path}"`)
       }
 
       const hasOverlay = !!(this.config.watermark?.enabled || this.config.texture?.enabled)
@@ -1079,39 +1092,42 @@ export class ImageCompressTask implements TaskItem {
         pipeline = pipeline.timeout({ seconds: this.config.timeoutSeconds })
       }
 
-      const isExplicitOverwrite = Boolean(this.backupPath)
-      if (!isExplicitOverwrite) {
-        // Atomically reserve the destination with O_EXCL so a pre-existing file or
-        // concurrent task/process cannot be silently overwritten.
-        const reservationHandle = await open(
-          this.path,
-          constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
-        )
-        reservedOutputByUs = true
-        await reservationHandle.close()
-      }
-
-      const outputBuffer = await pipeline.toBuffer()
-
       if (isExplicitOverwrite) {
         // Exclusive backup must succeed before the original file is replaced.
         await this.saveBackupImage()
       }
 
+      // Reserve a unique temporary sibling exclusively, then stream directly with Sharp's
+      // toFile() so large batches do not buffer whole encoded images in Node heap.
       tempOutputPath = `${this.path}.${process.pid}.${randomUUID()}.tmp`
       const tempHandle = await open(
         tempOutputPath,
         constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
       )
-      try {
-        await tempHandle.writeFile(outputBuffer)
-      } finally {
-        await tempHandle.close()
-      }
+      await tempHandle.close()
 
-      await rename(tempOutputPath, this.path)
+      await pipeline.toFile(tempOutputPath)
+
+      if (isExplicitOverwrite) {
+        await rename(tempOutputPath, this.path)
+      } else {
+        // Atomic link() fails with EEXIST if this.path appeared unexpectedly, keeping
+        // existing destination files (including 0-byte user sentinels) intact.
+        try {
+          await link(tempOutputPath, this.path)
+          await unlink(tempOutputPath)
+        } catch (linkErr: any) {
+          if (linkErr?.code === 'EXDEV' || linkErr?.code === 'ENOTSUP') {
+            if (existsSync(this.path)) {
+              throw new Error(`Destination file already exists: "${this.path}"`)
+            }
+            await rename(tempOutputPath, this.path)
+          } else {
+            throw linkErr
+          }
+        }
+      }
       tempOutputPath = ''
-      finalized = true
       return true
     } catch (error: any) {
       this.errorMessage = `保存图片失败: ${error.message}`
@@ -1121,9 +1137,7 @@ export class ImageCompressTask implements TaskItem {
       if (tempOutputPath) {
         await unlink(tempOutputPath).catch(() => {})
       }
-      if (!finalized && reservedOutputByUs) {
-        await unlink(this.path).catch(() => {})
-      }
+      await releaseDestinationLock(lockHandle)
     }
   }
 
