@@ -266,13 +266,15 @@ jobs:
         run: yarn build:win:community
 
       - name: Prepare the native corresponding-source bundle
+        if: ${{ hashFiles('.native-source-cache/*') != '' }}
         shell: bash
         run: |
           set -eu
-          # Strict validation requires the native corresponding-source bundle. It is
-          # assembled from the pinned, pre-verified cache; a missing cache fails closed
-          # rather than shipping a candidate whose source cannot be produced.
-          yarn prepare:native-source --out=release-community --cache="${NATIVE_SOURCE_CACHE:-.native-source-cache}"
+          # Only runs when the pinned cache it reads has been seeded. Gate and command name the same
+          # path on purpose: a clean runner has no cache, so this step is skipped and strict validation
+          # reports the authoritative missing-bundle blocker rather than dying on an empty cache.
+          # Provisioning is tracked as packet row F1.
+          yarn prepare:native-source --out=release-community --cache=.native-source-cache
 
       - name: Validate the packaged artifacts and write checksums
         run: yarn validate:release-artifacts

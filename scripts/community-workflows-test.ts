@@ -581,6 +581,26 @@ test('the native corresponding-source bundle is prepared before strict validatio
   )
 })
 
+test('the native-source prepare gate hashes the same cache path the command reads', () => {
+  const { doc } = load('community-release.yml')
+  const steps = doc.jobs.build.steps as Array<{ run?: string; if?: string }>
+  const prep = steps.find((s) => (s.run ?? '').includes('prepare:native-source'))
+  assert.ok(prep, 'the prepare step must exist')
+  const run = String(prep.run)
+  const cache = run.match(/--cache=([^\s"']+)/)?.[1]
+  assert.ok(cache, 'the prepare step must pass an explicit --cache')
+  const gate = String(prep.if ?? '')
+  assert.ok(
+    gate.includes(`hashFiles('${cache}/*')`),
+    `the gate must hash the cache the command reads (${cache})`
+  )
+  assert.ok(!gate.includes('NATIVE_SOURCE_CACHE'), 'the gate must not rely on an env override')
+  assert.ok(
+    !gate.includes('node_modules/.cache'),
+    'the gate must not hash a cache the command does not read'
+  )
+})
+
 test('the native corresponding-source bundle is checksummed and uploaded', () => {
   const { doc } = load('community-release.yml')
   const build = doc.jobs.build
