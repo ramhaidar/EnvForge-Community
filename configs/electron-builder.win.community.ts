@@ -43,6 +43,7 @@ const config: Configuration = {
   nsis: {
     ...productionConfig.nsis,
     artifactName,
+    include: 'build/installer.community.nsh',
     installerIcon: 'build/icons/envforge/envforge.ico',
     uninstallerIcon: 'build/icons/envforge/envforge.ico',
     installerHeaderIcon: 'build/icons/envforge/envforge.ico',
