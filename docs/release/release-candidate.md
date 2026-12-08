@@ -83,7 +83,7 @@ the checksums as a substitute for signing.
    error propagation from the five service callers.
 7. Eighth build: the site-store recovery message names the file the store actually writes
    (`host.recovery-*.json`) in all 34 locales.
-8. Ninth build (this candidate): the rollback path is the single `restoreHostList`
+8. Ninth build (historical — **not** this candidate): the rollback path is the single `restoreHostList`
    function with tests that fail when its guard is removed, and the version-preflight step
    declares `shell: bash` so it can pass on a pwsh runner.
 
@@ -103,9 +103,9 @@ the checksums as a substitute for signing.
 | K2 | libvips LGPL corresponding source, plugin licences, helper licence cascade | redistribution is not fully cleared |
 | K3 | no code signing | accepted by the owner for an unsigned first release; SmartScreen may warn; no verified-publisher claim is made |
 | G3 | upgrade over an existing installation executed and verified (`Upgrade exit: 0`, user data preserved); silent `QuietUninstallString` (`/S /currentuser`) verified (exit 0, no wizard) | resolved on host; clean-machine Sandbox/VM remains blocked (K4) |
-| G4 | per-service relocation and live-binary Redis start/PING/stop | Redis binary not installed on host; Redis port-collision UX unit-tested; other services NOT RUN |
-| G5 | GUI acceptance sweep on this build: Image Compression Add Image (single/multiple PNGs, compression output, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation; not executed: live plugin registry install/remove, live Redis binary | live plugin registry and Redis runtime not present on host |
-| G6 | neither workflow has run on a runner; the protected `release` environment does not exist (GitHub Free on private repos also lacks protected environment reviewers) | automation is statically verified (`actionlint` v1.7.12 + 28 workflow tests) |
+| G4 | per-service relocation and packaged-GUI live service start/PING/stop | the native Redis 7.4.0 binary **is** present and was exercised headlessly (module smoke `PING`/`PONG`, and a real port collision on ports 57254/62493 producing `[REDIS_PORT_COLLISION:PORT=<port>]`); packaged-GUI service lifecycle and relocation of the other services remain NOT RUN |
+| G5 | GUI acceptance sweep on this build: Image Compression Add Image (single/multiple PNGs, compression output, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation; not executed: live plugin registry install/remove, packaged-GUI Redis start/stop and collision modal | live plugin registry is not configured/published on this host; the Redis runtime **is** present and was tested headlessly, so only its packaged-GUI path is unexecuted |
+| G6 | neither workflow has run on a runner; the protected `release` environment does not exist (`gh api` returns `total_count: 0`, `…/environments/release` → 404 on 2026-12-08) | automation is statically verified (`actionlint` v1.7.12 locally; CI pins v1.7.7 + 28 workflow tests); dispatch and environment creation both await owner authorization |
 
 ## Release decision
 

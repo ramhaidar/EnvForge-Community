@@ -18,7 +18,7 @@ authorises none of them.
 | Area | Outcome |
 | --- | --- |
 | Baseline and audit | `docs/release/release-baseline.md`, `docs/release/release-readiness-audit.md` (A1–A17) |
-| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 66 rows — 52 PASS, 4 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
+| Acceptance matrix | `docs/release/release-acceptance-matrix.md` is the single authoritative status record: 68 rows — 53 PASS, 5 NOT RUN, 9 BLOCKED, 1 ACCEPTED, 0 FAIL. The legacy gate documents are pointers to it |
 | Security review | `docs/release/security-review.md` — six areas, a verdict per claim, three rows deliberately left NOT VERIFIED |
 | Branding | original vector identity, 16–512 raster ladder, 7-frame ICO, NSIS graphics, tray and About wiring; `docs/legal/branding-assets.md` |
 | Locale branding | all 34 shipped locales audited; `setup.windowsPrivilege.elevated` leak fixed across 30 locales; the 48 remaining `flyenv.com` links are labelled upstream documentation |
@@ -68,7 +68,7 @@ test was updated because its subject no longer exists (the deleted upstream work
 | ID | Blocking question | Why engineering cannot close it |
 | --- | --- | --- |
 | K1 | Is the project MIT or BSD-3-Clause? `LICENSE` and `package.json` disagree. | Only the copyright holder can settle a licence. The owner chose to leave this BLOCKED, and this review will not silently replace the upstream licence. |
-| K2 | Clear the remaining redistribution gaps. Libvips corresponding source (`libvips` 8.18.7 + `sharp-libvips` v1.3.4 + `build-win64-mxe` v8.18.7) is now assembled into `EnvForge-Community-libvips-8.18.7-source.tar.gz`, hashed, and validated; transitive statically linked libraries in `libvips-42.dll` (`versions.json`: 28 libraries including `libimagequant` and `libheif`) remain unresolved. Plugins are not redistributed in binary form. The Go helper still inherits K1. | Requires a licence decision (K1) or a grant this fork cannot give itself; owner approval cannot waive a third-party right. |
+| K2 | Clear the remaining redistribution gaps. Libvips corresponding source (`libvips` 8.18.7 + `sharp-libvips` v1.3.4 + `build-win64-mxe` v8.18.7) is now assembled into `EnvForge-Community-libvips-8.18.7-source.tar.gz`, hashed, and validated; transitive statically linked libraries in `libvips-42.dll` (`versions.json`: 28 components, `vips` included) remain unresolved. Plugins are not redistributed in binary form, but their **source is redistributed** by publishing the repository, and no `plugins/*` subtree carries a licence. The Go helper still inherits K1. | Requires a licence decision (K1) or a grant this fork cannot give itself; owner approval cannot waive a third-party right. |
 | K4 | Clean-machine install/upgrade/uninstall | No Windows Sandbox or VM available on this host. |
 | K5 | Official FlyEnv and EnvForge side by side | No legitimate FlyEnv installation available; a cracked binary is not an option. |
 | K6 | Trademark clearance for the "EnvForge" name | Needs a trademark search or legal opinion. |
@@ -80,9 +80,18 @@ Windows may show a SmartScreen prompt without overstating it.
 
 ## Not run — must not be read as passed
 
-- Per-service portable relocation and live-binary sweeps for Nginx, Apache, Caddy,
-  FrankenPHP, PHP, MySQL, MariaDB, PostgreSQL, MongoDB, and Redis (no `redis-server.exe`
-  or service binaries installed on this host; Redis port-collision UX is unit-tested).
+- Per-service portable relocation and packaged-GUI service start/stop for Nginx, Apache, Caddy,
+  FrankenPHP, PHP, MySQL, MariaDB, PostgreSQL, MongoDB. Do **not** read this as "no service binary
+  was exercised": the native Windows Redis 7.4.0 binary was exercised headlessly twice
+  (REDIS-01 `PING`/`PONG`/clean stop, and REDIS-02a a genuine port collision on ports 57254 and
+  62493 that produced `[REDIS_PORT_COLLISION:PORT=<port>]`, left no managed process, and left the
+  unrelated instance answering `PONG`). What was not exercised is any packaged-GUI service
+  lifecycle, and no Redis relocation was re-tested on this candidate — the Redis relocation result
+  in matrix row 4.6 is earlier evidence, not this session's. See
+  `docs/release/qualification/redis-qualification.md`.
+- The packaged Redis **collision modal**: presentation and the Open-Configuration recovery path are
+  unexecuted because no GUI-automation capability existed. The collision decision itself is no
+  longer unproven.
 - Live plugin registry install/remove (no live third-party registry configured/published).
 - Hostile-archive traversal, secret logging, a foreign update file.
 - Any GitHub Actions execution; the workflows were validated structurally (`actionlint`
@@ -90,8 +99,13 @@ Windows may show a SmartScreen prompt without overstating it.
   (note: GitHub Free on private repositories does not support protected environment
   required reviewers; public repositories support it).
 - All-locale UI switching (only `en` observed).
-- Reading a site list written by a build that shipped the removed key: it is preserved
-  but not loaded (`docs/release/known-issues.md` K13).
+- Reading a site list written by a build that shipped the removed key. Correction: this is
+  no longer "preserved but not loaded". Matrix row 3.3-b records a launched portable instance
+  that migrated a seeded legacy `host.json` to version 2 with both records and a valid
+  checksum, keeping one `host.recovery-*.json` copy; 3.3-c..3.3-e record the corruption,
+  schema-failure and rollback paths. What remains unsupported is **downgrade** to a build
+  that predates the v2 store (`docs/release/known-issues.md` K13), which is a different
+  limitation from migration.
 
 ## What would move the verdict to ready
 
@@ -100,8 +114,10 @@ Windows may show a SmartScreen prompt without overstating it.
    or offered with the release.
 3. Upgrade over an existing install executed on a machine that can be reset.
 4. Clean-machine installation executed in Windows Sandbox or a VM.
-5. The workflow dry run executed on a private remote, with the gated publish path proven
-   using a throwaway version.
+5. The workflow `validate` path executed on the public remote (no artifact upload), and the
+   protected-environment gate proven separately with required reviewers actually configured.
+   Do **not** create a throwaway version or tag to exercise `publish`; that writes a public
+   release artifact. See `docs/release/qualification/ci-qualification.md`.
 6. A first CHANGELOG-dated version tag, per `docs/release/versioning-policy.md`.
 
 Until then the artifacts remain a candidate: buildable, testable, and honest about what
