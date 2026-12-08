@@ -7,8 +7,8 @@ import { planBatchCompressionTasks } from './ImagePathSafety'
 import { TaskQueue, TaskQueueProgress } from '@shared/TaskQueue'
 import { ImageInfoFetchTask } from './ImageInfoFetchTask'
 import { ImageCompressTask } from './ImageCompressTask'
-import { cpus } from 'node:os'
 import type { SharpConfig } from './imageCompress.type'
+import { resolveImageTaskConcurrency } from './ImageDestinationLock'
 import type { SoftInstalled } from '@shared/app'
 import axios from 'axios'
 import {
@@ -68,7 +68,7 @@ class Image extends Base {
       on({
         allFile: all
       })
-      const taskQueue = new TaskQueue(cpus().length)
+      const taskQueue = new TaskQueue(resolveImageTaskConcurrency())
       taskQueue
         .progress((progress: TaskQueueProgress) => {
           on(progress)
@@ -171,7 +171,7 @@ class Image extends Base {
         reject(e)
         return
       }
-      const taskQueue = new TaskQueue(cpus().length)
+      const taskQueue = new TaskQueue(resolveImageTaskConcurrency())
       taskQueue
         .progress((progress: TaskQueueProgress) => {
           on(progress)
