@@ -35,7 +35,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 165/165, 55/55, exit 0 | run logs | PASS |
+| 3.1-a | All community/plugin/helper tests registered and run | `test:community`, `test:plugin-policy`, helper contract | 170/170, 55/55, exit 0 | run logs | PASS |
 | 3.1-b | Windows regression sweep | 27 commands | all exit 0 | `tmp/release/sweep-final.log` | PASS |
 | 3.1-c | Pre-existing failures classified | triage of four non-zero exits | 3 real defects fixed, 1 invocation misuse | audit A2–A4 | PASS |
 | 3.2 | Security posture review | 6 areas × claim/evidence table | every row carries a verdict; 3 rows remain NOT VERIFIED (hostile-archive fuzz, secret logging, foreign update file) | `docs/release/security-review.md` | PASS |
@@ -86,7 +86,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 7.1 | No upstream feeds, credentials, or identity in workflows | workflow inspection + structural test | inherited workflows deleted; no `xpf0000`, `phpstudy`, SignPath or `FlyEnv-Setup` | `.github/workflows/`, A7 | PASS |
-| 7.2 | Community CI workflow (structure) | `test:community-workflows` (28 tests, 165-test community total) | read-only, no secrets, notices verified, pinned actions, frozen-lockfile install, runs `test:community` and `test:community-release-artifacts` | `docs/release/workflow-dry-run.md` | PASS |
+| 7.2 | Community CI workflow (structure) | `test:community-workflows` (28 tests, 170-test community total) | read-only, no secrets, notices verified, pinned actions, frozen-lockfile install, runs `test:community` and `test:community-release-artifacts` | `docs/release/workflow-dry-run.md` | PASS |
 | 7.3 | Gated release workflow (structure) | same test suite | manual-only, `approval` job (`environment: release` + `required_reviewers`) gates `build` in `publish` mode before any public binary upload, `legal_clearance`, source-commit identity, artifact + source-bundle validation, remote-tag re-check before publication; no `owner_approval` input string | `docs/release/workflow-dry-run.md` | PASS |
 | 7.10 | Requested version must equal `package.json.version` | `scripts/release-version-preflight.mjs` wired as the first build step; structural test asserts it runs before `yarn install` | strict `X.Y.Z`, equality with `package.json`, malformed and missing inputs rejected, absolute path independent of cwd | `test:community-workflows` | PASS |
 | 7.11 | Upload admission fails closed | `scripts/release-upload-admission.mjs`; separate `visibility` step maps `gh api` output to private/public/unknown | unknown mode or uninterpretable visibility exits 1; binaries upload only for a private repo (`dry-run`), or for `publish` with protected-environment `approval` (`ENV_APPROVAL_GRANTED=true`) and `legal_clearance`; `validate` never uploads | `test:community-workflows`, `actionlint` | PASS |
@@ -105,7 +105,7 @@ is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
 | 8.1 | Versioning policy proposed, version unchanged | policy document | proposal written; `package.json` still 4.21.1 | `docs/release/versioning-policy.md` | PASS |
-| 8.2 | Release candidate built and hashed | eleventh full build, after batch-collision protection and CI test wiring | 174 s community stage, unsigned; hashes and sizes in `release-candidate.md` | `docs/release/release-candidate.md` | PASS |
+| 8.2 | Release candidate built and hashed | twelfth full build, after atomic image output protection (`O_EXCL`, exclusive temp+rename, `COPYFILE_EXCL`, NTFS hard-link detection) | 183 s community stage, unsigned; hashes and sizes in `release-candidate.md` | `docs/release/release-candidate.md` | PASS |
 | 8.3 | Artifact validation passes on the real build | `corepack yarn validate:release-artifacts` | `metadata verified for EnvForge-Community-Setup-4.21.1.exe, EnvForge-Community-Portable-4.21.1.exe` — including `FileVersion`, notices, replaceable libvips DLLs, `EnvForge-Community-libvips-8.18.7-source.tar.gz`, no updater files, `SHA256SUMS.txt` written | validator output | PASS |
 | 8.4 | No private key material in the built artifacts | grep of the asar and the unpacked tree | 0 hits | `docs/release/release-candidate.md` | PASS |
 | 8.5 | Independent review and verdict | review of every row against its evidence | verdict: BLOCKED — not release-ready | `docs/release/final-verdict.md` | PASS |
