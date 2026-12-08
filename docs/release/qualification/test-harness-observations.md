@@ -38,7 +38,13 @@ is not sufficient if `PATH` is inherited. Do not "fix" the scripts.
 
 ## VER-09 — `test:community` aggregate result depends on machine contention
 
-### Observation
+> **SUPERSEDED — read `ver-09-correction.md` first.** The four timing-dependent harness defects described
+> below were corrected test-only on 2026-12-08. The corrected file passes 25/25 isolated (bash and pwsh),
+> 10/10 concurrent runs, and 180/180 in the aggregate suite in both shells; the pristine `HEAD` file failed
+> 10/10 concurrent runs. Everything below is preserved as the historical observation that motivated the fix,
+> not as a current statement about the suite.
+
+### Observation (historical)
 
 `corepack yarn test:community` reported 179/179 in every aggregate run executed under Bash, but failed
 in every aggregate run executed under PowerShell, and in half the deliberately contended Bash runs.

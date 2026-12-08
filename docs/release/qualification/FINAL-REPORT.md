@@ -32,13 +32,15 @@ changed. Every change is documentation or evidence.
 ```
 b430b41d  (state at session start)
   ↓ another session / owner created 5 commits, docs-only
-14f35b4d  docs(release): refresh acceptance matrix, verdict and known issues   (HEAD now)
+14f35b4d  docs(release): refresh acceptance matrix, verdict and known issues
+  ↓ one further docs-only commit
+178c55c2  (HEAD now; remote master is identical)
 ```
 
 Files touched by those commits: 7 release documents, 12 new files under `docs/release/qualification/`,
-and `.pig/.gitignore` + `.pig/memories/MAIN.md`. The directory holds 14 files at handoff; the extra two
-(`test-harness-observations.md`, `FINAL-REPORT.md`) are untracked working-tree additions from this
-session. **No `src/`, `package.json`, `yarn.lock` or
+and `.pig/.gitignore` + `.pig/memories/MAIN.md`. The directory holds 15 files after this session's work;
+the three untracked additions (`test-harness-observations.md`, `FINAL-REPORT.md`, `ver-09-correction.md`)
+are working-tree files, not commits. **No `src/`, `package.json`, `yarn.lock` or
 packaging change.** Verified `git diff --name-only b430b41d..HEAD` and
 `git merge-base --is-ancestor ddb8ce18 HEAD` → still an ancestor.
 
@@ -125,36 +127,41 @@ that row stays NOT RUN.
 
 ## 4. Test-harness observations (not product defects)
 
-### 4.1 VER-09 — `test:community` is contention-sensitive
+### 4.1 VER-09 — contention harness defects, corrected
 
-| Run mode | Runs | Result |
+Status: **test harness defect, corrected** (was recorded as an open evidence gap). Four timing-dependent
+defects were corrected in `scripts/image-compress-dialog-test.ts` only; no application source, lock logic
+or lockfile changed. Full record: `docs/release/qualification/ver-09-correction.md`.
+
+Root causes, read from the implementation:
+
+- `beforePublishLock` is awaited *before* `link()` (lock lines 184-190), but the two hooks returned
+  `undefined`, so publication proceeded instantly and the pre-publication assertions passed only by racing
+  the parent's `SIGKILL`.
+- The overwrite race asserted `[0,2]` without synchronising the critical section, so `[0,0]` could mean
+  either no overlap or a lock that failed to exclude.
+- The stale-recovery racer round counted arrivals, not overlap; racers arriving after a release were
+  legitimate sequential winners.
+- The non-overwrite race treated a Windows `EPERM` sharing violation in `attachTempOutputToLock` as
+  plain failure.
+
+Evidence after correction:
+
+| Run mode | Invocations | Result |
 |---|---:|---|
-| Aggregate, Bash | 3 | 179/179 pass, every run |
-| Aggregate, PowerShell | 3 | 177/179, 178/179, 178/179 — exit 1, every run |
-| Image file isolated, Bash | 3 | 24/24 pass |
-| Image file isolated, PowerShell | 3 | 24/24 pass |
-| Two concurrent copies of the image file, Bash | 3 pairs | 3 of 6 failed |
+| Isolated file, bash | 3 | 25/25, exit 0 |
+| Isolated file, PowerShell | 3 | 25/25, exit 0 |
+| Two concurrent isolated copies | 10 | all 25/25, exit 0 |
+| `test:community`, bash | 3 | 180/180, exit 0 |
+| `test:community`, PowerShell | 3 | 180/180, exit 0 |
 
-All failures are the same assertion:
+A/B against the pristine `HEAD` file, 10× concurrently: **10/10 runs failed** (18 stale-recovery, 16
+overwrite, 2 non-overwrite failures). Barrier-removal mutation: **red**, `contender must fail … 0 !== 2`.
 
-```
-scripts/image-compress-dialog-test.ts:688
-  explicit overwrite concurrency across independent processes protects backup and final output
-  actual [0,0]  expected [0,2]
-```
+One residual observation stays open and is not a safety defect: under extreme contention a winner can
+abort on a Windows `EPERM` sharing violation while another process reads the same lock file. It fails safe
+(no overwrite, no residue) but loses liveness. Changing it requires a production-code decision.
 
-plus one intermittent failure at line 906 (lock file present after a pre-publish kill).
-
-Mechanism: the test spawns two `tsx` workers against one source file and asserts exactly one is refused
-by the destination lock. `[0,0]` means both succeeded, which happens if either (a) the workers never
-overlapped, or (b) the lock failed to exclude. **The test cannot distinguish these.** It aborts at 688
-before reaching 692 (`only the winning process may create a backup`), the assertion that would begin to
-discriminate. So this evidence does not prove a lock defect, and does not prove the lock is sound under
-contention either.
-
-No application, lock, test or script file was modified. A minimal test-only correction (a rendezvous
-barrier so overlap is guaranteed, and evaluating the backup assertion before the exit-code assertion) is
-proposed in `test-harness-observations.md` §VER-09 and requires owner approval.
 
 ### 4.2 VER-07 — GNU tar vs Windows tar
 
@@ -281,7 +288,7 @@ Pre-existing temp directories not created here were left alone.
 
 ## 10. Files
 
-**Added — `docs/release/qualification/` (13 documents)**
+**Added — `docs/release/qualification/` (14 documents)**
 
 `baseline-verification.md` · `k1-license-evidence.md` · `k2-native-component-evidence.md` ·
 `k2-distribution-evidence.md` · `k6-name-search.md` · `environment-qualification.md` ·
@@ -293,7 +300,13 @@ Pre-existing temp directories not created here were left alone.
 `workflow-dry-run.md` · `libvips-compliance.md` · `redistribution-report.md` · `release-candidate.md` ·
 `known-issues.md` · `final-verdict.md` · `release-acceptance-matrix.md`
 
-**Deleted:** `scripts/.tmp-redis-collision-probe.ts` (disposable, never part of the candidate).
+**Deleted:** `scripts/.tmp-redis-collision-probe.ts`, `scripts/.tmp-mutation-image-test.ts` and `scripts/.tmp-baseline-image-test.ts` — disposable probes, removed after use, never part of the candidate.
+
+**Added by the VER-09 correction:** `docs/release/qualification/ver-09-correction.md`.
+
+**Modified by the VER-09 correction:** `scripts/image-compress-dialog-test.ts` — test-only harness fix, the
+only non-documentation change in this session; `docs/release/qualification/test-harness-observations.md`
+(§VER-09 marked superseded).
 
 ---
 
