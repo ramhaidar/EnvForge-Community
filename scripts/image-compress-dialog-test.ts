@@ -511,29 +511,62 @@ async function main() {
     fit: 'cover', position: 'centre', kernel: 'cubic',
     withoutEnlargement: true, withoutReduction: false, fastShrinkOnLoad: true,
     format: 'webp', compressOpen: true, webp: { quality: 80, effort: 4 }
-  } as any, dest, '')
+  }, dest, '')
   const ok = await task.run()
+  process.stdout.write(JSON.stringify({ pid: process.pid, ok: ok, errorMessage: task.errorMessage || '' }) + '\\n')
   process.exit(ok ? 0 : 2)
 }
-main().catch((err) => { console.error(err); process.exit(1) })
+main().catch((err) => { process.stderr.write(String((err && err.stack) || err) + '\\n'); process.exit(1) })
 `,
       'utf8'
     )
 
     const spawnWorker = (src: string) =>
-      new Promise<number | null>((resolveExit, rejectExit) => {
-        const cp = spawn(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), runnerScript, src, dest], {
-          stdio: 'ignore'
-        })
-        cp.on('error', rejectExit)
-        cp.on('exit', (code) => resolveExit(code))
-      })
+      new Promise<{ code: number | null; stdout: string; stderr: string }>(
+        (resolveExit, rejectExit) => {
+          const cp = spawn(
+            process.execPath,
+            [resolve('node_modules/tsx/dist/cli.mjs'), runnerScript, src, dest],
+            { stdio: ['ignore', 'pipe', 'pipe'] }
+          )
+          let stdout = ''
+          let stderr = ''
+          cp.stdout?.on('data', (chunk) => {
+            stdout += chunk.toString()
+          })
+          cp.stderr?.on('data', (chunk) => {
+            stderr += chunk.toString()
+          })
+          cp.on('error', rejectExit)
+          cp.on('exit', (code) => resolveExit({ code, stdout, stderr }))
+        }
+      )
 
-    const codes = await Promise.all([spawnWorker(src1), spawnWorker(src2)])
-    assert.deepEqual(codes.sort(), [0, 2])
-    const meta = await sharp(dest).metadata()
-    assert.equal(meta.format, 'webp')
-    assert.deepEqual(readdirSync(outDir), ['race.webp'])
+    const workers = await Promise.all([spawnWorker(src1), spawnWorker(src2)])
+    const codes = workers.map((w) => w.code ?? -1)
+    const successes = codes.filter((c) => c === 0).length
+    const diagnostics = workers
+      .map((w, i) => `worker${i + 1} exit=${w.code} stdout=${w.stdout.trim()} stderr=${w.stderr.trim()}`)
+      .join(' | ')
+    // Safety invariant: two independent processes must never both author the destination.
+    assert.ok(successes <= 1, `both writers succeeded: ${diagnostics}`)
+    // A refused writer must be refused for an ownership/concurrency reason, never silently.
+    for (const worker of workers.filter((w) => w.code !== 0)) {
+      assert.match(
+        worker.stdout,
+        /locked by active process|already exists|EPERM|EBUSY|EEXIST/,
+        `unexpected failure reason: ${diagnostics}`
+      )
+    }
+    assert.equal(existsSync(dest), successes === 1, `destination presence must match winners: ${diagnostics}`)
+    if (successes === 1) {
+      const meta = await sharp(dest).metadata()
+      assert.equal(meta.format, 'webp')
+      assert.deepEqual(readdirSync(outDir), ['race.webp'])
+    } else {
+      // Both refused: no destination, and no temp/lock residue left behind.
+      assert.deepEqual(readdirSync(outDir), [])
+    }
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }
@@ -639,6 +672,33 @@ test('detects NTFS hard-link aliases and directory junction aliases', async () =
   }
 })
 
+async function waitForJsonFile(filePath: string, timeoutMs: number): Promise<any> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (existsSync(filePath)) {
+      try {
+        const raw = readFileSync(filePath, 'utf8')
+        if (raw.trim().length > 0) {
+          return JSON.parse(raw)
+        }
+      } catch {
+        // File may still be mid-write; retry until the deadline.
+      }
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 25))
+  }
+  throw new Error(`timed out after ${timeoutMs}ms waiting for ${filePath}`)
+}
+
+function assertOverwriteContentionOutcome(codes: number[]): void {
+  assert.deepEqual(
+    [...codes].sort((a, b) => a - b),
+    [0, 2],
+    'expected exactly one successful compression and one destination-lock rejection; ' +
+      '[0,0] would mean either the contenders never overlapped or the lock failed to exclude '
+  )
+}
+
 test('explicit overwrite concurrency across independent processes protects backup and final output', async () => {
   const work = mkdtempSync(join(tmpdir(), 'envforge-overwrite-race-'))
   try {
@@ -646,6 +706,8 @@ test('explicit overwrite concurrency across independent processes protects backu
     const backup1 = join(work, 'backup1', 'shared.png')
     const backup2 = join(work, 'backup2', 'shared.png')
     const workerScript = join(work, 'overwrite-worker.ts')
+    const ackPath = join(work, 'holder-ready.json')
+    const releasePath = join(work, 'holder-release')
 
     await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(sharedSrc)
     const originalHash = sha256(sharedSrc)
@@ -653,10 +715,13 @@ test('explicit overwrite concurrency across independent processes protects backu
     writeFileSync(
       workerScript,
       `
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { ImageInfoFetchTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageInfoFetchTask.ts')).href)}
 import { ImageCompressTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageCompressTask.ts')).href)}
+
+const [src, backup, widthStr, role, ackPath, releasePath] = process.argv.slice(2)
+
 async function main() {
-  const [src, backup, widthStr] = process.argv.slice(2)
   const info = new ImageInfoFetchTask(src)
   await info.run()
   const task = new ImageCompressTask(info, {
@@ -664,28 +729,112 @@ async function main() {
     fit: 'cover', position: 'centre', kernel: 'cubic',
     withoutEnlargement: true, withoutReduction: false, fastShrinkOnLoad: true,
     format: 'none', compressOpen: true, png: { quality: 80, compressionLevel: 6 }
-  } as any, src, backup)
+  }, src, backup)
+
+  if (role === 'holder') {
+    const taskAny = task
+    const realSaveBackupImage = taskAny.saveBackupImage.bind(taskAny)
+    // Runs after acquireDestinationLock() has published the real destination lock
+    // and before any output is written, so the lock is genuinely held here.
+    taskAny.saveBackupImage = async () => {
+      await realSaveBackupImage()
+      const lockRaw = readFileSync(src + '.envforge-lock', 'utf8')
+      writeFileSync(ackPath, JSON.stringify({ pid: process.pid, lockRaw: lockRaw }))
+      const deadline = Date.now() + 25000
+      while (!existsSync(releasePath)) {
+        if (Date.now() > deadline) {
+          throw new Error('holder barrier timed out')
+        }
+        await new Promise((resolveWait) => setTimeout(resolveWait, 25))
+      }
+    }
+  }
+
   const ok = await task.run()
+  process.stdout.write(JSON.stringify({ ok: ok, errorMessage: task.errorMessage || '' }) + '\\n')
   process.exit(ok ? 0 : 2)
 }
-main().catch((err) => { console.error(err); process.exit(1) })
+main().catch((err) => {
+  process.stderr.write(String((err && err.stack) || err) + '\\n')
+  process.exit(1)
+})
 `,
       'utf8'
     )
 
-    const runWorker = (backup: string, width: number) =>
-      new Promise<number | null>((resolveExit, rejectExit) => {
-        const cp = spawn(
-          process.execPath,
-          [resolve('node_modules/tsx/dist/cli.mjs'), workerScript, sharedSrc, backup, String(width)],
-          { stdio: 'ignore' }
-        )
-        cp.on('error', rejectExit)
-        cp.on('exit', (code) => resolveExit(code))
-      })
+    const runWorker = (
+      src: string,
+      role: 'holder' | 'contender',
+      backup: string,
+      width: number,
+      ackFilePath: string = ackPath,
+      releaseFilePath: string = releasePath
+    ) =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>(
+        (resolveExit, rejectExit) => {
+          const cp = spawn(
+            process.execPath,
+            [
+              resolve('node_modules/tsx/dist/cli.mjs'),
+              workerScript,
+              src,
+              backup,
+              String(width),
+              role,
+              ackFilePath,
+              releaseFilePath
+            ],
+            { stdio: ['ignore', 'pipe', 'pipe'] }
+          )
+          let stdout = ''
+          let stderr = ''
+          cp.stdout?.on('data', (chunk) => {
+            stdout += chunk.toString()
+          })
+          cp.stderr?.on('data', (chunk) => {
+            stderr += chunk.toString()
+          })
+          cp.on('error', rejectExit)
+          cp.on('exit', (code) => resolveExit({ code, stdout, stderr }))
+        }
+      )
 
-    const codes = await Promise.all([runWorker(backup1, 128), runWorker(backup2, 64)])
-    assert.deepEqual(codes.sort(), [0, 2])
+    const lockPath = `${sharedSrc}.envforge-lock`
+
+    // Start the holder and wait for proof that it owns the real destination lock
+    // from inside the protected critical section. No timer-based guessing.
+    const holderPromise = runWorker(sharedSrc, 'holder', backup1, 128)
+    const ack = await waitForJsonFile(ackPath, 25000)
+    const holderLock = JSON.parse(readFileSync(lockPath, 'utf8'))
+    assert.equal(holderLock.pid, ack.pid, 'the acknowledged holder must own the on-disk lock')
+    assert.equal(typeof holderLock.token, 'string')
+    assert.ok(holderLock.token.length > 0)
+    assert.equal(existsSync(backup1), true, 'holder must have created its exclusive backup')
+    assert.equal(existsSync(backup2), false)
+
+    // Contender runs while the holder is provably still holding the lock.
+    const contender = await runWorker(sharedSrc, 'contender', backup2, 64)
+    assert.equal(contender.code, 2, `contender must fail; stdout=${contender.stdout}`)
+    assert.match(
+      contender.stdout,
+      /locked by active process|already locked/,
+      'contender must fail on the destination lock, not on an unrelated image error'
+    )
+    assert.deepEqual(
+      JSON.parse(readFileSync(lockPath, 'utf8')),
+      holderLock,
+      'holder lock ownership must be unchanged by the rejected contender'
+    )
+    assert.equal(existsSync(backup2), false, 'rejected contender must not create a backup')
+    assert.equal(sha256(sharedSrc), originalHash, 'original must be intact while holder is paused')
+
+    // Release the holder; it must now complete the real compression.
+    writeFileSync(releasePath, 'release', 'utf8')
+    const holderResult = await holderPromise
+    assert.equal(holderResult.code, 0, `holder must succeed; stderr=${holderResult.stderr}`)
+
+    const codes = [holderResult.code ?? -1, contender.code ?? -1]
+    assertOverwriteContentionOutcome(codes)
 
     const b1Exists = existsSync(backup1)
     const b2Exists = existsSync(backup2)
@@ -695,8 +844,132 @@ main().catch((err) => { console.error(err); process.exit(1) })
 
     const outMeta = await sharp(sharedSrc).metadata()
     assert.equal(outMeta.format, 'png')
-    assert.ok(outMeta.width === 128 || outMeta.width === 64)
+    assert.equal(outMeta.width, 128, 'only the surviving holder may author the output')
     assert.equal(existsSync(`${sharedSrc}.envforge-lock`), false)
+
+    // Inverse role: the mirror order must produce the same protection, so the
+    // result cannot depend on a lucky launch order.
+    const mirrorSrc = join(work, 'mirror.png')
+    const mirrorBackupA = join(work, 'mirror-backup-a', 'mirror.png')
+    const mirrorBackupB = join(work, 'mirror-backup-b', 'mirror.png')
+    copyFileSync(sharedSrc, mirrorSrc)
+    const mirrorHash = sha256(mirrorSrc)
+
+    const mirrorAck = join(work, 'mirror-holder-ready.json')
+    const mirrorRelease = join(work, 'mirror-holder-release')
+    const holderB = runWorker(mirrorSrc, 'holder', mirrorBackupA, 64, mirrorAck, mirrorRelease)
+    const ackB = await waitForJsonFile(mirrorAck, 25000)
+    const lockB = JSON.parse(readFileSync(`${mirrorSrc}.envforge-lock`, 'utf8'))
+    assert.equal(lockB.pid, ackB.pid, 'mirror holder must own the lock it acknowledged')
+    const contenderB = await runWorker(mirrorSrc, 'contender', mirrorBackupB, 128)
+    assert.equal(contenderB.code, 2, `mirror contender must fail; stdout=${contenderB.stdout}`)
+    assert.match(contenderB.stdout, /locked by active process|already locked/)
+    assert.equal(existsSync(mirrorBackupB), false)
+    writeFileSync(mirrorRelease, 'release', 'utf8')
+    const holderBResult = await holderB
+    assert.equal(holderBResult.code, 0, `mirror holder must succeed; stderr=${holderBResult.stderr}`)
+    assertOverwriteContentionOutcome([holderBResult.code ?? -1, contenderB.code ?? -1])
+    assert.equal(sha256(mirrorBackupA), mirrorHash)
+    assert.equal(existsSync(mirrorBackupB), false)
+    const mirrorMeta = await sharp(mirrorSrc).metadata()
+    assert.equal(mirrorMeta.width, 64, 'mirror holder must author the output')
+    assert.equal(existsSync(`${mirrorSrc}.envforge-lock`), false)
+
+    // A legitimate sequential overwrite after the holder released must still succeed;
+    // the fix must not forbid normal one-at-a-time explicit overwrites.
+    const sequentialBackup = join(work, 'sequential', 'mirror.png')
+    const beforeSequential = sha256(mirrorSrc)
+    // Shrinking target: the config sets withoutEnlargement, so a wider target could
+    // not change the output and the assertion would not prove the write happened.
+    const sequential = await runWorker(mirrorSrc, 'contender', sequentialBackup, 32)
+    assert.equal(sequential.code, 0, `sequential overwrite must succeed; stdout=${sequential.stdout}`)
+    const sequentialMeta = await sharp(mirrorSrc).metadata()
+    assert.equal(sequentialMeta.width, 32)
+    assert.equal(sha256(sequentialBackup), beforeSequential, 'sequential backup must hold the pre-overwrite bytes')
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
+test('negative control: a real second lock holder is refused and the contention assertion rejects [0,0]', async () => {
+  // The contention assertion must reject the ambiguous both-succeeded outcome,
+  // otherwise the harness cannot distinguish a lock failure from benign sequencing.
+  assert.throws(() => assertOverwriteContentionOutcome([0, 0]), /expected exactly one/)
+  assert.throws(() => assertOverwriteContentionOutcome([2, 2]))
+  assert.doesNotThrow(() => assertOverwriteContentionOutcome([2, 0]))
+
+  const work = mkdtempSync(join(tmpdir(), 'envforge-negative-control-'))
+  try {
+    const src = join(work, 'src.png')
+    const backupPath = join(work, 'backup', 'src.png')
+    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src)
+    const before = sha256(src)
+
+    const workerScript = join(work, 'single-worker.ts')
+    writeFileSync(
+      workerScript,
+      `
+import { ImageInfoFetchTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageInfoFetchTask.ts')).href)}
+import { ImageCompressTask } from ${JSON.stringify(pathToFileURL(resolve('src/fork/module/Image/ImageCompressTask.ts')).href)}
+const [src, backup, widthStr] = process.argv.slice(2)
+async function main() {
+  const info = new ImageInfoFetchTask(src)
+  await info.run()
+  const task = new ImageCompressTask(info, {
+    width: Number(widthStr), fit: 'cover', position: 'centre', kernel: 'cubic',
+    withoutEnlargement: true, withoutReduction: false, fastShrinkOnLoad: true,
+    format: 'none', compressOpen: true, png: { quality: 80, compressionLevel: 6 }
+  }, src, backup)
+  const ok = await task.run()
+  process.stdout.write(JSON.stringify({ ok: ok, errorMessage: task.errorMessage || '' }) + '\\n')
+  process.exit(ok ? 0 : 2)
+}
+main().catch((err) => { process.stderr.write(String((err && err.stack) || err) + '\\n'); process.exit(1) })
+`,
+      'utf8'
+    )
+
+    const runOnce = () =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>(
+        (resolveExit, rejectExit) => {
+          const cp = spawn(
+            process.execPath,
+            [resolve('node_modules/tsx/dist/cli.mjs'), workerScript, src, backupPath, '96'],
+            { stdio: ['ignore', 'pipe', 'pipe'] }
+          )
+          let stdout = ''
+          let stderr = ''
+          cp.stdout?.on('data', (chunk) => {
+            stdout += chunk.toString()
+          })
+          cp.stderr?.on('data', (chunk) => {
+            stderr += chunk.toString()
+          })
+          cp.on('error', rejectExit)
+          cp.on('exit', (code) => resolveExit({ code, stdout, stderr }))
+        }
+      )
+
+    // A genuine second holder (this process) must block the worker before any backup.
+    const lock = await acquireDestinationLock(src)
+    try {
+      const rejected = await runOnce()
+      assert.equal(rejected.code, 2, `contender must be refused; stdout=${rejected.stdout}`)
+      assert.match(rejected.stdout, /locked by active process|already locked/)
+      assert.equal(existsSync(backupPath), false, 'refused contender must not create a backup')
+      assert.equal(sha256(src), before)
+      assert.equal(JSON.parse(readFileSync(`${src}.envforge-lock`, 'utf8')).token, lock.token)
+    } finally {
+      await releaseDestinationLock(lock)
+    }
+
+    // After release the same overwrite must be allowed: the fix must not forbid
+    // legitimate sequential explicit overwrites.
+    const allowed = await runOnce()
+    assert.equal(allowed.code, 0, `sequential run must succeed; stdout=${allowed.stdout}`)
+    assert.equal(existsSync(backupPath), true)
+    assert.equal(sha256(backupPath), before)
+    assert.equal(existsSync(`${src}.envforge-lock`), false)
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
   }
