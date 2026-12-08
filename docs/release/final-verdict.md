@@ -28,23 +28,23 @@ authorises none of them.
 | Portable behaviour | two concurrent portable instances isolated; scrubbed-environment launch passed; `docs/release/portable-relocation.md`, `docs/release/isolation-proxy-report.md` |
 | Persistence | `docs/release/upgrade-persistence-report.md` — path matrix, store separation, and NSIS upgrade + silent `QuietUninstallString` (`/S /currentuser`) verified |
 | Packaged GUI | `docs/release/gui-acceptance-report.md` — launch, branding, onboarding, Image Compression Add Image (single/multiple PNGs, compression, cancel), site migration, About, Auto Update, feedback export |
-| Release candidate | rebuilt fourteen times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
+| Release candidate | rebuilt fifteen times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
 | Security remediation | embedded RSA key pair removed from the site-list store; unused `node-rsa` excluded from the package; upstream feedback submission disabled and replaced by a local export |
 
 ## Verification actually run at the end of this review
 
 | Command | Result |
 | --- | --- |
-| `yarn test:community` | 176 tests, 176 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
+| `yarn test:community` | 179 tests, 179 pass, 0 fail (includes `image-compress-dialog-test.ts` and `redis-port-collision-test.ts`) |
 | `yarn test:plugin-policy` | 55 tests, 55 pass, 0 fail |
 | `yarn test:community-workflows` | 28 tests, 28 pass, 0 fail |
 | `yarn test:community-release-artifacts` | 17 tests, 17 pass, 0 fail |
 | `tsx --test scripts/community-host-store-test.ts` | 27 tests, 27 pass, 0 fail |
 | `yarn test:community-feedback` | 7 tests, 7 pass, 0 fail |
 | `test:redis-process-ownership`, `test:redis-config-relocation`, `redis-port-collision-test` | 2, 5, and 4 tests, all pass |
-| `image-compress-dialog-test` | 21 tests, 21 pass, 0 fail (dialog ownership, batch collision protection, atomic `<dest>.envforge-lock` publication + explicit overwrite cross-process protection, fail-closed non-overwrite `link()` finalization, lock-associated crash orphan cleanup, streaming `pipeline.toFile` + bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user sentinel preservation, NTFS hard-link & junction detection) |
+| `image-compress-dialog-test` | 24 tests, 24 pass, 0 fail (dialog ownership, batch collision protection, serialized `.recovering` stale-lock recovery, `lstat` `dev`/`ino` temp-output ownership verification + v1 conservative recovery, verified dead-owner `.envforge-lock.tmp.*` residue cleanup, fail-closed non-overwrite `link()` finalization, streaming `pipeline.toFile` for standard compression while watermark/texture paths use `toBuffer()` intermediates, bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user sentinel preservation, NTFS hard-link & junction detection) |
 | `actionlint` v1.7.12 over both workflows | 0 errors |
-| `corepack yarn build:win:community` | exit 0, 176.52 s (169 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
+| `corepack yarn build:win:community` | exit 0, 179.09 s (171 s community stage), unsigned; no `app-update.yml`; notices in `resources/legal/`; libvips source bundle assembled |
 | `corepack yarn validate:release-artifacts` | pass — names, notices, metadata including `FileVersion`, replaceable libvips DLLs, libvips source bundle, no updater config, no key material, `SHA256SUMS.txt` written |
 | Packaged UI (portable and installed) | portable Image Compression Add Image (single/multiple PNGs, colliding basenames + existing destination sentinel protection, unchanged originals, cancel), Feedback export to Downloads, Settings/About/Plugin Market, representative module navigation, NSIS silent install/upgrade/silent `QuietUninstallString` (`/S /currentuser`) |
 
