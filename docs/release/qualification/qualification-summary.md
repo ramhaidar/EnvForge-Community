@@ -168,7 +168,8 @@ Modified:
 
 ## Independent review findings addressed
 
-A verifier review of this packet reported five issues. Each was checked against the files first:
+A verifier review of this packet reported six issues across two passes. Each was checked against the
+files first:
 
 | # | Finding | Verdict | Action |
 |---|---|---|---|
@@ -177,11 +178,17 @@ A verifier review of this packet reported five issues. Each was checked against 
 | 3 | The native collision test was executable headlessly and had been skipped; the blocker was misattributed to GUI | **CONFIRMED — the most consequential finding** | Verified in code that `detectRedisPortCollision` runs inside `buildStartFailureError`, reachable from `startService`. Wrote a disposable probe, ran it twice, and recorded REDIS-02a as PASS. The inaccurate "everything except clicking" claim in `redis-qualification.md` is retracted in place |
 | 4 | `final-verdict.md` said "No service binaries were exercised" while the next sentence said the opposite | **CONFIRMED** | Rewritten; the Redis relocation result is now attributed to matrix row 4.6 as earlier evidence, not this session's |
 | 5 | Matrix row 5.7 still named `libimagequant` as a BLOCKED library and said "28-library" | **CONFIRMED** | 5.7 rewritten: `libimagequant` explicitly marked not-an-open-item, `libheif` plus the missing LGPL-3.0/MPL-1.1 notices and missing component source named, "28 recorded components (libvips included)" |
+| 6 | Second verifier pass: `redistribution-report.md` and `known-issues.md` K2 still listed `libimagequant` as an unresolved obligation, contradicting `libvips-compliance.md`, matrix 5.7 and `k2-native-component-evidence.md` | **CONFIRMED** | Both rewritten to name only `libheif` (LGPL-3.0-or-later, HEVC backends disabled), the missing `LGPL-3.0.txt` / `MPL-1.1.txt` / `sharp-libvips` notices and the missing LGPL-linked corresponding source; `libimagequant` 2.4.1 marked BSD-2-Clause and not an open obligation |
 
-No finding was rejected as hallucinated; all five corresponded to real text in the workspace. Findings
-1, 2, 4 and 5 were documentation inconsistencies introduced by reconciling only part of a file.
+No finding was rejected as hallucinated; all six corresponded to real text in the workspace. Findings
+1, 2, 4, 5 and 6 were documentation inconsistencies introduced by reconciling only part of a file.
 Finding 3 was a genuine testing gap: the collision decision is fork-level and was always reachable
 without a GUI.
+
+Two further defects were found by self-audit and are **not** verifier findings: the `VM-*` / `COEX-*`
+gate had no executable procedure (`clean-machine-plan.md` added), and `test:community` had been
+recorded as unconditionally green when it is contention-sensitive (`test-harness-observations.md`
+§VER-09, `qualification-summary.md` VER-09 row).
 
 ## Suppressions added
 
