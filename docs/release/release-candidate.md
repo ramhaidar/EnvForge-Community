@@ -1,23 +1,25 @@
 # Release Candidate — EnvForge Community 4.21.1
 
-Built 2026-12-08 (thirteenth build) from `master` with final Image Persistence
-Hardening (`<dest>.envforge-lock` `O_EXCL` per-destination lock + `ESRCH` PID-liveness
-stale lock recovery in both explicit overwrite and non-overwrite modes, `COPYFILE_EXCL`
-backup before replacement, streaming `pipeline.toFile` via exclusive sibling `.tmp` +
-atomic finalization, bounded concurrency `max(1, min(4, cpus().length))`, 0-byte user
-sentinel preservation, NTFS `dev`/`ino` hard-link alias detection), batch-wide collision
-protection, CI/release test-suite wiring, and all prior defect-closure remediations.
+Built 2026-12-08 (fourteenth build) from `master` with final atomic persistence
+corrections (atomic `<dest>.envforge-lock` publication via synced temp file +
+replace-safe `link()`, fail-closed non-overwrite finalization with no check-then-rename
+fallback, lock-associated crash orphan cleanup for dead-owner `.tmp` files, explicit
+overwrite concurrency protection, `COPYFILE_EXCL` backup before replacement, streaming
+`pipeline.toFile` via exclusive sibling `.tmp`, bounded concurrency
+`max(1, min(4, cpus().length))`, 0-byte user sentinel preservation, NTFS `dev`/`ino`
+hard-link alias detection), batch-wide collision protection, CI/release test-suite
+wiring, and all prior defect-closure remediations.
 Not published, not tagged, and nothing was committed, amended, or pushed by this review.
 
 ## Artifacts
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,302,462 | `eaf11ce130807127f52feecc0431122a622ce380f22e56b4cebeea247354811a` |
-| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,023,335 | `6277af672dcfa4c7ef7c1e3bfc7ec45b27dd4c889a36277d8e1f11056961437f` |
-| `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,486 | `6cad8173f3f32da23ea961d5838feca828531d3b03bcf666cc29753559ec059c` |
-| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `df0d540f4f8423e971cc216a1ffb345c4dec76d83fecc29b1ba390b7ce932efb` |
-| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `6e03d55d1b6949cead39193cd8e8c493347e515f12e0575a332b9c094b1e731d` |
+| `release-community/EnvForge-Community-Setup-4.21.1.exe` | 155,303,316 | `cf4069f577b02773689f157c9c2b79c2039574c5594a453174021fad5c78866f` |
+| `release-community/EnvForge-Community-Portable-4.21.1.exe` | 155,024,182 | `d64c95a2e6a12e1ab202959fbab3d97dd5ee716b2e69edff9d033f69ad1f2d5a` |
+| `release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,486 | `8bc21a45618ba70e1ae682ac378540f35d2b1116fa61693136f81f671511dc42` |
+| `release-community/win-unpacked/EnvForge.exe` | 210,896,896 | `f00ed4b23c2aad1853220746ed97c9bebc0ad40b1c11a72570fc22209f2c04fd` |
+| `src/helper-go/dist/flyenv-helper-windows-amd64-v1.exe` | 4,242,944 | `a796abb93759716dcc9763ae27fbac9ab714a677d22992bf9a4a33a974456ace` |
 
 The hashes above supersede every earlier pair in this document's history. Earlier
 values (`368c62a7…`/`b65db211…`, `00bb91f9…`/`90b08dcc…`, and the four pairs before
@@ -32,7 +34,7 @@ bytes, so its digest is a build fingerprint, not a stable identifier.
 
 Build command: `corepack yarn build:win:community` (helper `go` build + version sync check +
 electron-builder 26.16.1, Electron 39.8.10 + libvips source bundle assembly). The
-candidate is the thirteenth full build; the community stage took 169 s and the command 176.33 s.
+candidate is the fourteenth full build; the community stage took 169 s and the command 176.52 s.
 
 **These artifacts are unsigned.** A checksum proves the file is the build listed here;
 it does not authenticate a publisher the way a code signature would. Do not describe
@@ -54,7 +56,7 @@ the checksums as a substitute for signing.
 | Portable isolation | two concurrent portable instances wrote only inside their own `EnvForge-Community-Data`; no `%APPDATA%` writes (`docs/release/portable-relocation.md`) |
 | Tray icon path | fixed from a non-existent `static/32x32.png` to the shipped community `32x32@1x.png` pair |
 | All-locale branding | 34 locales audited; every remaining `flyenv.com` link is labelled as upstream documentation |
-| Test aggregates (final run) | `test:community` 173/173 (including `image-compress-dialog-test.ts` 18/18 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
+| Test aggregates (final run) | `test:community` 176/176 (including `image-compress-dialog-test.ts` 21/21 and `redis-port-collision-test.ts` 4/4), `test:plugin-policy` 55/55, `test:community-workflows` 28/28, `test:community-release-artifacts` 17/17, host-store 27/27, feedback 7/7, redis ownership 2/2, redis relocation 5/5 — every command exited 0 |
 
 ## What each build changed
 
