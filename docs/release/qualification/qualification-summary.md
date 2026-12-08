@@ -62,13 +62,14 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 | ID | Candidate hash / revision | Environment | Command or steps | Result | Evidence |
 |---|---|---|---|---|---|
 | VER-01 | all five artifacts | this host, non-admin | `Get-FileHash` over the five frozen files | **PASS** — 5/5 match | this file |
-| VER-02 | `b430b41d` | pwsh | `corepack yarn test:community` | **PASS** 179/179, exit 0 | run output |
+| VER-02 | `b430b41d` | bash and pwsh | `corepack yarn test:community` | **PASS 179/179, exit 0** in Bash (3/3 runs) — **but the aggregate is contention-sensitive; see VER-09** | run output + `test-harness-observations.md` |
 | VER-03 | `b430b41d` | pwsh | `corepack yarn test:plugin-policy` | **PASS** 55/55, exit 0 | run output |
 | VER-04 | `b430b41d` | pwsh | `corepack yarn test:community-workflows` | **PASS** 28/28, exit 0 (includes the matrix/verdict totals test) | run output |
 | VER-05 | `b430b41d` | pwsh | `corepack yarn test:community-release-artifacts` | **PASS** 17/17, exit 0 | run output |
 | VER-06 | frozen artifacts | pwsh | `corepack yarn validate:release-artifacts` | **PASS**, exit 0; `SHA256SUMS.txt` rewritten byte-identically | run output |
 | VER-07 | `b430b41d` | bash | `corepack yarn test:community-release-artifacts` and `validate:release-artifacts` | **HARNESS FAILURE, not an app defect** — `tar (child): Cannot connect to D: resolve failed`; GNU tar in the bash environment parses `D:\…` as a remote `host:path`. Both pass under pwsh | run output |
 | VER-08 | `b430b41d` | bash/pwsh | `git diff --check`, `git diff --exit-code -- yarn.lock`, `git diff --cached --exit-code -- yarn.lock` | **PASS** — all exit 0 | git output |
+| VER-09 | `b430b41d` | bash + pwsh, 9 runs | `yarn test:community` aggregate vs isolated `tsx --test scripts/image-compress-dialog-test.ts`, plus deliberate 2-way contention | **OBSERVATION, not a product failure** — Bash aggregate 179/179 (3/3); pwsh aggregate 177–178/179 (3/3); isolated file 24/24 in both shells (3/3 each); contested Bash 3/6 fail. All failures are the same timing-sensitive assertion at `image-compress-dialog-test.ts:688`, which cannot distinguish non-overlap from real lock failure | `test-harness-observations.md` §VER-09 |
 | REDIS-01 | `b430b41d` | bash, disposable temp root | `ENVFORGE_REDIS_BIN=…\redis-server.exe corepack yarn tsx scripts/redis-module-live-smoke.ts` | **PASS** — `{"ok":true,"port":60359,"ping":"PONG","exited":true}`, exit 0 | `redis-qualification.md` §2 |
 | ENV-01 | portable `02e007b3…` | pwsh, disposable copy, non-admin | launch copied portable, wait, inspect processes/data root/logs, close owned PIDs | **PASS** — title `EnvForge Community`, adjacent data root, 0 roaming-root writes, 0 orphaned processes | `environment-qualification.md` §5 |
 | REDIS-02a | `b430b41d` | native Redis 7.4.0, disposable temp root | occupy port P with a real `redis-server.exe`, configure managed instance on P, call `startService` | **PASS** — 2 runs, exit 0: `[REDIS_PORT_COLLISION:PORT=62493] … Open Redis Configuration …`; no managed process survived; fixture kept `PONG` | `redis-qualification.md` §3 |
@@ -129,6 +130,7 @@ Added:
 - `docs/release/qualification/plugin-qualification.md`
 - `docs/release/qualification/ci-qualification.md`
 - `docs/release/qualification/clean-machine-plan.md` (executable VM-01..VM-12, COEX-01..COEX-09, RELOC procedures)
+- `docs/release/qualification/test-harness-observations.md` (VER-07 tar quirk, VER-09 contention sensitivity)
 - `docs/release/qualification/owner-decisions.md`
 - `docs/release/qualification/qualification-summary.md` (this file)
 
@@ -147,6 +149,11 @@ Modified:
 - No GUI interaction was possible, so every visible-state claim is NOT RUN rather than inferred.
 - No disposable environment exists, so nothing here is a clean-machine result.
 - No GitHub Actions run happened; structural assertions are not runner results.
+- `test:community` is not unconditionally green: the image-compression concurrency test is
+  contention-sensitive and can fail spuriously under load. It passes 179/179 in Bash and 24/24 in
+  isolation in both shells. The test cannot distinguish a genuine lock failure from workers that
+  simply did not overlap, so this is an **evidence gap**, not a cleared gate — see
+  `test-harness-observations.md` §VER-09.
 - K1/K2/K6 remain legal questions. Nothing in this packet is a legal opinion, and an accepted
   technical limitation is not a licence.
 - The `ENV-01` run is a single launch on a developer host with developer runtimes present.
