@@ -111,7 +111,7 @@ test('an archive that does not match the pinned checksum aborts', async () => {
   await assert.rejects(
     () => assembleNativeSourceBundle({ outDir, cacheDir, components: [component] }),
     (error: Error) => {
-      assert.match(error.message, /does not match the recipe checksum/)
+      assert.match(error.message, /does not match the trusted pin/)
       assert.match(error.message, /rsvg/)
       return true
     }

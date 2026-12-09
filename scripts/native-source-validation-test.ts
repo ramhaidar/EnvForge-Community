@@ -33,13 +33,16 @@ const spec = (overrides: Partial<NativeComponent> & Pick<NativeComponent, 'id'>)
   license: 'LGPL-3.0-or-later',
   sourceUrl: `https://example.invalid/${overrides.id}.tar.gz`,
   sourceFile: `${overrides.id}-1.0.0.tar.gz`,
-  sourceSha256: '',
+  sourceSha256: sha(payloadFor(overrides.id)),
   licenseMember: `${overrides.id}-1.0.0/COPYING`,
   needsCorrespondingSource: true,
   ...overrides
 })
 
 const sha = (bytes: Buffer | string): string => createHash('sha256').update(bytes).digest('hex')
+
+/** The payload buildBundle writes for a component; the default pin matches those bytes. */
+const payloadFor = (id: string): Buffer => Buffer.from(`nested source for ${id}`)
 
 interface BundleOptions {
   omit?: string[]
@@ -64,7 +67,7 @@ const buildBundle = (
   const manifestComponents = components
     .filter((component) => component.id !== options.dropComponent)
     .map((component) => {
-      const payload = Buffer.from(`nested source for ${component.id}`)
+      const payload = payloadFor(component.id)
       bytes[component.sourceFile] = payload
       return {
         id: component.id,
@@ -161,6 +164,37 @@ test('a forged manifest that hides tampering is caught by the trusted pin', () =
   const bundlePath = buildBundle([glib], { tamper: { [glib.sourceFile]: Buffer.from('forged bytes') } })
   const problems = validateNativeSourceBundle(bundlePath, [glib]).join('\n')
   assert.match(problems, /does not match the trusted pin/)
+})
+
+test('a self-consistent bundle for a component with no trusted pin fails', () => {
+  // The cheapest attack: write any bytes you like plus a manifest that agrees with them, since
+  // both are attacker-controlled. Only an independent pin distinguishes that from a genuine
+  // archive, so a missing pin must be a hard failure rather than a skipped check.
+  const unpinned = spec({ id: 'glib', sourceSha256: '', reviewedArchiveSha256: undefined })
+  const problems = validateNativeSourceBundle(buildBundle([unpinned]), [unpinned]).join('\n')
+  assert.match(problems, /has no trusted pin/)
+  assert.match(problems, /not evidence/)
+})
+
+test('a reviewed archive-byte pin is accepted where the recipe publishes no checksum', () => {
+  const reviewed = spec({
+    id: 'pango',
+    sourceSha256: '',
+    reviewedArchiveSha256: sha(payloadFor('pango'))
+  })
+  assert.deepEqual(validateNativeSourceBundle(buildBundle([reviewed]), [reviewed]), [])
+})
+
+test('a reviewed archive-byte pin that disagrees with the bytes fails', () => {
+  const reviewed = spec({
+    id: 'pango',
+    sourceSha256: '',
+    reviewedArchiveSha256: 'c'.repeat(64)
+  })
+  assert.match(
+    validateNativeSourceBundle(buildBundle([reviewed]), [reviewed]).join('\n'),
+    /does not match the trusted pin cccc/
+  )
 })
 
 test('a manifest that drops a required component fails validation', () => {

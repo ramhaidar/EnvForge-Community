@@ -19,9 +19,11 @@ import { NATIVE_COMPONENTS, type NativeComponent } from './native-compliance'
 import {
   NATIVE_SOURCE_BUNDLE_NAME,
   assembleNativeSourceBundle,
-  validateNativeSourceBundle
+  validateNativeSourceBundle,
+  type RustVendorInput
 } from './assemble-libvips-source'
 import { OWNERSHIP_MARKER, checkSafeOutputDir } from './lib/safe-output'
+import { formatProvisionOutcome, provisionNativeSource } from './lib/native-source-provision'
 
 export interface PrepareNativeSourceOptions {
   outDir: string
@@ -29,6 +31,17 @@ export interface PrepareNativeSourceOptions {
   components?: NativeComponent[]
   /** Paths that must not be written into or under. */
   frozenPaths?: string[]
+  /**
+   * Verify the cache without touching the network. Assembly then fails closed on any missing
+   * component instead of silently downloading, which is what a check step needs.
+   */
+  offline?: boolean
+  /** Skip provisioning entirely, for callers that seeded the cache themselves. */
+  skipProvision?: boolean
+  /** Vendored librsvg Rust crate sources. Required for a current release bundle. */
+  rustVendor?: RustVendorInput
+  /** Validate a preserved historical bundle shape (no Rust vendor payload). */
+  historical?: boolean
 }
 
 export interface PrepareNativeSourceResult {
@@ -78,8 +91,33 @@ export const runPrepareNativeSource = async (
   }
 
   try {
-    const assembled = await assembleNativeSourceBundle({ outDir, cacheDir, components })
-    const problems = validateNativeSourceBundle(assembled.bundlePath, components)
+    // Provision first: this is the step a clean runner was missing. Without it the cache that
+    // assembly reads is never filled, and the release can only fail closed.
+    if (options.skipProvision !== true) {
+      const provision = await provisionNativeSource({
+        cacheDir,
+        offline: options.offline === true,
+        components
+      })
+      if (!provision.ok) {
+        return {
+          exitCode: 1,
+          bundlePath,
+          bundleSha256: '',
+          problems: [formatProvisionOutcome(provision)]
+        }
+      }
+    }
+
+    const assembled = await assembleNativeSourceBundle({
+      outDir,
+      cacheDir,
+      components,
+      rustVendor: options.rustVendor
+    })
+    const problems = validateNativeSourceBundle(assembled.bundlePath, components, {
+      historical: options.historical === true
+    })
     return {
       exitCode: problems.length > 0 ? 1 : 0,
       bundlePath: assembled.bundlePath,
@@ -110,7 +148,27 @@ if (isEntrypoint()) {
     .filter((argument) => argument.startsWith('--frozen='))
     .map((argument) => argument.slice('--frozen='.length))
 
-  const result = await runPrepareNativeSource({ outDir, cacheDir, frozenPaths })
+  const vendorDir = argValue('--rust-vendor=')
+  const lockfilePath = argValue('--cargo-lock=')
+  const toolchain = argValue('--toolchain=')
+  const rustVendor =
+    vendorDir && lockfilePath && toolchain
+      ? { vendorDir, lockfilePath, toolchain }
+      : undefined
+  if (vendorDir && !rustVendor) {
+    console.error('--rust-vendor also needs --cargo-lock and --toolchain')
+    process.exit(1)
+  }
+
+  const result = await runPrepareNativeSource({
+    outDir,
+    cacheDir,
+    frozenPaths,
+    offline: process.argv.includes('--offline'),
+    skipProvision: process.argv.includes('--no-provision'),
+    historical: process.argv.includes('--historical'),
+    rustVendor
+  })
   if (result.bundleSha256 !== '') {
     console.log(`assembled ${result.bundlePath} (sha256=${result.bundleSha256})`)
   }

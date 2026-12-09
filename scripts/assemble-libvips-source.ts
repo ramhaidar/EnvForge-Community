@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync
@@ -14,7 +16,7 @@ import { join, resolve } from 'node:path'
 
 import { createArchive, extractTarArchive, listArchiveEntries, listArchiveEntriesVerbose } from './lib/archive-tool'
 import { findLinkedArchiveMembers, findUnsafeMemberNames } from './lib/archive-safety'
-import { NATIVE_COMPONENTS, type NativeComponent } from './native-compliance'
+import { NATIVE_COMPONENTS, type NativeComponent, trustedSourcePin } from './native-compliance'
 
 export const LIBVIPS_SOURCE_BUNDLE_NAME = 'EnvForge-Community-libvips-8.18.7-source.tar.gz'
 
@@ -173,11 +175,34 @@ export interface NativeSourceResult {
  * `release-community/` directory: that directory is the frozen fifteenth build and its
  * `SHA256SUMS.txt` must keep verifying.
  */
-export async function assembleNativeSourceBundle(options: {
+export interface RustVendorInput {
+  /** Directory produced by `cargo vendor --locked` (one directory per crate). */
+  vendorDir: string
+  /** The exact `Cargo.lock` the vendoring was resolved against. */
+  lockfilePath: string
+  /** `rustc --version` used for the capture, recorded for the reader. */
+  toolchain: string
+}
+
+export interface NativeSourceOptions {
   outDir?: string
   cacheDir?: string
   components?: NativeComponent[]
-} = {}): Promise<NativeSourceResult> {
+  /**
+   * Vendored Rust crate sources for librsvg. Required whenever a selected component embeds a
+   * second package graph (`requiresRustVendor`); a prose promise is not corresponding source.
+   */
+  rustVendor?: RustVendorInput
+}
+
+/** Crate directories actually present under a vendor directory, sorted. */
+const vendorCrateInventory = (vendorDir: string): string[] =>
+  readdirSync(vendorDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== '.cargo')
+    .map((entry) => entry.name)
+    .sort()
+
+export async function assembleNativeSourceBundle(options: NativeSourceOptions = {}): Promise<NativeSourceResult> {
   const outDir = resolve(options.outDir ?? 'release-community-next')
   const cacheDir = resolve(options.cacheDir ?? 'node_modules/.cache/native-compliance')
   const components =
@@ -201,10 +226,17 @@ export async function assembleNativeSourceBundle(options: {
         continue
       }
       const sha256 = sha256File(cached)
-      const unstable = component.sourceSha256 !== '' && sha256 !== component.sourceSha256
+      const pin = trustedSourcePin(component)
+      if (pin === '') {
+        missing.push(
+          `${component.id}: no trusted pin recorded (neither a recipe checksum nor a reviewed archive-byte pin)`
+        )
+        continue
+      }
+      const unstable = sha256 !== pin
       if (unstable && component.upstreamChecksumUnstable === undefined) {
         missing.push(
-          `${component.id}: archive hash ${sha256} does not match the recipe checksum ${component.sourceSha256}`
+          `${component.id}: archive hash ${sha256} does not match the trusted pin ${pin}`
         )
         continue
       }
@@ -231,6 +263,62 @@ export async function assembleNativeSourceBundle(options: {
       copyFileSync(source, join(stageDir, text))
     }
 
+    // Librsvg's source embeds a Rust crate graph. Corresponding source for it means the
+    // crate bytes that were actually compiled, not a pointer to a registry: the tuple of
+    // Cargo.lock and the vendored tree is what makes the shipped DLL rebuildable offline.
+    const needsRustVendor = components.some((component) => component.requiresRustVendor === true)
+    let rustVendorRecord: Record<string, unknown>
+    if (needsRustVendor) {
+      const input = options.rustVendor
+      if (!input) {
+        throw new Error(
+          'librsvg Rust crate sources are required: pass rustVendor { vendorDir, lockfilePath, toolchain }. ' +
+            'A prose note in the manifest is not corresponding source.'
+        )
+      }
+      for (const required of [input.vendorDir, input.lockfilePath]) {
+        if (!existsSync(required)) {
+          throw new Error(`missing Rust vendor input: ${required}`)
+        }
+      }
+      const inventory = vendorCrateInventory(input.vendorDir)
+      if (inventory.length === 0) {
+        throw new Error(`Rust vendor directory ${input.vendorDir} contains no crate directories`)
+      }
+      const lockfileSha256 = sha256File(input.lockfilePath)
+      copyFileSync(input.lockfilePath, join(stageDir, 'Cargo.lock'))
+      cpSync(input.vendorDir, join(stageDir, 'rust-vendor'), { recursive: true, dereference: false })
+      const vendorManifest = {
+        schema: 'envforge-rust-vendor/v1',
+        component: 'rsvg',
+        crate: 'librsvg',
+        version: components.find((component) => component.id === 'rsvg')?.version ?? '',
+        toolchain: input.toolchain,
+        lockfile: 'Cargo.lock',
+        lockfileSha256,
+        crateCount: inventory.length,
+        crates: inventory
+      }
+      writeFileSync(
+        join(stageDir, 'RUST-VENDOR-MANIFEST.json'),
+        `${JSON.stringify(vendorManifest, null, 2)}\n`,
+        'utf8'
+      )
+      rustVendorRecord = {
+        status: 'included',
+        manifest: 'RUST-VENDOR-MANIFEST.json',
+        lockfile: 'Cargo.lock',
+        lockfileSha256,
+        crateCount: inventory.length,
+        toolchain: input.toolchain
+      }
+    } else {
+      rustVendorRecord = {
+        status: 'not-required',
+        reason: 'no selected component embeds a second package graph'
+      }
+    }
+
     const manifest = {
       schema: 'envforge-native-corresponding-source/v1',
       binary: 'libvips-42.dll (sharp-win32-x64 0.35.5, libvips 8.18.7)',
@@ -247,8 +335,7 @@ export async function assembleNativeSourceBundle(options: {
       licenceTexts: ['LGPL-2.1.txt', 'LGPL-3.0.txt', 'GPL-3.0.txt', 'MPL-1.1.txt'],
       buildInstructions:
         'Rebuild with libvips/build-win64-mxe v8.18.7 (target vips-web). The recipe pins every dependency URL and checksum. Replace libvips-42.dll and libvips-cpp-8.18.7.dll in the unpacked application with the rebuilt libraries; both are shipped as standalone files for that purpose.',
-      rustCrateSource:
-        'librsvg embeds Rust crates. The librsvg source archive carries its Cargo.lock; the vendored crate sources must be captured at build time with `cargo vendor` for the exact lockfile and added to this bundle before public distribution. This is recorded as an outstanding item, not as satisfied.'
+      rustCrateSource: rustVendorRecord
     }
     writeFileSync(join(stageDir, 'SOURCE-MANIFEST.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
 
@@ -275,9 +362,101 @@ export const REQUIRED_NATIVE_BUNDLE_FILES = [
 export interface ValidateNativeSourceOptions {
   /** Reject unless the bundle can be fully verified. Defaults to true. */
   strict?: boolean
+  /**
+   * Validate a preserved historical candidate. The sixteenth build predates the Rust crate
+   * vendor payload, so requiring it would make a correct historical artifact look broken — but
+   * a historical pass may never be used to satisfy a current release.
+   */
+  historical?: boolean
 }
 
 const normalizeMember = (entry: string): string => entry.replace(/[\\/]+/g, '/').replace(/^\.\//, '')
+
+/**
+ * Verify the vendored Rust crate payload for librsvg against its own manifest and lockfile.
+ *
+ * The check is a bijection between the manifest inventory and the crate directories actually
+ * present, plus the lockfile association. A vendor tree that grew an unlisted crate, or a
+ * manifest that lists crates the tree does not contain, describes a different dependency graph
+ * than the one that was locked and is therefore not corresponding source for this build.
+ */
+const validateRustVendor = (extracted: string, members: string[]): string[] => {
+  const problems: string[] = []
+  const manifestName = 'RUST-VENDOR-MANIFEST.json'
+  const lockName = 'Cargo.lock'
+  if (!members.includes(manifestName)) {
+    problems.push(`native source bundle is missing ${manifestName} (librsvg Rust crate sources)`)
+  }
+  if (!members.includes(lockName)) {
+    problems.push(`native source bundle is missing ${lockName}`)
+  }
+
+  const manifestPath = join(extracted, manifestName)
+  const lockPath = join(extracted, lockName)
+  const vendorRoot = join(extracted, 'rust-vendor')
+  const vendorPresent = existsSync(vendorRoot)
+  if (!vendorPresent) {
+    problems.push('native source bundle is missing the rust-vendor directory')
+  }
+  if (!existsSync(manifestPath) || !existsSync(lockPath)) {
+    return problems
+  }
+
+  let manifest: {
+    schema?: unknown
+    lockfileSha256?: unknown
+    crateCount?: unknown
+    crates?: unknown
+  }
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    return [...problems, `${manifestName} is not valid JSON: ${(error as Error).message}`]
+  }
+
+  if (manifest.schema !== 'envforge-rust-vendor/v1') {
+    problems.push(`${manifestName} schema is unexpected: ${String(manifest.schema)}`)
+  }
+
+  const lockSha256 = sha256File(lockPath)
+  if (manifest.lockfileSha256 !== lockSha256) {
+    problems.push(
+      `bundled ${lockName} hashes to ${lockSha256}, not the recorded ${String(manifest.lockfileSha256)}; the vendor inventory is associated with a different dependency graph`
+    )
+  }
+
+  const listed = Array.isArray(manifest.crates)
+    ? (manifest.crates as unknown[]).filter((entry): entry is string => typeof entry === 'string')
+    : []
+  if (listed.length === 0) {
+    problems.push(`${manifestName} lists no crates`)
+  }
+  if (typeof manifest.crateCount === 'number' && manifest.crateCount !== listed.length) {
+    problems.push(
+      `${manifestName} crateCount ${manifest.crateCount} disagrees with the ${listed.length} crates it lists`
+    )
+  }
+
+  if (!vendorPresent) {
+    return problems
+  }
+  const present = readdirSync(vendorRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== '.cargo')
+    .map((entry) => entry.name)
+    .sort()
+  for (const crate of [...listed].sort()) {
+    if (!present.includes(crate)) {
+      problems.push(`vendored crate listed in ${manifestName} is absent from rust-vendor/: ${crate}`)
+    }
+  }
+  for (const crate of present) {
+    if (!listed.includes(crate)) {
+      problems.push(`rust-vendor/ contains a crate ${manifestName} does not list: ${crate}`)
+    }
+  }
+
+  return problems
+}
 
 /**
  * A corresponding-source bundle is only useful if its members are real and self-consistent.
@@ -404,14 +583,19 @@ export const validateNativeSourceBundle = (
           `native source bundle ${component.id} archive hash does not match its manifest record (manifest ${String(entry.sha256)}, actual ${actual})`
         )
       }
-      if (
-        component.sourceSha256 !== '' &&
-        component.upstreamChecksumUnstable === undefined &&
-        actual !== component.sourceSha256
-      ) {
-        problems.push(
-          `native source bundle ${component.id} archive hash ${actual} does not match the trusted pin ${component.sourceSha256}`
-        )
+      if (component.upstreamChecksumUnstable === undefined) {
+        const pin = trustedSourcePin(component)
+        if (pin === '') {
+          // A manifest and an archive that agree with each other are both attacker-controlled.
+          // Without an independent pin there is nothing to verify against, so this fails.
+          problems.push(
+            `native source bundle ${component.id} has no trusted pin; a self-consistent archive and manifest are not evidence`
+          )
+        } else if (actual !== pin) {
+          problems.push(
+            `native source bundle ${component.id} archive hash ${actual} does not match the trusted pin ${pin}`
+          )
+        }
       }
     }
 
@@ -431,6 +615,15 @@ export const validateNativeSourceBundle = (
     if (options.strict === false) {
       // Historical mode still validates whatever is supplied; it does not relax the
       // byte and manifest checks above, only the caller's decision about requirement.
+    }
+
+    // Rust crate sources. Only required when a selected component embeds a second package
+    // graph, and never in historical mode, where the preserved bundle genuinely predates it.
+    const needsRustVendor = expectedComponents.some(
+      (component) => component.requiresRustVendor === true
+    )
+    if (needsRustVendor && options.historical !== true) {
+      problems.push(...validateRustVendor(extracted, members))
     }
   } finally {
     rmSync(extracted, { recursive: true, force: true })

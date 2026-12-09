@@ -4,6 +4,7 @@
  * are checked without a 5-minute build.
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   cpSync,
   mkdirSync,
@@ -83,7 +84,7 @@ const makeTree = () => {
   return { dir, resources }
 }
 
-const nativeComponents = (): NativeComponent[] =>
+const nativeComponents = (): Array<NativeComponent & { sourceSha256: string }> =>
   ['glib', 'heif'].map((id) => ({
     id,
     name: id,
@@ -103,7 +104,10 @@ const addNativeSource = async (dir: string): Promise<NativeComponent[]> => {
   for (const component of components) {
     const stage = mkdtempSync(join(workDir, 'native-stage-'))
     writeFileSync(join(stage, 'README'), `source for ${component.id}`)
-    createArchive(join(cacheDir, component.sourceFile), stage)
+    const archive = join(cacheDir, component.sourceFile)
+    createArchive(archive, stage)
+    // A blank pin is a hard failure, so the fixture pins the bytes it just wrote.
+    component.sourceSha256 = createHash('sha256').update(readFileSync(archive)).digest('hex')
   }
   await assembleNativeSourceBundle({ outDir: dir, cacheDir, components })
   return components

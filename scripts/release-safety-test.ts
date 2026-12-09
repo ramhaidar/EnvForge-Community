@@ -2,7 +2,16 @@
  * Tests for the build-output guard, update-descriptor sanitizer and native-source prep entry.
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -152,12 +161,15 @@ test('a non-owned directory is refused by the sanitizer', () => {
 
 // --- native source prep entry ---------------------------------------------
 
-const stubCache = (components: Array<{ id: string; sourceFile: string }>): string => {
+const stubCache = (components: Array<{ id: string; sourceFile: string; sourceSha256: string }>): string => {
   const cacheDir = mkdtempSync(join(workDir, 'prep-cache-'))
   for (const component of components) {
     const stage = mkdtempSync(join(workDir, 'prep-stage-'))
     writeFileSync(join(stage, 'README'), `source for ${component.id}`)
-    createArchive(join(cacheDir, component.sourceFile), stage)
+    const archive = join(cacheDir, component.sourceFile)
+    createArchive(archive, stage)
+    // Provisioning admits nothing without a trusted pin, so the fixture pins the bytes it wrote.
+    component.sourceSha256 = createHash('sha256').update(readFileSync(archive)).digest('hex')
   }
   return cacheDir
 }

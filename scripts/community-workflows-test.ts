@@ -581,24 +581,42 @@ test('the native corresponding-source bundle is prepared before strict validatio
   )
 })
 
-test('the native-source prepare gate hashes the same cache path the command reads', () => {
+test('a clean runner provisions the native sources instead of skipping preparation', () => {
   const { doc } = load('community-release.yml')
-  const steps = doc.jobs.build.steps as Array<{ run?: string; if?: string }>
-  const prep = steps.find((s) => (s.run ?? '').includes('prepare:native-source'))
-  assert.ok(prep, 'the prepare step must exist')
-  const run = String(prep.run)
-  const cache = run.match(/--cache=([^\s"']+)/)?.[1]
-  assert.ok(cache, 'the prepare step must pass an explicit --cache')
-  const gate = String(prep.if ?? '')
+  const steps = doc.jobs.build.steps as Array<{ name?: string; run?: string; if?: string }>
+
+  const provision = steps.find((s) => (s.run ?? '').includes('provision:native-source'))
+  assert.ok(provision, 'the build job must provision the pinned native sources')
+  assert.equal(provision.if, undefined, 'provisioning must not be gated on a cache a clean runner lacks')
+  const provisionRun = String(provision.run)
+  assert.match(provisionRun, /--cache=\.native-source-cache/, 'provisioning must name the cache explicitly')
+  assert.match(provisionRun, /--offline/, 'the cache must be re-verified with no network access')
+
+  const prepare = steps.find((s) => (s.run ?? '').includes('prepare:native-source'))
+  assert.ok(prepare, 'the prepare step must exist')
+  assert.equal(prepare.if, undefined, 'the hashFiles gate left a clean runner unable to prepare at all')
+  const prepareRun = String(prepare.run)
+  assert.match(prepareRun, /--cache=\.native-source-cache/)
+  assert.match(prepareRun, /--no-provision/, 'preparation must assemble verified inputs, not fetch its own')
+  assert.match(prepareRun, /--rust-vendor=/)
+  assert.match(prepareRun, /--cargo-lock=/)
+  assert.match(prepareRun, /--toolchain=/)
+})
+
+test('the librsvg Rust crate sources are preflighted before packaging', () => {
+  const { doc } = load('community-release.yml')
+  const steps = doc.jobs.build.steps as Array<{ name?: string; run?: string }>
+  const preflightIndex = steps.findIndex((s) => (s.name ?? '').includes('Rust crate sources'))
+  const buildIndex = steps.findIndex((s) => (s.run ?? '').includes('build:win:community'))
+  assert.ok(preflightIndex >= 0, 'a Rust vendor preflight step must exist')
   assert.ok(
-    gate.includes(`hashFiles('${cache}/*')`),
-    `the gate must hash the cache the command reads (${cache})`
+    preflightIndex < buildIndex,
+    'the Rust vendor preflight must run before the expensive packaging step'
   )
-  assert.ok(!gate.includes('NATIVE_SOURCE_CACHE'), 'the gate must not rely on an env override')
-  assert.ok(
-    !gate.includes('node_modules/.cache'),
-    'the gate must not hash a cache the command does not read'
-  )
+  const run = String(steps[preflightIndex].run)
+  for (const required of ['rust-vendor', 'Cargo.lock', 'rust-toolchain.txt']) {
+    assert.ok(run.includes(required), `the preflight must require ${required}`)
+  }
 })
 
 test('the native corresponding-source bundle is checksummed and uploaded', () => {

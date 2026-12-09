@@ -259,6 +259,32 @@ jobs:
           yarn test:smoke-runner-lifecycle
           yarn test:community-plugin-install
 
+      - name: Provision the pinned native corresponding-source inputs
+        shell: bash
+        run: |
+          set -eu
+          # A clean runner has no cache, so this step is what fills it. Every byte is verified
+          # against its trusted pin before it is admitted; a missing pin is a hard failure rather
+          # than a trust-on-first-use event. Running it before packaging means an unavailable or
+          # unverifiable input fails here, not after an expensive Electron build.
+          yarn provision:native-source --cache=.native-source-cache
+          # Re-verify with no network access, proving the cache is now self-sufficient.
+          yarn provision:native-source --cache=.native-source-cache --offline
+
+      - name: Preflight the librsvg Rust crate sources
+        shell: bash
+        run: |
+          set -eu
+          # librsvg embeds a Rust crate graph, so its corresponding source is the vendored crate
+          # bytes, not a pointer to a registry. These inputs are captured by
+          # `yarn capture-rust-vendor` and must be provisioned before packaging.
+          for required in .native-source-cache/rust-vendor .native-source-cache/Cargo.lock .native-source-cache/rust-toolchain.txt; do
+            if [ ! -e "$required" ]; then
+              echo "::error::missing $required; the librsvg Rust crate sources are not provisioned (see docs/release/qualification/k2-native-component-evidence.md)"
+              exit 1
+            fi
+          done
+
       - name: Generate a fresh SBOM from this dependency tree
         run: yarn sbom
 
@@ -266,15 +292,16 @@ jobs:
         run: yarn build:win:community
 
       - name: Prepare the native corresponding-source bundle
-        if: ${{ hashFiles('.native-source-cache/*') != '' }}
         shell: bash
         run: |
           set -eu
-          # Only runs when the pinned cache it reads has been seeded. Gate and command name the same
-          # path on purpose: a clean runner has no cache, so this step is skipped and strict validation
-          # reports the authoritative missing-bundle blocker rather than dying on an empty cache.
-          # Provisioning is tracked as packet row F1.
-          yarn prepare:native-source --out=release-community --cache=.native-source-cache
+          # The cache was provisioned above; --no-provision keeps this step from reaching the
+          # network, so preparation is a pure assembly over verified inputs.
+          yarn prepare:native-source --out=release-community --cache=.native-source-cache \
+            --no-provision \
+            --rust-vendor=.native-source-cache/rust-vendor \
+            --cargo-lock=.native-source-cache/Cargo.lock \
+            --toolchain="$(cat .native-source-cache/rust-toolchain.txt)"
 
       - name: Validate the packaged artifacts and write checksums
         run: yarn validate:release-artifacts

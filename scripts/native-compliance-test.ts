@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import test from 'node:test'
 
 import {
@@ -26,6 +26,9 @@ import {
 
 const workDir = mkdtempSync(join(tmpdir(), 'envforge-native-compliance-'))
 test.after(() => rmSync(workDir, { recursive: true, force: true }))
+
+/** The repository's checked-in notices, whose bytes the helper pins are defined over. */
+const checkedInNotices = resolve(import.meta.dirname, '..', 'build', 'legal', NOTICE_DIR)
 
 const BODY = (label: string): string =>
   `${label} — copyright and permission notice for the redistributed component.\n` +
@@ -74,13 +77,17 @@ const makeLegalDir = (): string => {
 
   const helper = HELPER_MODULES.map((module) => {
     const relative = join(NOTICE_DIR, helperNoticeFileName(module.id))
-    writeFileSync(join(dir, relative), BODY(`${module.module} ${module.version}`))
+    // The helper notices are pinned to the raw upstream licence bytes, so the fixture copies the
+    // checked-in notices rather than synthesising text: a synthetic body could never satisfy a
+    // meaningful byte-level pin, and rewriting the assertion to accept one would defeat it.
+    const bytes = readFileSync(resolve(checkedInNotices, helperNoticeFileName(module.id)))
+    writeFileSync(join(dir, relative), bytes)
     return {
       id: module.id,
       module: module.module,
       version: module.version,
       noticeFile: relative,
-      noticeSha256: sha256Text(BODY(`${module.module} ${module.version}`))
+      noticeSha256: sha256Text(bytes.toString('utf8'))
     }
   })
 
@@ -137,6 +144,24 @@ test('a missing helper notice fails, because the Go helper also links third-part
   const dir = makeLegalDir()
   rmSync(join(dir, NOTICE_DIR, helperNoticeFileName('go-winio')))
   assert.match(validateNativeCompliance(dir).join('\n'), /helper notice is missing.*go-winio/)
+})
+
+test('a helper notice whose bytes drift from the pinned upstream licence fails', () => {
+  // The pin is the raw upstream licence. Editing the notice — even consistently with the manifest
+  // — means the document being redistributed is no longer the one that was reviewed.
+  const dir = makeLegalDir()
+  const path = join(dir, NOTICE_DIR, helperNoticeFileName('go-winio'))
+  writeFileSync(path, `${readFileSync(path, 'utf8')}and an extra clause\n`)
+  assert.match(validateNativeCompliance(dir).join('\n'), /does not match the pinned upstream licence bytes/)
+})
+
+test('a helper notice rewritten with CRLF line endings is reported as a transform', () => {
+  // Distinguishing a line-ending transform from a content change matters: one is a checkout
+  // artefact, the other is a modified notice. Both fail, but the message has to say which.
+  const dir = makeLegalDir()
+  const path = join(dir, NOTICE_DIR, helperNoticeFileName('go-x-sys'))
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/\n/g, '\r\n'))
+  assert.match(validateNativeCompliance(dir).join('\n'), /CRLF line endings/)
 })
 
 test('a notice edited after the manifest fails the hash comparison', () => {

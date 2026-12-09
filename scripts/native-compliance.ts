@@ -62,6 +62,21 @@ export interface NativeComponent {
   sourceFile: string
   /** Checksum published by the build recipe. Never a locally invented value. */
   sourceSha256: string
+  /**
+   * Reviewed archive-byte pin for the exact bytes at `sourceUrl`, used only when the pinned
+   * build recipe publishes no checksum (`sourceSha256` is empty).
+   *
+   * This is NOT an upstream recipe checksum and must never be reported as one. It records
+   * bytes this project fetched from the pinned URL on separate occasions and reviewed; the
+   * recipe value, when it exists, stays in `sourceSha256`. A blank value here and a blank
+   * `sourceSha256` means the component has no trusted pin at all and provisioning must fail
+   * closed rather than trust whatever bytes it happens to receive (no trust-on-first-use).
+   */
+  reviewedArchiveSha256?: string
+  /** Documentary evidence for `reviewedArchiveSha256`: when and how the bytes were reviewed. */
+  reviewedPinEvidence?: string
+  /** Set on a component whose source embeds a second package graph (librsvg → Rust crates). */
+  requiresRustVendor?: boolean
   /** Member inside the archive that carries the component's own licence/copyright text. */
   licenseMember: string
   /**
@@ -140,6 +155,9 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
     sourceUrl: ghArchive('libexif/libexif', 'v0.6.26'),
     sourceFile: 'libexif-0.6.26.tar.gz',
     sourceSha256: '',
+    reviewedArchiveSha256: '32e591455339504b7d02f3e9b0a48f16f5455462a9059a7f47639980e82e4bc1',
+    reviewedPinEvidence:
+      'The pinned build-win64-mxe v8.18.7 recipe publishes no checksum for libexif. The same bytes were obtained from the pinned URL on 2026-12-08 (notice assembly cache) and again on 2026-12-09, both hashing to this value.',
     licenseMember: 'libexif-0.6.26/COPYING',
     needsCorrespondingSource: true
   },
@@ -195,6 +213,9 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
     sourceUrl: ghArchive('fribidi/fribidi', 'v1.0.17'),
     sourceFile: 'fribidi-1.0.17.tar.gz',
     sourceSha256: '',
+    reviewedArchiveSha256: 'ab015bb040b2ff4bf815813c21948947dad1e0186473359e99a8881c79878d5d',
+    reviewedPinEvidence:
+      'The pinned build-win64-mxe v8.18.7 recipe publishes no checksum for fribidi. The same bytes were obtained from the pinned URL on 2026-12-08 and again on 2026-12-09, both hashing to this value.',
     licenseMember: 'fribidi-1.0.17/COPYING',
     needsCorrespondingSource: true
   },
@@ -298,6 +319,9 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
     sourceUrl: ghArchive('GNOME/pango', '1.58.2'),
     sourceFile: 'pango-1.58.2.tar.gz',
     sourceSha256: '',
+    reviewedArchiveSha256: '67b20e56a51aad6673261d2b7d41ced3687e59b82fe8c10a40ea43baf304cf0e',
+    reviewedPinEvidence:
+      'The pinned build-win64-mxe v8.18.7 recipe publishes no checksum for pango. The same bytes were obtained from the pinned URL on 2026-12-08 and again on 2026-12-09, both hashing to this value.',
     licenseMember: 'pango-1.58.2/COPYING',
     needsCorrespondingSource: true
   },
@@ -343,8 +367,12 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
     sourceUrl: ghArchive('GNOME/librsvg', '2.63.2'),
     sourceFile: 'librsvg-2.63.2.tar.gz',
     sourceSha256: '',
+    reviewedArchiveSha256: '39fd9027fe7d78fd404dec9350f845e6215d7879b8a1c46733e01ea6143ec3a6',
+    reviewedPinEvidence:
+      'The pinned build-win64-mxe v8.18.7 recipe publishes no checksum for librsvg. The same bytes were obtained from the pinned URL on 2026-12-08 and again on 2026-12-09, both hashing to this value.',
     licenseMember: 'librsvg-2.63.2/COPYING.LIB',
-    needsCorrespondingSource: true
+    needsCorrespondingSource: true,
+    requiresRustVendor: true
   },
   {
     id: 'tiff',
@@ -415,8 +443,33 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
 ]
 
 /**
+ * The trusted pin for a component's archive bytes.
+ *
+ * `sourceSha256` is the checksum published by the pinned build recipe and always wins when
+ * present. `reviewedArchiveSha256` is the separately named, separately evidenced byte pin
+ * used only where the recipe publishes nothing. Empty means "no trusted pin", which is a
+ * hard failure for provisioning and validation — never a reason to accept whatever arrives.
+ */
+export const trustedSourcePin = (component: NativeComponent): string =>
+  component.sourceSha256 !== '' ? component.sourceSha256 : (component.reviewedArchiveSha256 ?? '')
+
+/** Which provenance a component's trusted pin came from, for diagnostics and evidence. */
+export const trustedSourcePinKind = (component: NativeComponent): 'recipe' | 'reviewed-bytes' | 'none' => {
+  if (component.sourceSha256 !== '') return 'recipe'
+  if ((component.reviewedArchiveSha256 ?? '') !== '') return 'reviewed-bytes'
+  return 'none'
+}
+
+/**
  * The Go helper links two third-party modules. `go.mod` pins their versions; the notices
  * come from each module's published repository at that tag.
+ *
+ * Two independent anchors are recorded per module, because they answer different questions:
+ *  - `sourceSha256` is the SHA-256 of the raw upstream licence file bytes at the pinned tag.
+ *    It is the value verification compares against, so a notice cannot drift unnoticed.
+ *  - `moduleSumH1` is the `h1:` line for the same version in `src/helper-go/go.sum`. It is
+ *    the Go module content digest, independently checkable through sum.golang.org, and it
+ *    covers the whole module rather than one file. It is recorded, not recomputed here.
  */
 export const HELPER_MODULES = [
   {
@@ -425,7 +478,8 @@ export const HELPER_MODULES = [
     version: 'v0.6.2',
     license: 'MIT',
     sourceUrl: 'https://raw.githubusercontent.com/microsoft/go-winio/v0.6.2/LICENSE',
-    sourceSha256: '24a71ba4f3d6e5b1e3f1ce8e2b1b6b9bfe0d3e6a0b6a7cbb53d1e2f4c1b9b6f2'
+    sourceSha256: 'cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409',
+    moduleSumH1: 'F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY='
   },
   {
     id: 'go-x-sys',
@@ -433,7 +487,8 @@ export const HELPER_MODULES = [
     version: 'v0.10.0',
     license: 'BSD-3-Clause',
     sourceUrl: 'https://raw.githubusercontent.com/golang/sys/v0.10.0/LICENSE',
-    sourceSha256: '8b0d9e4c6e9e8b2d0e2ba1f5d3cbd8b6d80f1a4a6f7d3b9a6c9e4b2c1a9f6d8e'
+    sourceSha256: '2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067',
+    moduleSumH1: 'SqMFp9UcQJZa+pmYuAKjd9xq1f0j5rLcDIk0mj4qAsA='
   }
 ] as const
 
@@ -537,11 +592,23 @@ export const validateNativeCompliance = (legalDir: string): string[] => {
 
   for (const helper of HELPER_MODULES) {
     const relative = join(NOTICE_DIR, helperNoticeFileName(helper.id))
-    const content = readIfPresent(join(legalDir, relative))
+    const absolute = join(legalDir, relative)
+    const content = readIfPresent(absolute)
     if (content === null) {
       problems.push(`helper notice is missing: ${relative} (${helper.module} ${helper.version})`)
     } else if (content.trim().length < 40) {
       problems.push(`helper notice looks truncated: ${relative}`)
+    } else {
+      // The pin is over the raw upstream bytes, so the comparison is byte-level. A file that
+      // differs only because its line endings were transformed is reported as exactly that,
+      // rather than as an unrelated content mismatch.
+      const actual = sha256File(absolute)
+      if (actual !== helper.sourceSha256) {
+        const transformed = content.includes('\r\n') ? ' (the file has CRLF line endings; the pin is over the raw upstream bytes)' : ''
+        problems.push(
+          `helper notice ${relative} does not match the pinned upstream licence bytes (pin ${helper.sourceSha256}, actual ${actual})${transformed}`
+        )
+      }
     }
   }
 
@@ -607,8 +674,20 @@ export const validateNativeCompliance = (legalDir: string): string[] => {
   }
 
   for (const helper of HELPER_MODULES) {
-    if (!(manifest.helper ?? []).some((entry) => entry.id === helper.id)) {
+    const entry = (manifest.helper ?? []).find((candidate) => candidate.id === helper.id)
+    if (!entry) {
       problems.push(`compliance manifest omits helper module ${helper.module}`)
+      continue
+    }
+    if (entry.module !== helper.module || entry.version !== helper.version) {
+      problems.push(
+        `compliance manifest records helper ${helper.id} as ${entry.module} ${entry.version}, not ${helper.module} ${helper.version}`
+      )
+    }
+    const relative = join(NOTICE_DIR, helperNoticeFileName(helper.id))
+    const absolute = join(legalDir, relative)
+    if (existsSync(absolute) && entry.noticeSha256 !== sha256File(absolute)) {
+      problems.push(`helper notice hash does not match the manifest: ${relative}`)
     }
   }
 
@@ -716,15 +795,17 @@ export const assembleNativeNotices = async (options: {
         await fetchToFile(component.sourceUrl, archive)
       }
       computedSha256 = sha256File(archive)
-      if (component.sourceSha256 !== '' && computedSha256 !== component.sourceSha256) {
+      const pin = trustedSourcePin(component)
+      if (pin !== '' && computedSha256 !== pin) {
         if (component.upstreamChecksumUnstable === undefined) {
-          throw new Error(
-            `checksum mismatch: recipe publishes ${component.sourceSha256}, archive is ${computedSha256}`
-          )
+          throw new Error(`checksum mismatch: pinned ${pin}, archive is ${computedSha256}`)
         }
         console.log(
           `note: ${component.id} upstream checksum is not reproducible (${component.upstreamChecksumUnstable})`
         )
+      } else if (pin === '' && component.needsCorrespondingSource) {
+        // No trusted pin at all: the bytes cannot be admitted as corresponding source.
+        throw new Error('no trusted pin recorded for this archive; refusing unverified source bytes')
       }
       const member = component.licenseMember !== '' ? component.licenseMember : pickLicenseMember(listArchiveEntries(archive))
       if (member === null || member === '') {
@@ -784,6 +865,14 @@ export const assembleNativeNotices = async (options: {
         const text = await response.text()
         if (text.trim().length < 40) throw new Error('licence body was empty')
         writeFileSync(target, text.endsWith('\n') ? text : `${text}\n`, 'utf8')
+      }
+      // Byte-level verification against the pinned upstream licence, not merely a "file exists"
+      // check. A notice that has drifted from its pinned source bytes is unresolved.
+      const actualNoticeSha256 = sha256File(target)
+      if (actualNoticeSha256 !== module.sourceSha256) {
+        throw new Error(
+          `notice bytes ${actualNoticeSha256} do not match the pinned upstream licence ${module.sourceSha256}`
+        )
       }
       helper.push({
         id: module.id,

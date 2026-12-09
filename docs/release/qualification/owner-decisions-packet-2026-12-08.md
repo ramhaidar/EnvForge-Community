@@ -53,7 +53,7 @@ during the pass. Fifteenth at `release-community/`, sixteenth at `D:\Mise\builds
 
 | # | Operation | Why | Side effects | Default | If NO |
 |---|---|---|---|---|---|
-| F1 | Record exact upstream bytes/sha256 for the 4 unpinned corresponding-source archives (`exif`, `fribidi`, `pango`, `rsvg`), then wire a verifiable download or a seeded cache into the release workflow | The workflow prepare step reads a cache that is never populated, and those 4 archives have `sourceSha256: ''`, so a verifiable automatic provisioning path cannot be implemented without first pinning them | Adds 4 pins + a provisioning step/cache | **NO** | The release workflow stays unable to assemble the native bundle on a clean runner; the candidate gate stays blocked |
+| F1 | Record exact upstream bytes/sha256 for the 4 unpinned corresponding-source archives (`exif`, `fribidi`, `pango`, `rsvg`), then wire a verifiable download or a seeded cache into the release workflow | The workflow prepare step read a cache that is never populated, and those 4 archives had `sourceSha256: ''`, so a verifiable automatic provisioning path could not be implemented without first pinning them | Adds 4 pins + a provisioning step/cache | **DONE 2026-12-09** | Implemented and measured locally: reviewed-byte pins recorded with provenance, deterministic provisioner added, 9/9 provisioned and 9/9 re-verified offline, 357 Rust crates captured, workflow gate removed. `FINAL-REPORT.md` §0.5. What remains is a GitHub Actions run, which is packet row CI-DISPATCH, not F1 |
 
 ## Independent work already completed (no grant needed)
 
@@ -63,11 +63,13 @@ during the pass. Fifteenth at `release-community/`, sixteenth at `D:\Mise\builds
   fail-closed missing-input errors.
 - Guarded, marker-owned build output; refuses frozen paths and junctions; update-descriptor
   sanitizer runs in the build runner.
-- Workflow asset parity: native source in checksums, upload, required-asset check and release; the prepare
-  step runs only when its pinned cache (`.native-source-cache`) is seeded and is skipped on a clean runner,
-  where strict validation then reports the missing-bundle blocker. **Clean-runner provisioning is still
-  blocked** — 4 of 9 archives (`exif`, `fribidi`, `pango`, `rsvg`) have no pinned checksum, so a verifiable
-  automatic download cannot be added yet (packet row F1).
+- Workflow asset parity: native source in checksums, upload, required-asset check and release; provisioning
+  runs unconditionally on a clean runner and preparation then assembles from the verified cache. **F1 is
+  implemented and measured (2026-12-09), superseding the earlier "clean-runner provisioning is still blocked"
+  statement:** all nine archives now resolve to a trusted pin (the four that had none carry a recorded
+  reviewed-byte pin), a real cold-cache run provisioned and verified 9/9, the immediate `--offline`
+  re-verification passed 9/9, and 357 librsvg crates were captured against the archive's own `Cargo.lock`.
+  Full detail and evidence: `FINAL-REPORT.md` §0.5.
 - Failure A characterized (test-only) and Failure B investigated (read-only); both documented.
 - Docs reconciled: `FINAL-REPORT.md` §0, `k2-native-component-evidence.md`, matrix row 5.14,
   `final-verdict.md`, `qualification-summary.md`, `session-ledger.md`.
