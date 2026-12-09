@@ -97,3 +97,19 @@ Nothing here has been created, published or hosted. This is the exact artefact s
 **What each run must record.** The origin string displayed at admission, the consent text shown before install, the installed id/version/hash against the pinned values, evidence that no official activation occurred, the state root touched, what survives a restart and a portable move, and the exact file/state residue after uninstall. PL-06 additionally records the pre-update version and that the migration ran once.
 
 **Boundaries that stay in force.** The developer loopback harness result already recorded is not a substitute for any PL row. No fixture may be published to a public registry, and no third-party plugin from the public catalog may be used as a stand-in, because that would be an unlicensed distribution and an unauthorised dependency on an upstream service.
+
+## 7. Status update — 2026-12-09 late (sandbox stages P–W)
+
+The earlier reading in this file and in `FINAL-REPORT.md` §0.13 was that the added source never persisted and the catalogue was never fetched. Both parts are wrong. Measured evidence:
+
+1. **The state file is `<runpath>/plugins.json`**, not `<runpath>/server/plugins.json`. For the installed build the runpath is `%LOCALAPPDATA%\Programs\EnvForge-Community-Data`, and the file is written on a successful add.
+2. **The source persists and the app returns it.** `application:plugin-sources` → `{"code":0,"data":[{"url":"https://localhost:8443/registry.json","official":false}]}`.
+3. **The catalogue loads.** `application:plugin-market-list` → `code 0`, 13 entries, all official, fetched live from `https://oss.macphpstudy.com/plugins/registry.json`.
+4. **The third-party fetch is attempted and refused at TLS.** With `node:https` wrapped in the main process: `REQ https -> ERR https :: UNABLE_TO_VERIFY_LEAF_SIGNATURE unable to verify the first certificate`. `NODE_EXTRA_CA_CERTS` and the VM root store do not reach Electron's BoringSSL trust store, and verification must not be disabled.
+5. **The "Connected" chip is unconditional.** `src/render/components/Setup/Plugins/index.vue:426-444` renders it for every configured source, and a failing source surfaces no error.
+
+Consequence: PL-01..PL-10 remain NOT RUN with exactly one prerequisite — a registry served over a certificate chain Electron already trusts. Nothing else in the path is in doubt.
+
+### Proposed source-status change (not applied)
+
+Replace the unconditional `setup.pluginsSourceConnected` chip with a per-source status from the last catalogue attempt: `connected` only after a successful fetch, `error` with the recorded reason after a failure, `unknown` before the first attempt; add the corresponding locale strings and show the per-source error under the row. Status display only — no protocol change, no registry repoint, no weakening of TLS, checksum or consent checks. It needs its own approval because it changes production renderer source.

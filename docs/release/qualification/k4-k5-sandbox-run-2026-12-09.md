@@ -127,30 +127,50 @@ Native DLLs present beside sharp, so libvips resolves from the package rather th
 
 **Not found:** no addon for `@xpf0000/node-window-manager` appears among the unpacked files, so its behaviour is untested rather than passing.
 
-## Plugin lifecycle — reachable, then stopped by an empty catalogue
+## Plugin lifecycle — source persists, catalogue request never reaches the fixture
 
-The packaged renderer can be driven over CDP (`--remote-debugging-port=9222`, Node 22's global `WebSocket`, no dependencies), so the plugin lifecycle was driven for real rather than left to UI input injection, which does not work on this host (`could not move cursor: The system cannot find the file specified` even on host coordinates).
+Correction first: an earlier version of this section claimed the added source was not persisted and named `<runpath>/server/plugins.json` as the state path. Both were wrong. `pluginsRoot = join(dirname(global.Server.BaseDir!), 'plugins')` and `statePath = join(dirname(this.pluginsRoot), 'plugins.json')` with `global.Server.BaseDir = join(runpath, 'server')` resolve to `<runpath>/plugins.json` and `<runpath>/plugins/`. For the installed community build the runpath is `%LOCALAPPDATA%\Programs\EnvForge-Community-Data`, which exists before any plugin activity and carries `mcp\flyenv-mcp-stdio.mjs`.
 
-What was observed, three times, in separate VMs:
+What the packaged build actually did (stage P, `report-p.txt`):
 
 | Step | Result |
 |---|---|
-| Settings → Plugin Market opens | yes, route `#/setup`, tabs `Setting, Module, UI, License, About, Plugin Market` |
-| Third-party sources → Sources → add `https://localhost:8443/registry.json` | added, row shows **Connected** |
-| Third-party sources tab after adding | **"No plugins are available from the added sources."** |
-| `plugins.json` / `plugins\` under `%APPDATA%\EnvForge-Community` | never created, `user.json` unchanged at 2836 B |
-| `main.log` after the add | two lines only, no `[PluginManager] registry unavailable` |
-| Install button | never rendered, so nothing to click |
+| Add `https://localhost:8443/registry.json` in Sources | row appears; `plugins.json` is written afterwards |
+| `plugins.json` content | `{ "version": 2, "plugins": {}, "sources": [ "https://localhost:8443/registry.json" ] }` |
+| `application:plugin-sources` IPC | `{"code":0,"data":[{"url":"https://localhost:8443/registry.json","official":false}]}` |
+| `application:plugin-installed` IPC | `{"code":0,"data":[]}` |
+| `application:plugin-market-list` IPC | `code 0`, 13 entries, every one `official:true` from `https://oss.macphpstudy.com/plugins/registry.json` |
+| Fixture access log during all of the above | only the PowerShell probe `GET /registry.json`; no request from the app |
 
-So the source is accepted and reported healthy, but no plugin is discovered from it, and the UI raises no error. The install, persistence, update and removal rows (PL-03..PL-09) therefore still have no run.
+The label is therefore cosmetic: `src/render/components/Setup/Plugins/index.vue:426-444` renders the green dot and `setup.pluginsSourceConnected` for every listed source, with no health or reachability data behind it. "Connected" describes configuration, not a verified connection.
 
-Cause narrowed further: the catalogue is never fetched at all. `%APPDATA%\EnvForge-Community\logs\main.log` records only `[FlyEnv] Logger init` and `Using unvalidated locale code: en-US`, and contains no `[PluginManager] registry unavailable` warning, which `listCatalog` emits whenever a source fetch fails. `listCatalog` builds its list from `state.sources` (`listSources()` → `state.sources`), and `addSource` persists through `writeState()`. But after adding the source the profile holds no `plugins.json`, no `plugin-sources.json` and no `plugins\` directory, and `user.json` is byte-identical before and after (2836 B). The expected locations are `pluginsRoot = <runpath>/server/plugins` and `statePath = <runpath>/server/plugins.json` (`PluginManager` getters, `global.Server.BaseDir = join(runpath, 'server')`), so an empty `state.sources` after a reported-successful add is the observable defect.
+So the state layer works, the official catalogue loads live over the network, and only the third-party entry is missing. The blocking layer is now measured rather than guessed (stage U/W, `main-trace.log`, `main-trace-w.log`): with the main process under the Node inspector and `node:http`/`node:https` wrapped, one `application:plugin-market-list` produced
 
-Confirmed independently: the fixture registry is valid (`validatePluginCatalog` accepts `registry-1.0.0.json`, `registry-1.1.0.json` and the served `registry.json`: `1 plugins -> envforge-qualification-fixture@1.0.0|1.1.0`); `validateFetchUrl` accepts any `https:` host, so loopback is allowed in a packaged build; and inside the VM `node -e fetch(...)` returns `ok 200` with `NODE_EXTRA_CA_CERTS` on the fixture CA and `DEPTH_ZERO_SELF_SIGNED_CERT` without it. Runtime trust and registry schema are therefore both eliminated.
+```
+REQ https  -> RES https :: 200          (official registry)
+REQ https  -> RES https :: 200
+REQ https  -> ERR https :: UNABLE_TO_VERIFY_LEAF_SIGNATURE unable to verify the first certificate
+REQ https  -> RES https :: 200
+REQ https  -> ERR https :: UNABLE_TO_VERIFY_LEAF_SIGNATURE unable to verify the first certificate
+```
 
-The official-registry override is not an alternative route either: `primaryOfficialRegistryUrl()` honours `FLYENV_PLUGIN_REGISTRY_URL` only when `admitsPluginRuntimeSmoke()` is true, and that returns `!isPackaged && smoke === '1'` (`src/main/plugins/SmokeAdmissionPolicy.ts`). In a packaged build the seam is dead by design, so a third-party source is the only way into the catalogue — and that way does not persist.
+So the third-party fetch **is** attempted, through the production Axios path, and it is rejected by certificate verification: the handshake fails, the fixture server never sees a request, and the catalogue loop treats the source as unavailable. Nothing between persistence, URL policy, proxy selection and the Axios transport is broken. `NODE_EXTRA_CA_CERTS` pointed at the fixture CA, visible to the main process, changes nothing (stage V/W), and the Windows Root store addition in the VM does not reach it either — Electron's Node TLS uses BoringSSL and its own trust bundle, so a private fixture CA is not trusted without either a build-level CA injection or disabling verification, and disabling verification is out of bounds for this qualification.
 
-That is a qualification finding in its own right, independent of the fixture: a third-party source can report **Connected** and then contribute nothing, silently.
+Axes checked one by one:
+
+| Axis | Result |
+|---|---|
+| Saved state / `listSources()` | PASS — `plugins.json` holds the URL, IPC returns it |
+| URL policy (`validateFetchUrl`) | PASS — any `https:` URL allowed, loopback not blocked |
+| Proxy selection | PASS — no proxy env vars, `netsh winhttp show proxy` = direct |
+| Axios transport in the app's own runtime | PASS — requests issued, official registry returns 200 |
+| Trust chain for the fixture CA | **FAIL** — `UNABLE_TO_VERIFY_LEAF_SIGNATURE` |
+| HTTP status, JSON schema, platform filter, `apiVersion`, refresh race | NOT REACHED — the fetch never completes |
+| Official catalogue (control) | PASS — 13 entries from `https://oss.macphpstudy.com/plugins/registry.json` |
+
+Consequence for the ledger: the fixture cannot be made trusted through the app's TLS stack under the current rules, so PL-01..PL-10 stay NOT RUN with a precise prerequisite — a registry served over a chain Electron already trusts. The source-status label is a separate, real UI defect described above.
+
+The absence of a `[PluginManager] registry unavailable` line in `logs/main.log` is **not** evidence that no fetch was attempted: that file only receives the app's own logger, and `listCatalog` warns through `console.warn`. In the instrumented runs that warning did not appear either even though the requests failed, so a failed third-party source is silent in every sink the app keeps — which is why the UI showed nothing but an empty list.
 
 ## Redis — the module page opens, but there is nothing to start yet
 
