@@ -154,3 +154,20 @@ test('a missing archive fails with the child exit status instead of passing sile
     }
   )
 })
+
+
+test('large archive listings exceed the Node default buffer without ENOBUFS', () => {
+  const dir = join(workDir, 'large-listing')
+  mkdirSync(dir)
+  // Long filenames make both real listings exceed 1 MiB without large file contents.
+  for (let i = 0; i < 5500; i += 1) {
+    writeFileSync(join(dir, `${i.toString().padStart(5, '0')}-${'x'.repeat(190)}.txt`), '')
+  }
+  const archive = join(workDir, 'large-listing.tar.gz')
+  createArchive(archive, dir)
+  const plain = listArchiveEntries(archive)
+  const verbose = listArchiveEntriesVerbose(archive)
+  assert.ok(Buffer.byteLength(plain.join('\n')) > 1024 * 1024)
+  assert.ok(Buffer.byteLength(verbose.join('\n')) > 1024 * 1024)
+  assert.equal(plain.filter(line => line.endsWith('.txt')).length, 5500)
+})
