@@ -28,7 +28,7 @@ Environment: Linux x64, Node v22.16.0, GNU tar, installed TypeScript/ts-node (no
 
 Use the patch on the matching source snapshot, or extract the complete edited ZIP into a separate directory. Do not replace or delete an existing Git checkout, `.git`, or `release-community` directory. Preserve `D:\Mise\builds\sixteenth`, `D:\Mise\builds\seventeenth` and the fifteenth candidate. If `git apply --check` fails, stop: the checkout differs from the uploaded baseline. Do not force-apply it.
 
-Run from the edited source root. If using a Git checkout, record `git status --short` and `git diff --check`. Install dependencies only if needed, using the frozen lockfile. All tests and `--prepare-only` are non-publishing; the latter downloads pinned source archives and the recorded Rust toolchain and writes a fresh ignored cache. It does not launch or install EnvForge, rebuild the helper or overwrite previous candidates.
+Run from the edited source root. If using a Git checkout, record `git status --short` and `git diff --check`. Install dependencies only if needed, using the repository wrapper (`deps:install`, which enforces the frozen lockfile and supplies the WindowsApp.lib linker input for `@xpf0000/node-window-manager`; it also checks the Spectre-mitigated MSVC libraries that `node-pty` requires). All tests and `--prepare-only` are non-publishing; the latter downloads pinned source archives and the recorded Rust toolchain and writes a fresh ignored cache. It does not launch or install EnvForge, rebuild the helper or overwrite previous candidates.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -39,7 +39,7 @@ node --version
 corepack yarn --version
 rustup --version
 Get-FileHash yarn.lock -Algorithm SHA256
-corepack yarn install --frozen-lockfile 2>&1 | Tee-Object "$log/install.log"
+corepack yarn deps:install 2>&1 | Tee-Object "$log/install.log"
 corepack yarn test:community 2>&1 | Tee-Object "$log/community.log"
 corepack yarn test:plugin-policy 2>&1 | Tee-Object "$log/plugin-policy.log"
 corepack yarn test:native-compliance 2>&1 | Tee-Object "$log/native-compliance.log"
