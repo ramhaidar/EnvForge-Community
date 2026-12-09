@@ -54,10 +54,12 @@ Do not disable Windows security features to get past the warning.
 ## Build from source
 
 Requirements: Windows 11 x64, Node.js 24, Go 1.24.5+ on `PATH` (the script checks and
-fails early if it is missing), yarn.
+fails early if it is missing), yarn, and Visual Studio Build Tools with the C++ workload
+plus a Windows 10/11 SDK (the install wrapper detects them and sets the native linker input), and the
+Spectre-mitigated MSVC libraries that `node-pty` requires (the wrapper names the missing component).
 
 ```bash
-yarn install --frozen-lockfile
+yarn deps:install           # frozen-lockfile install + WindowsApp.lib for native addons
 yarn build:win:community   # private binary build: helper, app, installer, portable EXE, libvips source only
 ```
 

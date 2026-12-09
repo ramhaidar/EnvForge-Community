@@ -26,8 +26,9 @@ pinned too.
 
 1. `actionlint` over `.github/workflows`.
 2. Required notice files exist; `LICENSE` still contains the BSD 3-Clause title.
-3. Corepack is provisioned before Yarn, then `yarn install --frozen-lockfile` (Yarn
-   Classic semantics; `--immutable` is a Yarn Berry flag and does nothing here), then
+3. Corepack is provisioned before Yarn, then `yarn deps:install` (the repository wrapper
+   enforces `--frozen-lockfile` and supplies the WindowsApp.lib linker input for native
+   addons; `--immutable` is a Yarn Berry flag and does nothing here), then
    `git diff --exit-code -- yarn.lock` and an Electron `39.8.10` assertion.
 4. `test:community`, `test:plugin-policy`, `test:community-host-store`,
    `test:community-branding-assets`, `test:community-workflows`, plus the Windows
