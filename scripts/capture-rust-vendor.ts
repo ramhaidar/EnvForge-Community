@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -35,7 +36,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { NATIVE_COMPONENTS } from './native-compliance'
+import { NATIVE_COMPONENTS, trustedSourcePin } from './native-compliance'
 import { extractTarArchive } from './lib/archive-tool'
 import { DEFAULT_NATIVE_SOURCE_CACHE } from './lib/native-source-provision'
 
@@ -67,18 +68,23 @@ const extractLibrsvg = (cacheDir: string): { root: string; cleanup: () => void }
       `librsvg source is not provisioned: ${archive} is missing. Run \`yarn provision:native-source --cache=${cacheDir}\` first.`
     )
   }
-  const extractDir = mkdtempSync(join(tmpdir(), 'envforge-librsvg-'))
-  extractTarArchive(archive, extractDir)
-  const roots = readdirSync(extractDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-  const root = roots.find((name) => existsSync(join(extractDir, name, 'Cargo.lock')))
-  if (!root) {
-    throw new Error(`no directory containing Cargo.lock was found in ${component.sourceFile}`)
+  const pin = trustedSourcePin(component)
+  if (!pin || sha256File(archive) !== pin) {
+    throw new Error(`librsvg source archive does not match its trusted pin: ${archive}`)
   }
-  return {
-    root: join(extractDir, root),
-    cleanup: () => rmSync(extractDir, { recursive: true, force: true })
+  const extractDir = mkdtempSync(join(tmpdir(), 'envforge-librsvg-'))
+  const cleanup = () => rmSync(extractDir, { recursive: true, force: true })
+  try {
+    extractTarArchive(archive, extractDir)
+    const roots = readdirSync(extractDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+    const root = roots.find((name) => existsSync(join(extractDir, name, 'Cargo.lock')))
+    if (!root) throw new Error(`no directory containing Cargo.lock was found in ${component.sourceFile}`)
+    return { root: join(extractDir, root), cleanup }
+  } catch (error) {
+    cleanup()
+    throw error
   }
 }
 
@@ -87,34 +93,50 @@ export const captureRustVendor = (options: CaptureRustVendorOptions = {}): Captu
   const cargo = options.cargo ?? 'cargo'
   mkdirSync(cacheDir, { recursive: true })
 
-  const { root, cleanup } = extractLibrsvg(cacheDir)
   const vendorDir = join(cacheDir, 'rust-vendor')
+  const lockfilePath = join(cacheDir, 'Cargo.lock')
+  const toolchainPath = join(cacheDir, 'rust-toolchain.txt')
+  // A canonical build uses a fresh cache. Never recursively delete an operator's existing
+  // capture or mix a partial capture with a previously valid payload.
+  for (const target of [vendorDir, lockfilePath, toolchainPath]) {
+    if (existsSync(target)) throw new Error(`Rust capture output already exists: ${target}; use a fresh cache`)
+  }
+  const { root, cleanup } = extractLibrsvg(cacheDir)
   try {
+    const component = NATIVE_COMPONENTS.find((entry) => entry.id === 'rsvg')!
+    const sourceLock = join(root, 'Cargo.lock')
+    const lockHash = sha256File(sourceLock)
+    if (lockHash !== component.rustLockSha256) throw new Error('librsvg Cargo.lock does not match the reviewed digest')
     const cargoVersion = execFileSync(cargo, ['--version'], { encoding: 'utf8' }).trim()
     const toolchain = execFileSync('rustc', ['--version'], { encoding: 'utf8' }).trim()
-
-    // Re-capture from scratch: a stale crate set from an older lockfile must not survive and
-    // silently misrepresent the dependency graph.
-    rmSync(vendorDir, { recursive: true, force: true })
-    // `--locked` fails rather than resolving a new graph when the lockfile is out of date.
-    execFileSync(
+    // Capture in the disposable extraction, not into the operator's cache. Cargo emits
+    // source replacement TOML on stdout; save it instead of only printing it.
+    const stageName = 'envforge-captured-vendor'
+    const stage = join(root, stageName)
+    if (existsSync(stage)) throw new Error('unexpected vendor staging directory in librsvg source')
+    const config = execFileSync(
       cargo,
-      ['vendor', '--locked', '--manifest-path', join(root, 'Cargo.toml'), vendorDir],
-      { stdio: ['ignore', 'inherit', 'inherit'] }
+      ['vendor', '--locked', '--manifest-path', join(root, 'Cargo.toml'), stageName],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1024 * 1024 }
     )
-
-    const crates = readdirSync(vendorDir, { withFileTypes: true })
+    if (sha256File(sourceLock) !== lockHash) throw new Error('cargo vendor changed the pinned Cargo.lock')
+    const crates = readdirSync(stage, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name !== '.cargo')
       .map((entry) => entry.name)
       .sort()
-    if (crates.length === 0) {
-      throw new Error('cargo vendor produced no crate directories')
+    if (crates.length !== component.rustCrateCount) {
+      throw new Error(`cargo vendor produced ${crates.length} crate directories, expected ${component.rustCrateCount}`)
     }
-
-    const lockfilePath = join(cacheDir, 'Cargo.lock')
-    copyFileSync(join(root, 'Cargo.lock'), lockfilePath)
-    const toolchainPath = join(cacheDir, 'rust-toolchain.txt')
-    writeFileSync(toolchainPath, `${toolchain}\ncargo ${cargoVersion.replace(/^cargo /, '')}\n`, 'utf8')
+    // Cargo resolves this path relative to the project containing .cargo/config.toml.
+    // The reader copies this config to the extracted librsvg project and places rust-vendor
+    // next to Cargo.toml. Preserve other source replacement sections emitted by Cargo.
+    const directoryPattern = /^directory\s*=\s*"envforge-captured-vendor"\s*$/m
+    if (!directoryPattern.test(config)) throw new Error('cargo vendor did not emit the expected source replacement config')
+    mkdirSync(join(stage, '.cargo'), { recursive: true })
+    writeFileSync(join(stage, '.cargo', 'config.toml'), config.replace(directoryPattern, 'directory = "rust-vendor"'), { flag: 'wx' })
+    cpSync(stage, vendorDir, { recursive: true, force: false, errorOnExist: true })
+    copyFileSync(sourceLock, lockfilePath)
+    writeFileSync(toolchainPath, `${toolchain}\ncargo ${cargoVersion.replace(/^cargo /, '')}\n`, { encoding: 'utf8', flag: 'wx' })
 
     return {
       vendorDir,

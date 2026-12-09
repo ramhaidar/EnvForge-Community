@@ -286,6 +286,13 @@ export async function assembleNativeSourceBundle(options: NativeSourceOptions = 
         throw new Error(`Rust vendor directory ${input.vendorDir} contains no crate directories`)
       }
       const lockfileSha256 = sha256File(input.lockfilePath)
+      const rustComponent = components.find((component) => component.requiresRustVendor)
+      if (rustComponent?.rustLockSha256 && rustComponent.rustLockSha256 !== lockfileSha256) {
+        throw new Error('Rust vendor Cargo.lock does not match the reviewed source lockfile digest')
+      }
+      if (rustComponent?.rustCrateCount !== undefined && inventory.length !== rustComponent.rustCrateCount) {
+        throw new Error(`Rust vendor crate count ${inventory.length} does not match reviewed count ${rustComponent.rustCrateCount}`)
+      }
       copyFileSync(input.lockfilePath, join(stageDir, 'Cargo.lock'))
       cpSync(input.vendorDir, join(stageDir, 'rust-vendor'), { recursive: true, dereference: false })
       const vendorManifest = {
@@ -380,7 +387,7 @@ const normalizeMember = (entry: string): string => entry.replace(/[\\/]+/g, '/')
  * manifest that lists crates the tree does not contain, describes a different dependency graph
  * than the one that was locked and is therefore not corresponding source for this build.
  */
-const validateRustVendor = (extracted: string, members: string[]): string[] => {
+const validateRustVendor = (extracted: string, members: string[], component?: NativeComponent): string[] => {
   const problems: string[] = []
   const manifestName = 'RUST-VENDOR-MANIFEST.json'
   const lockName = 'Cargo.lock'
@@ -419,6 +426,9 @@ const validateRustVendor = (extracted: string, members: string[]): string[] => {
   }
 
   const lockSha256 = sha256File(lockPath)
+  if (component?.rustLockSha256 && lockSha256 !== component.rustLockSha256) {
+    problems.push('bundled Cargo.lock does not match the reviewed source lockfile digest')
+  }
   if (manifest.lockfileSha256 !== lockSha256) {
     problems.push(
       `bundled ${lockName} hashes to ${lockSha256}, not the recorded ${String(manifest.lockfileSha256)}; the vendor inventory is associated with a different dependency graph`
@@ -444,6 +454,9 @@ const validateRustVendor = (extracted: string, members: string[]): string[] => {
     .filter((entry) => entry.isDirectory() && entry.name !== '.cargo')
     .map((entry) => entry.name)
     .sort()
+  if (component?.rustCrateCount !== undefined && present.length !== component.rustCrateCount) {
+    problems.push(`Rust vendor crate count ${present.length} does not match reviewed count ${component.rustCrateCount}`)
+  }
   for (const crate of [...listed].sort()) {
     if (!present.includes(crate)) {
       problems.push(`vendored crate listed in ${manifestName} is absent from rust-vendor/: ${crate}`)
@@ -623,7 +636,7 @@ export const validateNativeSourceBundle = (
       (component) => component.requiresRustVendor === true
     )
     if (needsRustVendor && options.historical !== true) {
-      problems.push(...validateRustVendor(extracted, members))
+      problems.push(...validateRustVendor(extracted, members, expectedComponents.find((component) => component.requiresRustVendor)))
     }
   } finally {
     rmSync(extracted, { recursive: true, force: true })

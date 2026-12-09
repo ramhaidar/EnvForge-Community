@@ -77,6 +77,9 @@ export interface NativeComponent {
   reviewedPinEvidence?: string
   /** Set on a component whose source embeds a second package graph (librsvg → Rust crates). */
   requiresRustVendor?: boolean
+  /** Reviewed lockfile digest from the pinned source archive, independent of bundle metadata. */
+  rustLockSha256?: string
+  rustCrateCount?: number
   /** Member inside the archive that carries the component's own licence/copyright text. */
   licenseMember: string
   /**
@@ -372,7 +375,9 @@ export const NATIVE_COMPONENTS: NativeComponent[] = [
       'The pinned build-win64-mxe v8.18.7 recipe publishes no checksum for librsvg. The same bytes were obtained from the pinned URL on 2026-12-08 and again on 2026-12-09, both hashing to this value.',
     licenseMember: 'librsvg-2.63.2/COPYING.LIB',
     needsCorrespondingSource: true,
-    requiresRustVendor: true
+    requiresRustVendor: true,
+    rustLockSha256: 'e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941',
+    rustCrateCount: 357
   },
   {
     id: 'tiff',

@@ -242,3 +242,26 @@ test('a bundle for components without a Rust graph does not require a vendor pay
   assert.deepEqual(validateNativeSourceBundle(result.bundlePath, [entry]), [])
   assert.equal(result.bundlePath.endsWith(NATIVE_SOURCE_BUNDLE_NAME), true)
 })
+
+
+test('reviewed lockfile identity defeats a self-consistent rewritten vendor manifest', async () => {
+  const { bundlePath, entry } = await build()
+  entry.rustLockSha256 = sha('# pinned lockfile\n')
+  entry.rustCrateCount = 2
+  assert.deepEqual(validateNativeSourceBundle(bundlePath, [entry]), [])
+  const tampered = mutateBundle(bundlePath, dir => {
+    const lock = '# forged graph\n'
+    writeFileSync(join(dir, 'Cargo.lock'), lock)
+    const manifestPath = join(dir, 'RUST-VENDOR-MANIFEST.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    manifest.lockfileSha256 = sha(lock)
+    writeFileSync(manifestPath, JSON.stringify(manifest))
+  })
+  assert.match(problemsFrom(tampered, entry), /does not match the reviewed source lockfile digest/)
+})
+
+test('reviewed crate count defeats a self-consistent incomplete inventory', async () => {
+  const { bundlePath, entry } = await build()
+  entry.rustCrateCount = 3
+  assert.match(problemsFrom(bundlePath, entry), /does not match reviewed count/)
+})
