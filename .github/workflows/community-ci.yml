@@ -82,8 +82,10 @@ jobs:
           corepack enable
           corepack prepare "yarn@${YARN_VERSION}" --activate
           yarn --version
+      # The wrapper computes the Windows linker contribution (WindowsApp.lib) for the
+      # native dependency child process only, then runs the same frozen-lockfile install.
       - name: Install dependencies from the locked tree
-        run: yarn install --frozen-lockfile
+        run: yarn deps:install
       - name: Confirm the install did not change the lockfile or Electron
         shell: bash
         run: |

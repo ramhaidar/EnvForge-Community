@@ -212,10 +212,11 @@ jobs:
           node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='${EXPECTED_ELECTRON}'){console.error('unexpected electron '+e);process.exit(1)}"
 
       # Yarn Classic has no immutable-install flag (that is Yarn Berry syntax and aborts);
-      # --frozen-lockfile is the Classic equivalent, and the next step also proves the
-      # lockfile did not move.
+      # the repository wrapper enforces --frozen-lockfile, keeps lifecycle scripts enabled and
+      # supplies the WindowsApp.lib linker contribution the C++/WinRT addon needs. The next
+      # step also proves the lockfile did not move.
       - name: Install dependencies from the locked tree
-        run: yarn install --frozen-lockfile
+        run: yarn deps:install
 
       - name: Confirm the install changed neither the lockfile nor Electron
         shell: bash
