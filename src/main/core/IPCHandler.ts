@@ -543,6 +543,9 @@ export default class IPCHandler extends EventEmitter {
       case 'application:plugin-installed':
         this.handlePluginInstalled(command, key)
         break
+      case 'application:plugin-market-report':
+        this.handlePluginMarketReport(command, key)
+        break
       case 'application:plugin-market-list':
         this.handlePluginMarketList(command, key)
         break
@@ -1308,6 +1311,14 @@ export default class IPCHandler extends EventEmitter {
     const manager = this.pluginManagerOrError(command, key)
     if (!manager) return
     this.queryPlugins(manager, () => manager.listInstalled())
+      .then((data) => this.sendToMainWindow(command, key, { code: 0, data }))
+      .catch((error) => this.sendToMainWindow(command, key, { code: 1, msg: String(error) }))
+  }
+
+  private handlePluginMarketReport(command: string, key: string) {
+    const manager = this.pluginManagerOrError(command, key)
+    if (!manager) return
+    this.queryPlugins(manager, () => manager.listCatalogReport())
       .then((data) => this.sendToMainWindow(command, key, { code: 0, data }))
       .catch((error) => this.sendToMainWindow(command, key, { code: 1, msg: String(error) }))
   }

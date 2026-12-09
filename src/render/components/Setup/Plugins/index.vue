@@ -437,10 +437,26 @@
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-sm font-medium opacity-80">{{ source.url }}</div>
                     <div
-                      class="mt-0.5 flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400"
+                      class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs"
+                      :class="sourceStatusClass(source.state)"
                     >
-                      <span class="h-[7px] w-[7px] rounded-full bg-green-500"></span>
-                      {{ I18nT('setup.pluginsSourceConnected') }}
+                      <span
+                        class="h-[7px] w-[7px] rounded-full"
+                        :class="sourceStatusDotClass(source.state)"
+                      ></span>
+                      <span>{{ I18nT(pluginSourceStatusLabelKey(source)) }}</span>
+                      <span
+                        v-if="source.state === 'connected' && source.empty"
+                        class="opacity-60"
+                        >{{ I18nT('setup.pluginsSourceEmpty') }}</span
+                      >
+                    </div>
+                    <div
+                      v-if="source.state === 'failed' && source.detail"
+                      class="mt-0.5 truncate text-xs opacity-60"
+                      :title="source.detail"
+                    >
+                      {{ source.detail }}
                     </div>
                   </div>
                   <el-button
@@ -473,9 +489,11 @@
     PluginMarket,
     pluginCatalogItemKey,
     pluginDescription,
+    pluginSourceStatusLabelKey,
     requiresCommunityPluginAcknowledgement,
     resolvePluginInstallRoute,
-    type PluginCatalogItem
+    type PluginCatalogItem,
+    type PluginSourceStatus
   } from './controller'
   import { SetupStore } from '../store'
 
@@ -503,6 +521,20 @@
   ]
 
   const avatarLetter = (name: string) => (name?.trim()?.[0] ?? '?').toUpperCase()
+
+  const sourceStatusDotClass = (state: PluginSourceStatus['state']) =>
+    state === 'connected'
+      ? 'bg-green-500'
+      : state === 'failed'
+        ? 'bg-red-500'
+        : 'bg-gray-400'
+
+  const sourceStatusClass = (state: PluginSourceStatus['state']) =>
+    state === 'connected'
+      ? 'text-green-600 dark:text-green-400'
+      : state === 'failed'
+        ? 'text-red-600 dark:text-red-400'
+        : 'opacity-60'
 
   const avatarGradient = (id: string) => {
     let hash = 0

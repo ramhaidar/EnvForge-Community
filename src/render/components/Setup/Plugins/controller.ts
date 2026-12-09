@@ -16,6 +16,10 @@ import {
   type PluginCatalogConflict,
   type PluginInstallRoute
 } from '@shared/plugin/PluginManifest'
+import {
+  pluginSourceStatusLabelKey,
+  type PluginSourceStatus
+} from '@shared/plugin/PluginSourceStatus'
 
 export {
   pluginCatalogItemKey,
@@ -40,6 +44,18 @@ export function pluginDescription(item: { description?: FlyEnvPluginI18nText }):
 }
 
 export type PluginSource = { url: string; official: boolean }
+export type PluginCatalogReport = {
+  generation: number
+  catalog: PluginCatalogItem[]
+  sources: PluginSourceStatus[]
+}
+
+/** A freshly listed source has not been attempted yet in this generation. */
+export function pendingSourceStatus(source: PluginSource): PluginSourceStatus {
+  return { url: source.url, official: source.official, state: 'unknown' }
+}
+
+export { pluginSourceStatusLabelKey, type PluginSourceStatus }
 export type LegacyPluginDiagnostic = { pluginId: string; reason: string }
 
 export function comparePluginVersions(left: string, right: string) {
@@ -63,7 +79,7 @@ class PluginMarketControllerState {
   busyById: Record<string, boolean> = {}
   catalog: PluginCatalogItem[] = []
   installed: PluginCatalogItem[] = []
-  sources: PluginSource[] = []
+  sources: PluginSourceStatus[] = []
   conflicts: PluginCatalogConflict[] = []
   legacyDiagnostics: LegacyPluginDiagnostic[] = []
   legacyDiagnosticsDismissed = false
@@ -120,16 +136,17 @@ class PluginMarketControllerState {
       this.loading = true
       this.error = ''
       try {
-        const [catalog, installed, sources, legacyDiagnostics] = await Promise.all([
-          this.request<PluginCatalogItem[]>('application:plugin-market-list'),
+        const [report, installed, legacyDiagnostics] = await Promise.all([
+          this.request<PluginCatalogReport>('application:plugin-market-report'),
           this.request<PluginCatalogItem[]>('application:plugin-installed'),
-          this.request<PluginSource[]>('application:plugin-sources'),
           this.request<LegacyPluginDiagnostic[]>('app-plugin:diagnostics')
         ])
         if (seq !== this.refreshSeq) return this.catalog
-        this.catalog = catalog ?? []
+        // Catalog and per-source status come from one registry round, so a
+        // green source can never describe a different attempt than the list.
+        this.catalog = report?.catalog ?? []
         this.installed = installed ?? []
-        this.sources = sources ?? []
+        this.sources = report?.sources ?? []
         this.legacyDiagnostics = legacyDiagnostics ?? []
         this.conflicts = findPluginCatalogConflicts(this.catalog)
         return this.catalog
@@ -222,7 +239,7 @@ class PluginMarketControllerState {
         'application:plugin-source-add',
         registryUrl
       )
-      this.sources = result ?? []
+      this.sources = (result ?? []).map(pendingSourceStatus)
       await this.refresh({ fresh: true })
       return result
     })
@@ -244,7 +261,7 @@ class PluginMarketControllerState {
   removeSource(url: string) {
     return this.shared(`source:remove:${url}`, async () => {
       const result = await this.request<PluginSource[]>('application:plugin-source-remove', url)
-      this.sources = result ?? []
+      this.sources = (result ?? []).map(pendingSourceStatus)
       await this.refresh({ fresh: true })
       return result
     })

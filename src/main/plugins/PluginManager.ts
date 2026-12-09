@@ -18,6 +18,11 @@ import {
   type FlyEnvPluginI18nText,
   type FlyEnvPluginManifest
 } from '@shared/plugin/PluginManifest'
+import {
+  classifyPluginSourceError,
+  sanitizePluginSourceDetail,
+  type PluginSourceStatus
+} from '@shared/plugin/PluginSourceStatus'
 import { verifyLicenseCode } from '@shared/license'
 import { admitsPluginRuntimeSmoke } from './SmokeAdmissionPolicy'
 import {
@@ -72,6 +77,17 @@ export type FlyEnvPluginRecord = {
 export type { ForkPluginSnapshot } from '@shared/plugin/PluginRuntime'
 import type { ForkPluginSnapshot } from '@shared/plugin/PluginRuntime'
 import type { PluginMCPRegistration } from '@shared/mcpRuntimeCatalog'
+
+/** A catalog entry as delivered to the renderer, tagged with its registry. */
+export type PluginCatalogEntry = FlyEnvPluginCatalogItem & {
+  source: string
+  sourceUrl: string
+  official: boolean
+  installed: string | null
+  enabled: boolean
+  compatible: boolean
+  conflict: boolean
+}
 
 export type InstalledPlugin = {
   id: string
@@ -935,31 +951,99 @@ export class PluginManager {
   private async loadCatalog(sourceUrl: string): Promise<FlyEnvPluginCatalog> {
     const response = await this.fetchImpl(sourceUrl, { signal: AbortSignal.timeout(60_000) })
     if (!response.ok) throw new Error(`Registry request failed: ${response.status}`)
-    return validatePluginCatalog(await response.json())
+    try {
+      return validatePluginCatalog(await response.json())
+    } catch (error) {
+      // A parse or schema rejection is not a transport failure; label it so the
+      // per-source status can say why the registry was refused.
+      throw new Error(
+        `Invalid plugin catalog: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      )
+    }
   }
 
-  async listCatalog() {
-    const catalogs: Array<{ catalog: FlyEnvPluginCatalog; source: string; official: boolean }> = []
-    const sources = [
-      ...(this.disableOfficialCatalogForSmoke ? [] : [this.primaryOfficialRegistryUrl()]),
-      ...(this.smokeFixtureRegistryUrl ? [this.smokeFixtureRegistryUrl] : []),
-      ...(await this.listSources()).map((item) => item.url)
-    ]
-    for (const source of sources) {
-      try {
-        this.assertSourceTransport(source, 'registry')
-        catalogs.push({
-          catalog: await this.loadCatalog(source),
-          source,
-          official: this.isOfficialRegistry(source)
-        })
-      } catch (error) {
-        console.warn('[PluginManager] registry unavailable', source, error)
+  /** Monotonic id of the latest catalog attempt, used to keep status consistent. */
+  private catalogGeneration = 0
+
+  /**
+   * One registry round for both the catalog and the per-source status.
+   *
+   * The status of a source is derived from the same request that produced its
+   * entries: 'connected' only after a schema-validated response, 'failed' with a
+   * classified, sanitized diagnostic otherwise. Nothing is persisted, and a
+   * source removed while its request was in flight is dropped from both the
+   * catalog and the status list so it cannot reappear.
+   */
+  async listCatalogReport(): Promise<{
+    generation: number
+    catalog: PluginCatalogEntry[]
+    sources: PluginSourceStatus[]
+  }> {
+    const generation = ++this.catalogGeneration
+    const configured: Array<{ url: string; official: boolean }> = []
+    if (!this.disableOfficialCatalogForSmoke) {
+      configured.push({ url: this.primaryOfficialRegistryUrl(), official: true })
+    }
+    if (this.smokeFixtureRegistryUrl) {
+      configured.push({ url: this.smokeFixtureRegistryUrl, official: this.isOfficialRegistry(this.smokeFixtureRegistryUrl) })
+    }
+    for (const item of await this.listSources()) {
+      if (!configured.some((entry) => entry.url === item.url)) {
+        configured.push({ url: item.url, official: item.official })
       }
     }
+
+    const catalogs: Array<{ catalog: FlyEnvPluginCatalog; source: string; official: boolean }> = []
+    const statuses: PluginSourceStatus[] = []
+    for (const entry of configured) {
+      const checkedAt = Date.now()
+      try {
+        this.assertSourceTransport(entry.url, 'registry')
+        const catalog = await this.loadCatalog(entry.url)
+        catalogs.push({ catalog, source: entry.url, official: entry.official })
+        statuses.push({
+          url: entry.url,
+          official: entry.official,
+          state: 'connected',
+          itemCount: 0,
+          empty: catalog.plugins.length === 0,
+          checkedAt
+        })
+      } catch (error) {
+        statuses.push({
+          url: entry.url,
+          official: entry.official,
+          state: 'failed',
+          code: classifyPluginSourceError(error),
+          detail: sanitizePluginSourceDetail(
+            error instanceof Error ? error.message : String(error)
+          ),
+          checkedAt
+        })
+        console.warn(
+          '[PluginManager] registry unavailable',
+          entry.url,
+          classifyPluginSourceError(error),
+          sanitizePluginSourceDetail(error instanceof Error ? error.message : String(error))
+        )
+      }
+    }
+
+    // Sources removed while the round was running must not reappear, and the
+    // catalog must not carry entries from a source that is no longer configured.
+    const stillConfigured = new Set(
+      configured
+        .filter((entry) => entry.official || entry.url === this.smokeFixtureRegistryUrl)
+        .map((entry) => entry.url)
+    )
+    for (const item of await this.listSources()) stillConfigured.add(item.url)
+    const liveCatalogs = catalogs.filter((item) => stillConfigured.has(item.source))
+    const liveStatuses = statuses.filter((item) => stillConfigured.has(item.url))
+
     const installed = new Map(this.listInstalled().map((item) => [item.id, item]))
     const platform = this.currentPlatform()
-    const entries = catalogs
+    const entries = liveCatalogs
       .flatMap(({ catalog, source, official }) =>
         catalog.plugins.flatMap((item) => {
           if (item.platforms?.length && !item.platforms.includes(platform)) return []
@@ -977,15 +1061,27 @@ export class PluginManager {
           ]
         })
       )
-      // Deterministic order so the UI and conflict flags never depend on
-      // registry response order.
       .sort(
         (left, right) => left.id.localeCompare(right.id) || left.source.localeCompare(right.source)
       )
-    // A duplicated id is a real conflict: keep every source and flag it
-    // instead of letting the first catalog silently win.
     const conflicting = new Set(findPluginCatalogConflicts(entries).map((item) => item.id))
-    return entries.map((entry) => ({ ...entry, conflict: conflicting.has(entry.id) }))
+    const catalog = entries.map((entry) => ({ ...entry, conflict: conflicting.has(entry.id) }))
+
+    const counts = new Map<string, number>()
+    for (const entry of catalog) counts.set(entry.source, (counts.get(entry.source) ?? 0) + 1)
+    for (const status of liveStatuses) {
+      if (status.state === 'connected') {
+        status.itemCount = counts.get(status.url) ?? 0
+        status.empty = status.itemCount === 0
+      }
+    }
+
+    return { generation, catalog, sources: liveStatuses }
+  }
+
+  async listCatalog(): Promise<PluginCatalogEntry[]> {
+    const report = await this.listCatalogReport()
+    return report.catalog
   }
 
   install(input: PluginCatalogInstallInput) {
