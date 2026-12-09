@@ -57,13 +57,34 @@ Requirements: Windows 11 x64, Node.js 24, Go 1.24.5+ on `PATH` (the script check
 fails early if it is missing), yarn.
 
 ```bash
-yarn install
-yarn build:win:community   # helper + app + NSIS installer + portable exe in release-community/
+yarn install --frozen-lockfile
+yarn build:win:community   # private binary build: helper, app, installer, portable EXE, libvips source only
 ```
 
 `run-community-build.mjs` builds the Go helper (`go-winres`, `build-win.ps1`), runs the
 helper version-sync check, then packs with `electron-builder` using
 `configs/electron-builder.win.community.ts`.
+
+The binary-only command is **not** a complete release candidate. For release qualification,
+use an isolated Windows x64 checkout with Node.js 24, Go, Corepack/Yarn, `rustup`,
+curl, Windows system tar and internet access to the pinned source origins and Cargo registry:
+
+```bash
+yarn test:community
+yarn test:plugin-policy
+yarn test:community-release-artifacts
+yarn sbom
+yarn build:win:community:release
+```
+
+The same full-release command is used by Community Release CI. It refuses a non-empty
+`release-community/`, provisions and verifies the nine pinned native archives in a fresh
+per-run cache, captures the reviewed locked Rust crate graph, prepares the native source
+bundle, builds both executables and the libvips source bundle, and runs strict validation.
+Use `yarn build:win:community:release --prepare-only` to exercise the source preparation
+path without creating or changing a binary candidate. Neither command authorizes publication.
+The previously used Rust capture toolchain, 1.100.1, is pinned for consistency; its availability
+and actual clean-runner execution must be verified in qualification.
 
 `release-community/` is gitignored; build artifacts are never committed.
 

@@ -1,17 +1,13 @@
 # Final Verdict — EnvForge Community Public Release Readiness
 
-Date: 2026-12-08. Engineering verdict: **complete for the scoped defects.**
-Release verdict: **BLOCKED — not release-ready**, for legal and environmental reasons
-listed below, not for open engineering work.
-
-The two words must not be conflated: the code, packaging and automation work asked for
-in this cycle is finished, while the release itself still cannot be published because
-third-party rights (K1, K2), a clean environment (K4, K5) and the protected environment
-(K7) are outside what this repository can settle. The trademark question (K6) is also
-still open.
-
-Publication, tagging, committing, and pushing were not performed. This document
-authorises none of them.
+Current update: 2026-12-09. **BLOCKED FOR PUBLIC RELEASE.** A1/A2 are implemented and
+the seventeenth candidate was built from `5ba31fc5` plus the archive listing buffer fix.
+The latest source-only tooling corrections address the clean-runner Rust provisioning
+and canonical full-release sequence defects; actual Windows and runner execution remain
+NOT RUN. No new packaging build, commit, push, tag, dispatch or publication was performed
+by the direct-remediation pass. See `qualification/DIRECT-REMEDIATION.md` and
+`qualification/FINAL-REPORT.md` §0.0 for current evidence. K1, K2, K4, K5, K6 and K7 remain
+open. The older evidence below is historical, not the status of the edited tree.
 
 > **Update 2026-12-08 (corrective tooling pass).** `test:community` now runs **257 tests** and passed
 > **257/257 across 20 consecutive Bash and 20 consecutive PowerShell runs**, plus 20 rounds × 3 concurrent
@@ -41,7 +37,7 @@ authorises none of them.
 | Release candidate | rebuilt fifteen times; `docs/release/release-candidate.md` carries the hashes of the final artifacts including `EnvForge-Community-libvips-8.18.7-source.tar.gz` |
 | Security remediation | embedded RSA key pair removed from the site-list store; unused `node-rsa` excluded from the package; upstream feedback submission disabled and replaced by a local export |
 
-## Verification actually run at the end of this review
+## Historical verification actually run at the end of the earlier review
 
 | Command | Result |
 | --- | --- |

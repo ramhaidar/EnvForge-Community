@@ -21,6 +21,26 @@ tooling was added and fixed, and documentation was reconciled. The packaged bina
 
 ---
 
+## 0.0 Direct tooling correction — 2026-12-09 (after seventeenth build)
+
+The source-only changes described in `DIRECT-REMEDIATION.md` supersede the implementation
+status in §§0.8–0.9: `build:win:community:release` is now the shared canonical local/CI
+command; it provisions archives, captures Rust sources with the pinned toolchain, prepares
+and validates native source before packaging, then builds and validates the complete
+candidate. `--prepare-only` runs the source path without packaging. The archive listing
+buffer fix from the seventeenth build is retained and covered by a real >1 MiB listing test.
+The reviewed lockfile digest and crate count are checked independently of bundle metadata.
+
+**Evidence boundary:** 11 new orchestration tests and 114 selected native/archive/artifact
+regression tests passed in the Linux review environment (the latter using the installed
+TypeScript loader, not a Windows Yarn installation). The actual Cargo download/capture,
+Windows aggregate, full build and GitHub runner have NOT RUN in this pass. Do not mark
+§0.8 clean-runner qualification PASS until the real workflow succeeds. No application
+source, Electron dependency, licence declaration, yarn.lock, prior binary or Git state was
+changed. No new candidate was built. All legal and environmental gates remain open.
+The historical seventeenth-build provenance remains `5ba31fc5` plus the uncommitted
+archive-tool buffer fix; these subsequent tooling edits did not produce that candidate.
+
 ## 0. Corrective tooling pass — 2026-12-08T09:32Z (this pass)
 
 This pass closed reproducible tooling defects in the release pipeline. It did **not** change dependencies,
