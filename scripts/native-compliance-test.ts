@@ -234,3 +234,16 @@ test('a missing notices directory is reported as one directory-level problem', (
   const directoryProblems = problems.filter((problem) => /notice directory is missing/.test(problem))
   assert.equal(directoryProblems.length, 1)
 })
+
+
+test('Windows-generated manifest notice paths validate on every host', () => {
+  const dir = makeLegalDir()
+  const manifestPath = join(dir, 'COMPLIANCE-MANIFEST.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  for (const entry of manifest.components) entry.noticeFile = entry.noticeFile.replace(/\//g, '\\')
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  assert.deepEqual(validateNativeCompliance(dir), [])
+  manifest.components[0].noticeFile = '..\\outside.txt'
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  assert.match(validateNativeCompliance(dir).join('\n'), /unexpected notice path/)
+})

@@ -651,7 +651,15 @@ export const validateNativeCompliance = (legalDir: string): string[] => {
   }
 
   for (const entry of manifest.components ?? []) {
-    const path = join(legalDir, entry.noticeFile)
+    // Manifests generated on Windows contain backslashes. Accept both separators but only
+    // the exact known component notice, never a path supplied by the manifest outside legalDir.
+    const expectedNotice = `${NOTICE_DIR}/${noticeFileName(entry.id)}`
+    if (typeof entry.noticeFile !== 'string' || entry.noticeFile.replace(/\\/g, '/') !== expectedNotice ||
+        !NATIVE_COMPONENTS.some(component => component.id === entry.id)) {
+      problems.push(`manifest names an unexpected notice path for ${entry.id}: ${entry.noticeFile}`)
+      continue
+    }
+    const path = join(legalDir, NOTICE_DIR, noticeFileName(entry.id))
     const content = readIfPresent(path)
     if (content === null) {
       problems.push(`manifest lists a notice file that does not exist: ${entry.noticeFile}`)
@@ -666,6 +674,10 @@ export const validateNativeCompliance = (legalDir: string): string[] => {
   }
 
   for (const entry of manifest.licenseTexts ?? []) {
+    if (!REQUIRED_LICENSE_TEXTS.some(text => text === entry.file)) {
+      problems.push(`manifest names an unexpected licence text: ${entry.file}`)
+      continue
+    }
     const path = join(legalDir, entry.file)
     const content = readIfPresent(path)
     if (content === null) {
