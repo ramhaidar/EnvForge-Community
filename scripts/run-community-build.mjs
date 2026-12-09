@@ -20,6 +20,9 @@ function run(command, args, cwd = root, env = process.env) {
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed with exit code ${result.status ?? 1}`)
 }
 
+// Reject unsafe output before regenerating the Go helper or removing transient files.
+run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/prepare-release-output.ts', '--check-only'])
+
 if (onWindowsX64) {
   const goCandidates = (process.env.PATH ?? '').split(path.delimiter)
     .map((directory) => path.join(directory, 'go.exe'))
