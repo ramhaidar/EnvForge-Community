@@ -131,3 +131,27 @@ One owner decision, two parts, on one already-public repository:
 
 Neither action requires a token to be pasted in chat; the existing `GH_TOKEN` auth covers both if the
 owner authorizes the operations themselves.
+
+## Exact validate-mode invocation (prepared, not dispatched)
+
+Workflow: `.github/workflows/community-release.yml`, input `mode` defaults to `validate` and the `release`
+environment is only attached to the publish path, so a validate run needs no protected-environment approval
+and executes no upload step.
+
+```
+gh workflow run community-release.yml -R ramhaidar/EnvForge-Community --ref <ref> \
+  -f version=4.21.1 -f mode=validate
+```
+
+Before that call the owner must settle two facts, because the answer changes what the run proves:
+
+1. **Repository.** The register names `ramhaidar/EnvForge-Community`; this clone's `origin` is
+   `ramhaidar/FlyEnv`, and the workflow must exist on the target ref.
+2. **Ref.** The remote default branch is behind local `HEAD` (16 commits at the last check), so a run on the
+   remote default exercises an older tree. A branch or tag containing the preserved candidate's source must be
+   pushed for the run to be evidence about this candidate — and pushing is separately unauthorised.
+
+Verification after the run uses the authenticated API, not the UI: `gh run list -R <repo>` then
+`gh run view <run-id> -R <repo> --log-failed`. A validate run proves the workflow's build/validate path on a
+GitHub-hosted runner; it does not prove a clean-OS install, a notarised or signed binary, or publication
+readiness. No dispatch was performed and none is authorised by this document.
