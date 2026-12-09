@@ -1,14 +1,19 @@
 # EnvForge Community 4.21.1 — Final Qualification and Compliance Handoff
 
-Date: 2026-12-08 (UTC)
-Repository: `D:\GitHub\FlyEnv` · branch `master`. **Current measured baseline (2026-12-09T03:19Z, §0.5):** HEAD `f4b378ffb4f7a0d7e59a688fbb537b0b71a45cc8`, `origin/master` tracking ref equal to it (left-right `0 0`), working tree clean at entry and now carrying this pass's uncommitted tooling and documentation changes. **Completion provenance of the pass before it (measured 2026-12-08T10:19Z, full record in `session-ledger.md`):** HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`, `src/` clean at HEAD, working tree carrying 9 uncommitted doc/script files from that pass; `origin/master` (local tracking ref) was then `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, so HEAD was 6 commits ahead. That pass began at HEAD `73ac2ef1` (then 19 ahead of `178c55c2`); a third party advanced both refs and committed the tooling/A1–A2 work during it — none of those commits were made by this session. §1.2's `8b963412`/16-ahead figures remain historical and were measured against an earlier `origin` (`ramhaidar/FlyEnv`); the current remote is `ramhaidar/EnvForge-Community` at `f4b378ff` with local `HEAD` `5ba31fc5` exactly 1 commit ahead — see the correction under §1.2 and §0.6.
-Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12).
-Verdict (unchanged at the top level): **`BLOCKED FOR PUBLIC RELEASE`**. The five layers are separated:
-- `APPLICATION FREEZE` — the sixteenth payload and both frozen candidates are unchanged, but **two owner-authorized `src/` edits (A1/A2) were applied this pass and are committed at HEAD `5260f11c`** (§0.4, `a1-a2-diffs.diff`); no other production source changed.
-- `LOCAL TECHNICAL QUALIFICATION` — **292/292, exit 0** (`test:community`). The first run of that figure predates the `archive-tool` change the seventeenth candidate depends on, so the aggregate was **re-run at the exact shipping state** (`HEAD 5ba31fc5` with that file modified in the working tree) and returned 292/292, 0 failures, exit 0 (§0.2). 260/260 was the completion figure of the pass before it; 257/257 was measured across 20 consecutive Bash and 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added. Plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
-- `PACKAGING AND CORRESPONDING SOURCE` — **superseded 2026-12-09 by §0.5, and narrowed again by §0.8.** The sentence that stood here ("clean-runner provisioning of the native bundle is not implemented (4 of 9 required archives lack a pinned checksum)", and "librsvg 2.63.2 Rust crate sources remain incomplete") no longer describes the tree: all nine archives resolve to a trusted pin, a provisioner fills a clean cache (measured 9/9, then 9/9 offline), 357 librsvg crates are captured against the archive's own `Cargo.lock`, and a seventeenth candidate was built and validated (§0.7). **But the clean-runner path is still not executable:** the workflow's Rust preflight demands `.native-source-cache/rust-vendor`, `Cargo.lock` and `rust-toolchain.txt`, and no workflow step creates them — `capture-rust-vendor` is never invoked. A fresh runner fails at that preflight. See §0.8.
-- `LEGAL AND ENVIRONMENTAL CLEARANCE` — K1 (BSD-3 vs MIT), K2 (plugins), K4 (VM), K6 (name) and K7 (environment) all remain open.
-- `PUBLIC RELEASE` — blocked.
+Date: 2026-12-08, reconciled 2026-12-09 (UTC)
+Repository: `D:\GitHub\FlyEnv` · branch `master`.
+
+**Current measured state, 2026-12-09T06:57Z (this pass).** HEAD `6399752ed3ed670a7adc87a9207921963afe46a0`, working tree **clean** (`git status --porcelain` empty), `origin` `https://github.com/ramhaidar/EnvForge-Community.git`, local `origin/master` tracking ref equal to HEAD, and a read-only `git ls-remote --symref origin HEAD` the same minute returning `ref: refs/heads/master HEAD` at `6399752e`. A read-only authenticated API call at 06:57Z reports `"visibility":"public"`, `"private":false`, `"fork":true`, `"pushed_at":"2026-12-09T06:52:17Z"` — observed now, not inferred from older evidence. The dependency-installation wrapper and the canonical release command were **committed and pushed by another party** in the commits listed in §1.4; this session made no commit, push, tag, dispatch or publish, and reverted nothing.
+
+**Historical entry states, kept as the state they recorded.** §0.5 entered at HEAD `f4b378ff`; §0.6 committed `5ba31fc5` with `PUSH=NO` and recorded the remote at `f4b378ff`, 1 commit behind. §1.2's `8b963412`/16-ahead figures were measured against an earlier `origin` (`ramhaidar/FlyEnv`). None of those figures is current.
+Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12); **seventeenth** `D:\Mise\builds\seventeenth\` (source `5ba31fc5` plus the uncommitted archive listing buffer fix, §0.7). All four seventeenth artifact hashes were re-verified byte-identical in this pass before the GUI sweep.
+Verdict: **`BLOCKED FOR PUBLIC RELEASE`**. The layers are separated:
+- `APPLICATION FREEZE` — held. Since `5ba31fc5`, 26 paths changed (1,512 insertions, 220 deletions) and **none of them is application source**: `git diff --stat 5ba31fc5..HEAD -- src plugins yarn.lock configs` is empty, and the `package.json` change is script entries only (§1.4). A1/A2 remain the only `src/` edits (§0.4).
+- `LOCAL TECHNICAL QUALIFICATION` — **332/332, exit 0** (`test:community`) is the current figure, measured on this tier at the dependency-installation pass together with `test:deps-install` 25/25 and the six companion suites recorded in §0.10. **292/292 is historical**: it was measured at `5ba31fc5` before the dependency-wrapper tests existed (§0.2). The matrix/verdict/summary totals test was re-run this pass: `test:community-workflows` 33/33, exit 0.
+- `PACKAGING AND CORRESPONDING SOURCE` — the canonical `build:win:community:release` command (§0.0, `DIRECT-REMEDIATION.md`) provisions the nine pinned archives, captures the Rust vendor payload and assembles the native source before packaging, so the §0.8 clean-runner sequence defect is closed **at source level**. A native `--prepare-only` run with nine pinned archives and 357 crates is reported complete in this assignment's accepted evidence; no log of it is held in this repository and it was not re-executed here. **Actual GitHub runner execution remains NOT RUN**, and it is the only technical qualification gap left.
+- `LEGAL AND ENVIRONMENTAL CLEARANCE` — K1 (BSD-3 vs MIT), K2 (plugins, plus the remaining corresponding-source and DLL-replacement obligations), K4 (VM), K5 (coexistence), K6 (name) and K7 (protected environment) all remain open. `LEGAL_CLEARANCE=false` everywhere; the source tree is public, which is itself distribution (§1.4).
+- `PUBLIC RELEASE` — blocked; `PUBLICATION_AUTHORIZED=false`.
+- `PACKAGED GUI` — first interactive packaged sweep of the seventeenth candidate completed this pass (`packaged-gui-seventeenth.md`): branding, navigation, feedback export and shutdown PASS; compression with colliding names NOT PASS (anomaly, undiagnosed); Redis Start/Stop and the collision modal NOT RUN (no managed library installed); interactive node-pty has no UI surface in this build.
 
 Earlier in this work a protected heading read `TECHNICAL QUALIFICATION FAILED — frozen candidate preserved;
 defect approval required`. That heading is superseded, not erased: the ten concurrent failures it recorded
@@ -235,6 +240,50 @@ The task required one defined standard release sequence and, if `build:win:commu
 
 **Consequence.** Both prerequisites are met, so the repository command finishes in an isolated installation on this machine. The verdict does **not** change: the open blockers are legal and organizational (§2.2, §7), and the installation wrapper itself is still uncommitted.
 
+## 0.11 Packaged GUI acceptance — seventeenth candidate (2026-12-09)
+
+First interactive sweep of a packaged candidate in this programme; the earlier "no GUI capability" statements are historical. Full log, environment and clean-up: `packaged-gui-seventeenth.md`.
+
+- **PASS on the packaged portable**, hash `9c81e731…` re-verified after copying to `D:\Mise\temp\gui-qual-20261209T0700Z\`: first-run stack chooser and branding, the complete sidebar after "Show all modules", Redis module page (Service/Version/Configuration/Log), the Tools grid and Image Compression shell, the About page, and feedback export, which wrote `envforge-feedback-1796799771022.txt` with the message and the Electron 39.8.10 user agent and displayed "Nothing was sent to any server". Shutdown was clean: `CloseMainWindow` plus targeted termination of the seven PIDs this launch created, zero remaining, no pre-existing process touched. `%APPDATA%\envforge-community` was not written (its last write, 2026-12-08 09:27:11, predates the run); the data root was adjacent to the executable.
+- **NOT PASS, undiagnosed:** after the first image was added, three further adds (colliding basename in another directory, the folder itself, and a distinct filename) closed their dialogs without adding a row and without an error. Compression with colliding names therefore could not be executed in the packaged app. The batch planner is covered by `image-compress-dialog-test.ts` 25/25, but that is not a packaged observation. Reproduce by hand or drag-and-drop before filing it as a product defect; the driver's dialog handling is not excluded as the cause.
+- **NOT RUN:** Redis Start/Stop and the occupied-port notification — the portable data root holds no managed Redis library and the Version tab offers only network `Install`; the Laragon 7.4.0 binary used by REDIS-02a is present on the host but not registered in this build. Interactive node-pty — this build exposes no terminal surface; the headless Electron 39.8.10 spawn evidence in §0.10 stands and is not a GUI result. Installer lifecycle, clean machine, coexistence and plugin lifecycle remain out of scope here.
+
+**What this does not establish.** It is one launch on a developer host, not a clean VM; the binary is unsigned; no installer ran; and one packaged surface produced an anomaly that must be reproduced before it is characterised. K4, K5, K7 and the plugin lifecycle are untouched.
+
+## 0.12 Authorized compliance and environment pass — 2026-12-09, second half
+
+Owner grants in force for this pass: `K1_INVESTIGATION`, `K2_COMPLIANCE_REMEDIATION`, `K4_SANDBOX_VM`, `K5_OFFICIAL_FLYENV_TEST`, `K6_TRADEMARK_INVESTIGATION`, `K7_INSPECTION_AND_PREPARATION`, `PL_FIXTURE`, `COMPUTER_USE` = YES. `LEGAL_CLEARANCE`, `BUILD_18_LOCAL`, `CI_DISPATCH`, `COMMIT`, `PUSH`, `TAG`, `PUBLICATION` = NO. No commit, push, tag, dispatch, build, publication or remote change occurred.
+
+**K4 — the environment became available, with one owner gate left.** The host is Windows 11 IoT Enterprise LTSC 26100.1742, 15.8 GB RAM, 8 logical cores, hypervisor not running, no VM tooling installed. `Containers-DisposableClientVM` (Windows Sandbox) **exists** on this image and was disabled; it was enabled by elevated `dism /online /enable-feature /all /norestart`, which completed successfully. `CBS RebootPending` is now true, `WindowsSandbox.exe` is staged but not yet present, `VirtualMachinePlatform` remains disabled until the reboot completes. **No reboot was performed**; it is an owner gate. Until it happens, K4, K5 and the in-sandbox half of PL stay NOT RUN, and this host is still not a clean environment.
+
+**K7 — inspection complete, configuration prepared, nothing applied.** `k7-release-environment-prep.md`. Identity re-verified (HEAD = remote = `6399752e`; public; `admin:true`; plan `pro`; 0 environments; 2 workflows). Two corrections to earlier assumptions: a `mode=validate` dispatch does **not** consume the protected `release` environment (only the publish path references it), and `scripts/release-upload-admission.mjs` hard-codes `allow_binaries=false` for validate on **every** repository, so validate can never upload an artifact — while `dry-run` on a private repository can. Also recorded: `gh` in this working directory resolves to upstream `xpf0000/FlyEnv`, so every remote command must pass `-R ramhaidar/EnvForge-Community`.
+
+**K1 — scope determined, not declared.** `k1-license-evidence.md` §5. One operative licence text exists in the tree (BSD-3-Clause at the root, unchanged since the author added it); `"license": "MIT"` in `package.json` is metadata with no matching licence text, and no file carries an SPDX header. Modified source and compiled binaries can be read as BSD-3-Clause redistribution with the notice retained; binding the author to that reading requires their word. `package.json` was **not** changed; the drafted upstream message quotes a stale commit and must be refreshed before any send, which remains an owner action.
+
+**K2 — formats specified.** `k2-distribution-formats.md`. The installed NSIS build is the only format whose obligations are satisfiable as currently built; the portable satisfies corresponding source but only partially satisfies library replacement, because it re-extracts to `%TEMP%` on each launch; an extractable ZIP would satisfy replacement fully and is not produced today. `plugins/*` carries no licence in any subtree and is public source, so excluding it from a binary does not remove the exposure. Four scoped corrections are proposed; none applied, because each is either a rights declaration or a new packaging surface.
+
+**K6 — screening extended, clearance still impossible here.** `k6-name-search.md` §2-§3. Registry screening could not be repeated: no web-search or trademark API is configured and the registries need interactive sessions. The software namespace was measured instead — 57 GitHub repositories named `envforge`, 4 npm packages, and a live PyPI `envforge`. That is confusion-risk evidence in the same domain, not a clearance opinion.
+
+**PL — fixture built and served, lifecycle not yet run.** Two MIT-0 versions (`1.0.0`, `1.1.0`) generated under `D:\Mise\temp\pl-fixture` with pinned SHA-256s, registries computed from the artifacts, and an HTTPS origin verified serving them byte-identically (`localhost:8443`). PL-01..PL-09 have still not been driven in the packaged app: that is the post-reboot step.
+
+## 0.13 In-sandbox K4 and K5 run — 2026-12-09, after the reboot
+
+Windows Sandbox exists on this host now (`WindowsSandbox.exe` present, `HypervisorPresent = True`) and three scripted runs were executed inside it. Full evidence: `k4-k5-sandbox-run-2026-12-09.md`.
+
+The sandbox is Windows 11 Enterprise LTSC 26100.1591, 8 GB RAM, 8 logical processors, account `WDAGUtilityAccount` in Administrators, and **`EnableLUA = 0`**. That setting decides two matrix rows permanently: UAC and SmartScreen prompt behaviour cannot be observed in a Windows Sandbox, and the sandbox is not a non-admin client.
+
+Candidate integrity was recomputed inside the VM against the read-only mapping and matches every recorded hash, including the native-source archive `5ee9d8cc…` which had not been hashed from a second location before.
+
+**K4, partially observed.** Silent NSIS install exits 0 and lands in `%LOCALAPPDATA%\Programs\EnvForge`; the uninstall record is `EnvForge Community 4.21.1` with an empty install path; Desktop and Start Menu shortcuts carry the product name; `%APPDATA%\flyenv-updater` appears on install and is removed on uninstall; the app launches, stays alive, closes, and leaves 0 processes; silent uninstall exits 0 and leaves `%LOCALAPPDATA%\Programs\EnvForge-Community-Data` behind. The portable is a self-extracting launcher: it stages the real application under `%APPDATA%` and creates its data root beside the exe. Still NOT RUN: upgrade (no earlier artifact exists to upgrade from), non-admin, Redis, sharp, node-pty, `@xpf0000/node-window-manager`, and every prompt row.
+
+**K5, answered for installation and simultaneous running.** The official build came from the official channel only: release `v4.21.2`, asset `FlyEnv-Setup-4.21.2.exe`, 157,099,648 bytes, SHA-256 `bfe35bc5…` equal to the digest the release API publishes. Both products install side by side with distinct directories, uninstall records, shortcuts, roaming and local data roots, no autostart entries and no protocol handlers, and both ran at the same time. The remaining sub-check is independence on uninstall.
+
+**Fixture transport.** `certutil -addstore -f Root` in the VM succeeded and `https://localhost:8443/registry.json` returned 200 (791 bytes) with the artifact at 2840 bytes; `https://127.0.0.1:8443` was rejected because the certificate carries `DNS:localhost` only. The `-user` store variant hangs in this environment and is unnecessary.
+
+**What the sandbox cannot do for us.** Input injection into the VM window fails on this host (`click` cannot move the cursor even at host coordinates), but the packaged renderer is drivable over a debug port, so the plugin lifecycle was exercised programmatically. It stops before any fetch: a third-party source added in-app shows **Connected**, yet the profile holds no `plugins.json`/`plugins\` (expected at `<runpath>/server/plugins.json`), `user.json` is unchanged, and `logs/main.log` has no `[PluginManager] registry unavailable` warning — so `listCatalog` never saw a configured source and the tab reports "No plugins are available from the added sources". Registry validity (`validatePluginCatalog`), URL policy (`validateFetchUrl` allows any `https:` host) and in-VM TLS trust (`node fetch` → `ok 200` with `NODE_EXTRA_CA_CERTS`) are all eliminated, leaving reported-successful source persistence as the observable defect. PL-03..PL-09 remain unrun.
+
+---
+
 ## 1. Candidate identity and preservation
 
 ### 1.1 Artifact hashes — recomputed 2026-12-08, all match the frozen record
@@ -328,6 +377,23 @@ or modified file. Nothing of another party's work was reverted, amended or rebas
 config change, no `release-community/` change. Every frozen artifact hash in §1.1 was re-verified after all
 edits and still matches. `git diff --check` is clean.
 
+### 1.4 Provenance of the current tree — measured 2026-12-09T06:57Z
+
+| Field | Observed value |
+|---|---|
+| `HEAD` | `6399752ed3ed670a7adc87a9207921963afe46a0` — `docs(qualification): record case-insensitive env lookup fix` |
+| Working tree | clean; `git status --porcelain` empty; nothing staged |
+| `origin` (`fetch` and `push`) | `https://github.com/ramhaidar/EnvForge-Community.git` |
+| Local tracking ref `origin/master` | `6399752e` — equal to HEAD, left-right `0 0` |
+| Live remote `refs/heads/master` | `6399752e`, read with `git ls-remote --symref origin HEAD` at 06:57Z (read-only) |
+| Repository visibility | `public`, `fork: true`, `pushed_at 2026-12-09T06:52:17Z` — read-only authenticated API call at 06:57Z |
+| Changed paths since `5ba31fc5` | 26 files, 1,512 insertions, 220 deletions (§list below) |
+| Application source in that range | none: `git diff --stat 5ba31fc5..HEAD -- src plugins yarn.lock configs` is empty |
+
+The 26 paths: `.github/workflows/community-ci.yml`, `.github/workflows/community-release.yml`, `COMMUNITY-BUILD.md`, `README.md`, `docs/release/final-verdict.md`, `docs/release/qualification/DIRECT-REMEDIATION.md` (new), `docs/release/qualification/FINAL-REPORT.md`, `docs/release/qualification/session-ledger.md`, `docs/release/release-acceptance-matrix.md`, `docs/release/workflow-dry-run.md`, `package.json`, `scripts/archive-tool-test.ts`, `scripts/assemble-libvips-source.ts`, `scripts/capture-rust-vendor.ts`, `scripts/community-deps-install-test.ts` (new), `scripts/community-full-release-test.mjs` (new), `scripts/community-workflows-test.ts`, `scripts/install-community-deps.mjs` (new), `scripts/lib/archive-tool.ts`, `scripts/lib/native-source-provision.ts`, `scripts/native-compliance-test.ts`, `scripts/native-compliance.ts`, `scripts/prepare-release-output.ts`, `scripts/run-community-build.mjs`, `scripts/run-community-release.mjs` (new), `scripts/rust-vendor-test.ts`. The `package.json` hunks add four script entries (`build:win:community:release`, `deps:install`, `test:deps-install`, and the `test:community` membership change) and nothing else.
+
+**What this means legally, stated without softening.** `PUSH=NO` was granted on 2026-12-09 and this session did not push. The remote nonetheless advanced to `6399752e`, so the tree — including `scripts/install-community-deps.mjs`, the canonical release runner and these qualification documents — is now published source on a public repository. Publishing source is distribution even without a GitHub Release, so this does not improve the K2-plugins or K1 position; it makes the existing exposure current. The plugin subtrees were already public at `ddb8ce18` and were not touched by these commits. Recorded, not reverted, per the workspace guard.
+
 ---
 
 ## 2. Gate outcome
@@ -363,14 +429,14 @@ the last two are gates that are **not run** rather than blocked.
 |---|---|---|---|
 | Publication authorisation | **BLOCKED** | An actual owner decision | Owner only |
 | **K1** repository licence | **BLOCKED** | `LICENSE` is BSD-3-Clause (2023, `524cc31a`); `package.json` says MIT (2020); scope unresolved | Owner / rights holder |
-| **K2** native notices + `plugins/*` rights | **BLOCKED** | notices and corresponding source exist, validate, and ship inside the sixteenth build (section 12), so the native half is done for that artifact; `plugins/*` still declares no licence in any subtree, and librsvg Rust crates remain outstanding | Owner / legal |
+| **K2** native notices + `plugins/*` rights | **BLOCKED** | notices and corresponding source exist, validate, and ship inside the seventeenth build (verified again 2026-12-09: five licence texts, `COMPLIANCE-MANIFEST.json`, 32 notices under `resources/legal/licenses/`; the native-source archive holds the nine archives, `Cargo.lock` and 357 `rust-vendor/` crates), so the native half is prepared for that artifact. `plugins/*` still declares no licence in any subtree **and is public source**. The remaining replacement obligation is the format: the portable EXE re-extracts to `%TEMP%\<name>\` on every launch, so a user swap of `libvips-42.dll` lasts one session; the ZIP form was not re-tested this pass | Owner / legal |
 | **K4** clean machine | **BLOCKED** | No Sandbox, no VM (proven, not assumed) | Owner + admin |
 | **K5** coexistence | **BLOCKED** | No legitimate official FlyEnv build | Owner |
 | **K7** protected environment | **BLOCKED** | `release` environment does not exist (`total_count: 0`) | Owner |
 | **K6** name | **BLOCKED** | Four adjacent tools use `EnvForge`; no clearance claimed | Owner / counsel |
-| Runner execution | **NOT RUN** | Dispatch authorisation only — repo is public at the exact frozen SHA | Owner |
+| Runner execution | **NOT RUN** | Dispatch authorisation only. Repository visibility is `public` at `6399752e` (observed 2026-12-09T06:57Z); the intended ref must be named before any dispatch, and `mode=validate` performs a real packaging build (§5) | Owner |
 | Clean-install prerequisite | **PASS** | `Microsoft.VC.14.51.CRT.x64.Desktop.spectre` payload installed into the existing toolset (§7.7); `yarn deps:install` exits 0 in a fresh isolated copy and node-pty plus the window-manager addon run under Electron 39.8.10 (§0.10) | closed 2026-12-09 |
-| GUI-observed tests | **NOT RUN** | No screenshot/input capability | Owner |
+| GUI-observed tests | **PARTIAL** | First packaged sweep done 2026-12-09 on the seventeenth portable (§0.11): branding, navigation, Redis page, Tools, About, feedback export and shutdown PASS; compression with colliding names NOT PASS (undiagnosed anomaly); Redis Start/Stop and the collision modal NOT RUN (no managed library installed); plugin lifecycle NOT RUN (no fixture). Installer and clean-VM rows untouched | Owner (remaining rows) |
 
 ---
 
@@ -748,19 +814,14 @@ native source bundle that is part of it was assembled there rather than into the
 
 ## 11. Stop statement
 
-All independent authorised work is complete, including the one authorised packaging build (§12, grant
-quoted in §12.3). The fifteenth build is preserved with matching hashes, the sixteenth carries the
-compliance delta and is preserved outside the repository, unpublished, the matrix is at 75 rows, and §7
-holds a single authorization packet whose build field is already spent.
+All independent authorised work is complete, including the one authorised packaging build (§12, grant quoted in §12.3) and the first packaged GUI sweep (§0.11, 2026-12-09, seventeenth candidate). Three candidates are preserved with matching hashes; nothing was rebuilt, committed, pushed, dispatched or published in this session. The matrix carries 101 data rows and its totals test passes.
 Publication remains the owner's decision; the disposition is
 
 **`BLOCKED FOR PUBLIC RELEASE — local technical qualification passed for tested scope; compliance/environment/approval gates outstanding`**.
 
-No broad audit, feature work, lock redesign, production-code change, or unauthorised remote operation was
-performed, and none should be started on the basis of this packet. What remains is rights decisions
-(K1, `plugins/*`, K6), environment gates (K4, K5, K7), the plugin-lifecycle fixture and the written
-residual-acceptance standard (§7.6), CI dispatch, distribution of the authorised sixteenth build, and one
-open fail-safe diagnostic observation (§12.2) that is not authorized to be patched.
+No broad audit, feature work, lock redesign, production-code change or unauthorised remote operation was performed, and none should be started on the basis of this packet. What remains is rights decisions (K1, `plugins/*`, K6), environment gates (K4, K5, K7), the plugin-lifecycle fixture, the written residual-acceptance standard (§7.6), one real CI run, distribution of an authorised candidate, and two open observations that are **not** authorised to be patched: the fail-safe concurrent-write diagnostic (§12.2) and the packaged image-add anomaly (§0.11, G-08), which needs reproduction before it can even be called a defect.
+
+The next action is the owner's answer to `owner-decisions-packet-2026-12-09.md`. No further local qualification work is executable without one of those fields.
 
 ---
 

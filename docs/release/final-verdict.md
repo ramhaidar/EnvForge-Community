@@ -1,15 +1,10 @@
 # Final Verdict — EnvForge Community Public Release Readiness
 
-Current update: 2026-12-09. **BLOCKED FOR PUBLIC RELEASE.** A1/A2 are implemented and
-the seventeenth candidate was built from `5ba31fc5` plus the archive listing buffer fix.
-The latest source-only tooling corrections address the clean-runner Rust provisioning
-and canonical full-release sequence defects; actual Windows and runner execution remain
-NOT RUN. No new packaging build, commit, push, tag, dispatch or publication was performed
-by the direct-remediation pass. See `qualification/DIRECT-REMEDIATION.md` and
-`qualification/FINAL-REPORT.md` §0.0 for current evidence. K1, K2, K4, K5, K6 and K7 remain
-open. The older evidence below is historical, not the status of the edited tree.
+Current update: 2026-12-09T06:57Z. **BLOCKED FOR PUBLIC RELEASE.** HEAD is `6399752ed3ed670a7adc87a9207921963afe46a0`, working tree clean, `origin/master` equal to HEAD, live remote read read-only returning the same SHA, repository observed `public` (`fork:true`). A1/A2 remain the only
+`src/` edits; the seventeenth candidate is unchanged and was built from `5ba31fc5` plus the archive listing buffer fix.
+Since that build, 26 non-source paths changed (workflows, scripts, docs, `package.json` script entries only). The canonical full-release command provisions, captures and assembles before packaging, so the clean-runner sequence defect is closed at source level; the dependency-installation wrapper is committed and measured on this host (`test:community` **332/332**, `test:deps-install` **25/25**). **Actual runner execution remains NOT RUN.** A first packaged GUI sweep of the seventeenth candidate was completed (`qualification/packaged-gui-seventeenth.md`): branding, navigation, feedback export and shutdown PASS, image add anomaly NOT PASS, Redis start and node-pty GUI NOT RUN. No new packaging build, commit, push, tag, dispatch or publication was performed by this pass. K1, K2, K4, K5, K6 and K7 remain open, and `LEGAL_CLEARANCE`/`PUBLICATION_AUTHORIZED` are false. The open decisions are in `qualification/owner-decisions-packet-2026-12-09.md`; the older evidence below is historical, not the status of the edited tree.
 
-> **Update 2026-12-08 (corrective tooling pass).** `test:community` now runs **257 tests** and passed
+> **Update 2026-12-08 (corrective tooling pass) — historical.** `test:community` now runs **257 tests** and passed
 > **257/257 across 20 consecutive Bash and 20 consecutive PowerShell runs**, plus 20 rounds × 3 concurrent
 > image-stress runs with zero failures, after the owner-authorized A1/A2 source patches (exact BigInt file
 > identity; bounded ownership-aware lock retry). The 219/28/22 figures in the verification table below are

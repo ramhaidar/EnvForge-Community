@@ -1,20 +1,25 @@
 # Qualification Summary — EnvForge Community 4.21.1
 
-Date: 2026-12-08 (UTC)
-Verdict: **BLOCKED FOR PUBLIC RELEASE — frozen candidate preserved**
+Date: 2026-12-08, reconciled 2026-12-09 (UTC)
+Verdict: **BLOCKED FOR PUBLIC RELEASE — frozen candidates preserved**
 
-Released nothing. Tagged nothing. Pushed nothing. Built **once**, under the owner's recorded grant of
-`2026-12-08T08:37:51Z` (§12.3 of `FINAL-REPORT.md` quotes it). The artifacts are preserved outside the
-repository and unpublished. This session ran no `git commit`; another party committed the tree in 11
-commits mid-session.
+**Current state, measured 2026-12-09T06:57Z.** HEAD `6399752ed3ed670a7adc87a9207921963afe46a0`, branch `master`, working tree clean, `origin` `https://github.com/ramhaidar/EnvForge-Community.git`, local `origin/master` equal to HEAD, live remote read read-only returning the same SHA, repository observed `public`, `fork:true`. This session released, tagged, dispatched and published nothing and made no commit; the tree advanced through another party's commits (§1.4 of `FINAL-REPORT.md`).
+
+**Current qualification figures.** `test:community` **332/332** and `test:deps-install` **25/25**, with the companion suites recorded in `FINAL-REPORT.md` §0.10; `test:community-workflows` **33/33** (matrix/verdict/summary totals agreement) was re-run in this pass. 292/292 and 257/257 below and elsewhere are historical.
+
+**Current packaged evidence.** First interactive GUI sweep of the seventeenth candidate (`packaged-gui-seventeenth.md`): branding, first-run chooser, module navigation, Redis page, Tools, About, feedback export and clean shutdown PASS; compression with colliding names NOT PASS (undiagnosed anomaly needing reproduction); Redis Start/Stop and collision modal NOT RUN; no terminal UI for node-pty. Actual runner execution NOT RUN. Legal clearance BLOCKED.
+
+## Historical session record — 2026-12-08
+
+Released nothing. Tagged nothing. Pushed nothing. Built **once**, under the owner's recorded grant of `2026-12-08T08:37:51Z` (§12.3 of `FINAL-REPORT.md` quotes it). The artifacts are preserved outside the repository and unpublished. This session ran no `git commit`; another party committed the tree in 11 commits mid-session.
 
 ---
 
-## Candidate
+## Candidate — fifteenth build (historical record)
 
 | Field | Value |
 |---|---|
-| Source revision (working HEAD) | `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` at the end of the session, 16 commits ahead of `origin/master`. The tests below first ran at `178c55c2`, the compliance work landed at `c3e8d691`, and another party added 11 docs/tooling/legal commits mid-session without touching `src/` or `yarn.lock` |
+| Source revision (working HEAD, historical) | `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` at the end of that session, 16 commits ahead of the then-`origin/master`. The tests below first ran at `178c55c2`, the compliance work landed at `c3e8d691`, and another party added 11 docs/tooling/legal commits mid-session without touching `src/` or `yarn.lock` |
 | Frozen fifteenth-build source revision | `ddb8ce18a01070c1eca9872f211eefaab2525925` (verified still an ancestor of HEAD) |
 | Application version | 4.21.1 |
 | Setup | 155,302,807 B · `424a60a3de8d993bdd2146d3e31d71e311d824c8029e023494a9ab22523bf5ba` ✓ |
@@ -26,6 +31,19 @@ commits mid-session.
 | Original artifacts preserved | **Yes.** All five hashes re-verified at end of session; nothing overwritten, no rebuild |
 
 Every hash was recomputed with `Get-FileHash` at the close of this session, not copied forward.
+
+## Seventeenth build (current candidate, preserved 2026-12-09)
+
+| Field | Value |
+|---|---|
+| Source | `5ba31fc5` plus the then-uncommitted archive listing buffer fix. The current HEAD is **not** this candidate's build source (§1.4) |
+| Setup | `31be3e338c0ddebd49b06e690f51236fdcd95dedd5e4b7afbc683278e73393e2` |
+| Portable | 155,171,251 B · `9c81e731f3cc47a54851a0dd36f580ec3f0c19b0c7864c47343ea48d1e68a27d` |
+| libvips source | `cfc2df6713ce205e7e9087c2d504830fac0e661432be7654ec8b4f842f4725cf` |
+| Native source | `5ee9d8cc41b9db80be6ed7f5fc11f6209fb7fd4beab3de558356a84c97f57703` |
+| All four re-verified 2026-12-09 | yes, byte-identical in `D:\Mise\builds\seventeenth\`, before and after the GUI copy; nothing rebuilt or overwritten |
+| Contents checked 2026-12-09 | 5 licence texts + `COMPLIANCE-MANIFEST.json` + 32 notices; `libvips-42.dll`, `libvips-cpp-8.18.7.dll` and `sharp-win32-x64-0.35.5.node` in `app.asar.unpacked`; native-source archive holds 9 archives, `Cargo.lock`, 4 licence texts and 357 `rust-vendor/` crates |
+| GUI sweep | `packaged-gui-seventeenth.md` |
 
 ## Side effects, stated exactly
 
