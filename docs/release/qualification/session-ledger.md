@@ -196,3 +196,35 @@ At the end of that pass nothing had been committed, pushed, tagged, dispatched o
 **Post-change re-measurement (2026-12-09T04:2xZ).** The 292/292 figure above was measured before `scripts/lib/archive-tool.ts` gained the bounded `maxBuffer` that the seventeenth build depends on. The aggregate was therefore re-run at the exact shipping state — `HEAD 5ba31fc5061e8a103a30371bb6a42a226cba9a03` with that file still modified in the working tree — and returned `tests 292 / pass 292 / fail 0`, exit 0. Both figures are 292/292; the difference is that the second one covers the tree that actually produced the candidate.
 
 The verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.
+
+## 2026-12-09T09:16Z — closeout pass starts (state capture)
+
+Entry state, read from commands, not from memory: HEAD `1c8fbd594feccbd3f55bf695d92b320ed416ff95`, branch `master`, working tree clean. `origin` = `https://github.com/ramhaidar/EnvForge-Community.git`, `upstream` = `https://github.com/xpf0000/FlyEnv.git`. The report's `6399752e` anchor is stale; three commits follow it (`a61e23a1` sandbox K4/K5 handover, `1b9e2de2` packaged GUI sweep, `1c8fbd59` owner decision packet). Those commits and their document edits were not made in this pass.
+
+Older-build inventory, hashed in place, nothing modified:
+
+| Build | Setup SHA-256 | Portable SHA-256 | Location |
+|---|---|---|---|
+| fifteenth | `424a60a3de8d993bdd2146d3e31d71e311d824c8029e023494a9ab22523bf5ba` | `02e007b3badb379ad59d80c2fc0cb9c1c89ebb3aebcb7a26d74636153d0b21b3` | `D:\Mise\preserve\fifteenth\release-community` |
+| sixteenth | `8ed29c9651e7b6686dcd5dd0ade77fd760b4e0594c408085801c5b0d7b54069c` | `aa91e1aa8ea90ab6b392a41df4b387a8c695056ad8eeb5eaa964b6c5f7d7d93f` | `D:\Mise\builds\sixteenth` |
+| seventeenth | `31be3e338c0ddebd49b06e690f51236fdcd95dedd5e4b7afbc683278e73393e2` | `9c81e731f3cc47a54851a0dd36f580ec3f0c19b0c7864c47343ea48d1e68a27d` | `D:\Mise\builds\seventeenth` |
+
+Each hash matches the `SHA256SUMS.txt` shipped beside it. The earlier report line saying no earlier artifact exists was wrong: the fifteenth build is preserved at `D:\Mise\preserve\fifteenth`, not under `D:\Mise\builds`.
+
+No production change, build, commit, push, tag, dispatch, upload or publication was performed in this pass.
+
+## 2026-12-09 late — sandbox stages P–Y (plugin diagnosis, upgrade, updater isolation)
+
+Nine scripted Windows Sandbox runs, all evidence in `D:\Mise\temp\pl-fixture\report-p.txt` … `report-y.txt` and summarised in `k4-k5-sandbox-run-2026-12-09.md`.
+
+| Stage | What it settled |
+|---|---|
+| P | Real runpath is `%LOCALAPPDATA%\Programs\EnvForge-Community-Data`; `<runpath>/plugins.json` is written on add, holding the fixture URL |
+| R | `application:plugin-sources` returns the source (`code 0`), `plugin-installed` returns `[]`, `plugin-market-list` returns 13 official entries |
+| S | Full market reply saved; fixture server logged no app request |
+| U/W | With the main-process inspector and `node:https` wrapped: official 200s, fixture `UNABLE_TO_VERIFY_LEAF_SIGNATURE`; no proxy configured |
+| V | `NODE_EXTRA_CA_CERTS` visible to main changes nothing — Electron BoringSSL trust store |
+| X | Upgrade from the sixteenth build over to the seventeenth: marker and `user.json` preserved (`8ed29c96…` → `31be3e33…`, both 4.21.1) |
+| Y | Inert sentinels under `%APPDATA%\flyenv-updater` and `%APPDATA%\envforge-updater` survive two install/uninstall cycles unchanged |
+
+Corrections recorded in `FINAL-REPORT.md` §0.14 and `plugin-qualification.md` §7: the source does persist, the catalogue does load, the earlier state path was wrong, the "Connected" chip is unconditional, and the earlier claim that NSIS created and deleted `flyenv-updater` does not reproduce. PL-01..PL-10 stay NOT RUN pending a registry on a certificate chain Electron trusts. No eighteenth build, no production patch, no remote operation.

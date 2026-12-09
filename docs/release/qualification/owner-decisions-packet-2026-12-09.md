@@ -35,3 +35,15 @@ Rows 7, 8 and 9 are the environment programme. They are sequential in cost, not 
 ## 4. What the answer cannot change
 
 No answer here licenses a source change, a rebuild of a preserved candidate, a change to a frozen artifact, a secret in chat, or a bypass of TLS, signing or registry identity. Unsigned releases remain your accepted policy; signing is not reopened as a gate. The application engineering freeze holds.
+
+## 5. Superseded — read this instead of §1–§3 (2026-12-09 late)
+
+The packet above was written before the in-sandbox runs. Where it says the VM or the fixture is not authorised, or that only a runner gap remains, it is out of date. Current state:
+
+**Done and evidenced in-sandbox.** Silent install, launch, shutdown, silent uninstall; side-by-side with official v4.21.2; plugin market reachable and driven over the debug port; catalogue loads live (13 official entries); third-party source persists; reinstall over the sixteenth build preserves user data; inert sentinels under both updater caches survive repeated install/uninstall; 13-platform `fs-native-extensions` inventory recorded.
+
+**Not a product defect.** The fixture plugin never installs because the private fixture CA is not trusted by Electron's BoringSSL trust store (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`), and verification must not be disabled. The earlier "source never persists" conclusion was wrong and is corrected in `FINAL-REPORT.md` §0.14.
+
+**Real UI defect, needs a decision.** `src/render/components/Setup/Plugins/index.vue:426-444` shows **Connected** for every configured source regardless of reachability, and a failing source surfaces no error. A status-display fix is specified in `plugin-qualification.md` §7; it is production source and is not applied.
+
+The consolidated request list is in the session answer, not in this file, because several entries there are now answered.
