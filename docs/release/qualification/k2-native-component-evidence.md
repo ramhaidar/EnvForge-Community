@@ -54,6 +54,26 @@ All 28 entries are statically linked into `libvips-42.dll` (`19,018,240` bytes, 
 | `xml2` 2.15.4 | Static in `libvips-42.dll` via `librsvg` | MXE `libxml2` 2.15.4 | `MIT` | Retain copyright/notice | Listed in `versions.json` | Notice text | PARTIAL | Include notice text |
 | `zlib-ng` 2.3.3 | Static in `libvips-42.dll` (`IS_ZLIB_NG=1`) | `build/plugins/zlib-ng/zlib-ng.mk` | `Zlib` | Retain copyright/notice | Listed in `versions.json` | Notice text | PARTIAL | Include notice text |
 
+## 2b. Non-libvips native payload: `fs-native-extensions` prebuild inventory (K2)
+
+The x64 payload ships every platform prebuild of `fs-native-extensions`, not only the Windows one. Measured read-only in the preserved seventeenth candidate, `win-unpacked/resources/app.asar.unpacked/node_modules/fs-native-extensions/prebuilds`, 13 directories, 1,375,352 bytes in total:
+
+| Directory | Bytes | Loads on win32-x64 |
+|---|---|---|
+| `win32-x64` | 272K | yes (7 ms, `k4-k5-sandbox-run-2026-12-09.md` line 121) |
+| `win32-arm64` | 256K | no |
+| `darwin-arm64` | 152K | no |
+| `android-arm64` / `android-x64` | 80K / 76K | no |
+| `android-arm` / `android-ia32` | 68K / 68K | no |
+| `ios-arm64` | 88K | no |
+| `ios-arm64-simulator` / `ios-x64-simulator` | 76K / 36K | no |
+| `linux-arm64` / `linux-x64` | 76K / 76K | no |
+| `darwin-x64` | 72K | no |
+
+`win32-x64` holds `fs-native-extensions.node` (135,680 B) and `fs-native-extensions.bare` (136,192 B). The nine foreign-platform prebuilds fail with `ERR_DLOPEN_FAILED: not a valid Win32 application` — that is the expected result on x64 and is **not** a runtime defect.
+
+Distribution consequence for K2: these are redistributed third-party binaries for platforms this build cannot run, so they belong in the notice/inventory set rather than being deleted for size. Removal would need a rights-backed decision plus build-config change, and is explicitly not part of this qualification round.
+
 ## 3. Lawful Remediation Options (Priority Order, No Code Applied)
 
 1. **Retain current Sharp/libvips binaries & complete notice/source bundle (Recommended)**:
