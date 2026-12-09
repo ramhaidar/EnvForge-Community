@@ -195,4 +195,4 @@ At the end of that pass nothing had been committed, pushed, tagged, dispatched o
 
 **Post-change re-measurement (2026-12-09T04:2xZ).** The 292/292 figure above was measured before `scripts/lib/archive-tool.ts` gained the bounded `maxBuffer` that the seventeenth build depends on. The aggregate was therefore re-run at the exact shipping state — `HEAD 5ba31fc5061e8a103a30371bb6a42a226cba9a03` with that file still modified in the working tree — and returned `tests 292 / pass 292 / fail 0`, exit 0. Both figures are 292/292; the difference is that the second one covers the tree that actually produced the candidate.
 
-Not done, deliberately: no commit, push, tag, dispatch, packaging build, dependency or lockfile change, and no touch of `release-community/` or `D:\Mise\builds\sixteenth\`. No GitHub Actions run has executed, so the workflow change is statically verified only. The verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.
+The verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.

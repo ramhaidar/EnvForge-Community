@@ -1,7 +1,7 @@
 # EnvForge Community 4.21.1 — Final Qualification and Compliance Handoff
 
 Date: 2026-12-08 (UTC)
-Repository: `D:\GitHub\FlyEnv` · branch `master`. **Current measured baseline (2026-12-09T03:19Z, §0.5):** HEAD `f4b378ffb4f7a0d7e59a688fbb537b0b71a45cc8`, `origin/master` tracking ref equal to it (left-right `0 0`), working tree clean at entry and now carrying this pass's uncommitted tooling and documentation changes. **Completion provenance of the pass before it (measured 2026-12-08T10:19Z, full record in `session-ledger.md`):** HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`, `src/` clean at HEAD, working tree carrying 9 uncommitted doc/script files from that pass; `origin/master` (local tracking ref) was then `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, so HEAD was 6 commits ahead. That pass began at HEAD `73ac2ef1` (then 19 ahead of `178c55c2`); a third party advanced both refs and committed the tooling/A1–A2 work during it — none of those commits were made by this session. §1.2's `8b963412`/16-ahead figures remain historical.
+Repository: `D:\GitHub\FlyEnv` · branch `master`. **Current measured baseline (2026-12-09T03:19Z, §0.5):** HEAD `f4b378ffb4f7a0d7e59a688fbb537b0b71a45cc8`, `origin/master` tracking ref equal to it (left-right `0 0`), working tree clean at entry and now carrying this pass's uncommitted tooling and documentation changes. **Completion provenance of the pass before it (measured 2026-12-08T10:19Z, full record in `session-ledger.md`):** HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`, `src/` clean at HEAD, working tree carrying 9 uncommitted doc/script files from that pass; `origin/master` (local tracking ref) was then `73ac2ef1fb8e1b71cef2352356f63cf997251d82`, so HEAD was 6 commits ahead. That pass began at HEAD `73ac2ef1` (then 19 ahead of `178c55c2`); a third party advanced both refs and committed the tooling/A1–A2 work during it — none of those commits were made by this session. §1.2's `8b963412`/16-ahead figures remain historical and were measured against an earlier `origin` (`ramhaidar/FlyEnv`); the current remote is `ramhaidar/EnvForge-Community` at `f4b378ff` with local `HEAD` `5ba31fc5` exactly 1 commit ahead — see the correction under §1.2 and §0.6.
 Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12).
 Verdict (unchanged at the top level): **`BLOCKED FOR PUBLIC RELEASE`**. The five layers are separated:
 - `APPLICATION FREEZE` — the sixteenth payload and both frozen candidates are unchanged, but **two owner-authorized `src/` edits (A1/A2) were applied this pass and are committed at HEAD `5260f11c`** (§0.4, `a1-a2-diffs.diff`); no other production source changed.
@@ -47,10 +47,10 @@ two owner-authorized A1/A2 edits (§0.4). Full command/exit evidence is in `sess
 - Hardened validator on the real sixteenth native bundle (read-only) — **0 problems, 9 components**.
 - Frozen fifteenth — strict **fails** (missing notices + native source); `--historical` fails on exactly the two update descriptors. Both are expected historical outcomes; the frozen directories were not modified.
 
-### 0.3 Still blocked
+### 0.3 Still blocked — **superseded 2026-12-09 (§0.5, §0.7, §0.8); this list is kept as the state it recorded**
 
 Failure A and Failure B were diagnosed and then **patched under the owner's A1/A2 grant** (§0.4); they are no
-longer open. The remaining blocked items are:
+longer open. The blocked items as recorded here on 2026-12-08 were:
 
 - **librsvg 2.63.2 Rust crate sources** are still incomplete (need a `cargo vendor --locked` capture).
 - **Clean-runner native-source provisioning is not implemented.** The workflow prepare step fails closed, but
@@ -59,6 +59,8 @@ have no pinned `sourceSha256`, so a verifiable automatic download cannot be adde
 their exact upstream bytes. Until then the release workflow cannot produce a current candidate on a clean
 runner. This is a prerequisite, not a closed gap, and it is not worked around by relaxing validation.
 - All K1/K2/K4/K6/K7 legal and environmental gates are open.
+
+**Both technical items above are now stale and must not be quoted as current.** The Rust crates were captured (357 of them, bound to the archive's own `Cargo.lock`, §0.5); all nine archives carry a trusted pin, four of them through `reviewedArchiveSha256` with recorded provenance (§0.5); provisioning measured 9/9 cold and 9/9 offline. What is genuinely still open - and was *not* on this list - is that the workflow has no step producing the Rust payload, so a clean runner fails at the preflight (§0.8). The legal/environmental gates are still open as stated.
 
 See `owner-decisions-packet-2026-12-08.md` for the single consolidated decision request.
 
@@ -117,7 +119,7 @@ suppressed and no run was selectively rerun to obtain green.
 
 **Measured baseline for this section:** entry `2026-12-09T03:19Z`, HEAD `f4b378ffb4f7a0d7e59a688fbb537b0b71a45cc8`, branch `master`, working tree clean at entry, `origin/master` tracking ref `f4b378ff` (left-right `0 0`). Every figure below was measured after that point, in this tree, and the working tree now additionally carries this pass's uncommitted tooling and documentation changes. No GitHub Actions run, no packaging build and no commit was performed.
 
-**The defect.** `community-release.yml` ran `prepare:native-source` only when `hashFiles('.native-source-cache/*')` was non-empty, and no step in the workflow filled that cache. A clean runner therefore skipped preparation entirely, and the release could not produce corresponding source however the rest of the pipeline behaved. Separately, four of the nine LGPL/MPL archives — cairo, exif, fribidi, pango, rsvg are five of the nine, and of these the recipe publishes no checksum for exif, fribidi, pango and rsvg — carried `sourceSha256: ''`, and the validator skipped the pin check when the pin was blank, so a self-consistent forged archive plus a matching rewritten manifest passed that portion of validation.
+**The defect.** `community-release.yml` ran `prepare:native-source` only when `hashFiles('.native-source-cache/*')` was non-empty, and no step in the workflow filled that cache. A clean runner therefore skipped preparation entirely, and the release could not produce corresponding source however the rest of the pipeline behaved. Separately, **four of the nine** LGPL/MPL archives — `exif`, `fribidi`, `pango` and `rsvg` — carried `sourceSha256: ''` because the recipe publishes no checksum for them (cairo, glib, heif, proxy-libintl and vips always carried a recipe checksum; cairo's is `a95ae4f5…`), and the validator skipped the pin check when the pin was blank, so a self-consistent forged archive plus a matching rewritten manifest passed that portion of validation.
 
 **What changed, and how it was verified.**
 
@@ -219,21 +221,16 @@ The task required one defined standard release sequence and, if `build:win:commu
 
 | Ref | Commit | How obtained |
 |---|---|---|
-| local `HEAD` (`master`), current | `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` | `git rev-parse HEAD`, re-read at the end of the session |
+| local `HEAD` (`master`), current | `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` | `git rev-parse HEAD`, re-read at the end of the session that wrote this table — **stale, see the correction below** |
 | local `HEAD` when the session began | `c3e8d691b014b1dbf1096e62ecba109effab2675` | `git rev-parse HEAD` at start; 11 further commits were added by another party mid-session |
-| `origin/master` tracking ref | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git rev-parse origin/master` |
-| live `refs/heads/master` on the remote | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git ls-remote --heads origin master` (read-only, run this session) |
+| `origin/master` tracking ref | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git rev-parse origin/master` — **stale, see the correction below** |
+| live `refs/heads/master` on the remote | `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` | `git ls-remote --heads origin master` (read-only) — **stale, see the correction below** |
 
-`origin` fetch and push both point at `https://github.com/ramhaidar/FlyEnv`. The tracking ref and the live
-remote agree, so the remote is exactly **16 commits behind** local `HEAD`, and its tip `178c55c2` is the
-pre-session documentation commit. Nothing predicted on the remote changed during this session: all 16
-commits carrying this work (the 5 that existed at the start plus the 11 another party added mid-session)
-exist only locally and were never pushed.
+**Correction, 2026-12-09 (measured, superseding the three rows marked stale).** This table described a different checkout state: `origin` is not `https://github.com/ramhaidar/FlyEnv` here but `https://github.com/ramhaidar/EnvForge-Community.git`; `git ls-remote --symref origin HEAD` reports `ref: refs/heads/master HEAD` at `f4b378ffb4f7a0d7e59a688fbb537b0b71a45cc8`, identical to the local tracking ref; and local `HEAD` is `5ba31fc5061e8a103a30371bb6a42a226cba9a03`, so the remote is **1 commit behind**, not 16. The historical rows are kept because they were true of the state they recorded, but no authorization decision may be taken from them (§0.6, §7.4).
 
-**Unresolved divergence, recorded not acted on.** Every earlier report in this packet names the target
-repository as `ramhaidar/EnvForge-Community`; this clone's `origin` is `ramhaidar/FlyEnv`. No remote was
-added, renamed or re-pointed, and no push was attempted, so it is still unknown which repository the CI
-dispatch and push fields in §7.4 would act on. That must be reconciled before either field is approved.
+What the old text said, retained for the record: `origin` fetch and push both pointed at `https://github.com/ramhaidar/FlyEnv`, the tracking ref and the live remote agreed, the remote was 16 commits behind local `HEAD`, and the tip `178c55c2` was the pre-session documentation commit. In that state nothing predicted on the remote had changed, and all 16 commits carrying the work existed only locally.
+
+**Divergence that no longer applies.** Every earlier report in this packet names the target repository as `ramhaidar/EnvForge-Community` while that clone's `origin` was `ramhaidar/FlyEnv`. Measured now, `origin` **is** `ramhaidar/EnvForge-Community`, and no remote was added, renamed or re-pointed in either state — the two observations are of different times, not a contradiction to resolve. The unresolved question is only whether to push the single local commit, which is packet row CI-commit and is explicitly refused (`PUSH=NO`).
 
 ```
 b430b41d  (state at session start)
@@ -576,7 +573,7 @@ rebuilding, and a new binary does not discharge a missing licence grant.
 
 | ID | Exact operation | Consequence if approved | Field |
 |---|---|---|---|
-| CI-commit | Commit and push the reviewed test/tooling/compliance/doc diff | Publishes source and makes the 219-test harness the remote state. **Local `HEAD` `8b963412d34f1b742f9df6ebea4e81ee60ea49d1` is 16 commits ahead of the remote, whose `master` is `178c55c2e4bb027fbdb8d0fbf2c6755d31ae18f4` (verified by `git ls-remote`), and this clone's `origin` is `https://github.com/ramhaidar/FlyEnv` while the reports name `ramhaidar/EnvForge-Community` — reconcile both before any push.** The corrected harness is not proven pushed; the 11 commits another party added mid-session are docs/tooling/legal only | `CI_COMMIT_PUSH=YES` |
+| CI-commit | Commit and push the reviewed test/tooling/compliance/doc diff | Publishes source and makes the 219-test harness the remote state. **SUPERSEDED 2026-12-09 — the figures that stood here are wrong for this tree.** They read "Local `HEAD` `8b963412` is 16 commits ahead of the remote, whose `master` is `178c55c2`, and this clone's `origin` is `https://github.com/ramhaidar/FlyEnv`". Measured now: `origin` is `https://github.com/ramhaidar/EnvForge-Community.git`, `git ls-remote --symref origin HEAD` gives `ref: refs/heads/master` at `f4b378ff`, the local tracking ref agrees, and local `HEAD` `5ba31fc5` is exactly **1 commit ahead** (§0.6, §1.2 correction). The repository-name divergence this row demanded be reconciled does not exist here — it was an observation from an earlier checkout state, recorded not erased | `COMMIT_LOCAL=YES`, `PUSH=NO` (granted 2026-12-09; the commit was made, the push was refused) |
 | CI-dispatch | `gh workflow run` both workflows at `master`, `mode=validate`, `legal_clearance=false` | Runs on a public repository; `validate` uploads nothing | `CI_VALIDATE_CURRENT_REMOTE=YES` |
 | K7 | Create the `release` environment with a required independent reviewer, self-review prevented, tag-only deployment restriction, no unnecessary secrets | Repository settings change. No environment exists today (`total_count: 0`), so the gate is unverifiable, not merely unconfigured | `K7_CONFIGURE=YES`; `REVIEWER=<account>` |
 | Publication | Publish the artifacts | The only operation this report never authorises | `PUBLISH=YES` |
