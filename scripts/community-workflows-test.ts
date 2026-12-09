@@ -178,7 +178,7 @@ test('the build runs every required suite before packaging', () => {
     'release-artifact tests must precede packaging'
   )
   assert.match(text, /yarn sbom/, 'a fresh SBOM must be generated')
-  assert.match(text, /yarn validate:release-artifacts/)
+  assert.match(text, /yarn build:win:community:release/)
 
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   const aggregate = String(pkg.scripts?.['test:community'] ?? '')
@@ -567,57 +567,42 @@ test('the acceptance totals match the matrix rows and the verdict', () => {
 
 const NATIVE_SOURCE = 'EnvForge-Community-native-source-8.18.7.tar.gz'
 
-test('the native corresponding-source bundle is prepared before strict validation', () => {
+test('the release workflow invokes the canonical full-release command, not binary-only packaging', () => {
   const { doc } = load('community-release.yml')
   const steps = doc.jobs.build.steps as any[]
-  const buildIndex = steps.findIndex((s) => (s.run ?? '').includes('build:win:community'))
-  const prepIndex = steps.findIndex((s) => (s.run ?? '').includes('prepare:native-source'))
-  const validateIndex = steps.findIndex((s) => (s.run ?? '').includes('validate:release-artifacts'))
-  assert.ok(buildIndex >= 0, 'the build step must exist')
-  assert.ok(prepIndex >= 0, 'the native source bundle must be prepared in the build job')
-  assert.ok(validateIndex >= 0, 'the validation step must exist')
-  assert.ok(
-    buildIndex < prepIndex && prepIndex < validateIndex,
-    'the native source must be prepared after the build and before strict validation'
-  )
+  const build = steps.find((s) => s.run === 'yarn build:win:community:release')
+  assert.ok(build, 'clean runners must execute the full-release command')
+  assert.equal(build.if, undefined)
+  assert.ok(!steps.some((s) => s.run === 'yarn build:win:community'))
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  assert.equal(pkg.scripts['build:win:community:release'], 'node scripts/run-community-release.mjs')
+  assert.match(pkg.scripts['test:community'], /community-full-release-test\.mjs/)
 })
 
-test('a clean runner provisions the native sources instead of skipping preparation', () => {
-  const { doc } = load('community-release.yml')
-  const steps = doc.jobs.build.steps as Array<{ name?: string; run?: string; if?: string }>
-
-  const provision = steps.find((s) => (s.run ?? '').includes('provision:native-source'))
-  assert.ok(provision, 'the build job must provision the pinned native sources')
-  assert.equal(provision.if, undefined, 'provisioning must not be gated on a cache a clean runner lacks')
-  const provisionRun = String(provision.run)
-  assert.match(provisionRun, /--cache=\.native-source-cache/, 'provisioning must name the cache explicitly')
-  assert.match(provisionRun, /--offline/, 'the cache must be re-verified with no network access')
-
-  const prepare = steps.find((s) => (s.run ?? '').includes('prepare:native-source'))
-  assert.ok(prepare, 'the prepare step must exist')
-  assert.equal(prepare.if, undefined, 'the hashFiles gate left a clean runner unable to prepare at all')
-  const prepareRun = String(prepare.run)
-  assert.match(prepareRun, /--cache=\.native-source-cache/)
-  assert.match(prepareRun, /--no-provision/, 'preparation must assemble verified inputs, not fetch its own')
-  assert.match(prepareRun, /--rust-vendor=/)
-  assert.match(prepareRun, /--cargo-lock=/)
-  assert.match(prepareRun, /--toolchain=/)
+test('the canonical command provisions, captures locked Rust source, and assembles before building', () => {
+  const runner = readFileSync('scripts/run-community-release.mjs', 'utf8')
+  const provision = runner.indexOf("tsx('provision-native-source.ts'")
+  const capture = runner.indexOf("tsx('capture-rust-vendor.ts'")
+  const prepare = runner.indexOf("tsx('prepare-native-source.ts'")
+  const build = runner.indexOf("['scripts/run-community-build.mjs']")
+  const validate = runner.indexOf("tsx('community-release-artifacts.ts'")
+  assert.ok(provision >= 0 && provision < capture && capture < prepare && prepare < build && build < validate)
+  assert.match(runner, /'rustup', \['toolchain', 'install', RUST_CAPTURE_TOOLCHAIN/)
+  assert.match(runner, /'--offline'/)
+  assert.match(runner, /'--no-provision'/)
+  assert.match(runner, /--rust-vendor=/)
+  assert.match(runner, /--cargo-lock=/)
+  assert.match(runner, /--toolchain=/)
+  assert.match(runner, /mkdtempSync/)
 })
 
-test('the librsvg Rust crate sources are preflighted before packaging', () => {
-  const { doc } = load('community-release.yml')
-  const steps = doc.jobs.build.steps as Array<{ name?: string; run?: string }>
-  const preflightIndex = steps.findIndex((s) => (s.name ?? '').includes('Rust crate sources'))
-  const buildIndex = steps.findIndex((s) => (s.run ?? '').includes('build:win:community'))
-  assert.ok(preflightIndex >= 0, 'a Rust vendor preflight step must exist')
-  assert.ok(
-    preflightIndex < buildIndex,
-    'the Rust vendor preflight must run before the expensive packaging step'
-  )
-  const run = String(steps[preflightIndex].run)
-  for (const required of ['rust-vendor', 'Cargo.lock', 'rust-toolchain.txt']) {
-    assert.ok(run.includes(required), `the preflight must require ${required}`)
-  }
+test('Rust capture uses the locked dependency graph and checks reviewed identity', () => {
+  const capture = readFileSync('scripts/capture-rust-vendor.ts', 'utf8')
+  assert.match(capture, /'vendor', '--locked'/)
+  assert.match(capture, /trustedSourcePin/)
+  assert.match(capture, /rustLockSha256/)
+  assert.match(capture, /rustCrateCount/)
+  assert.match(capture, /sha256File\(sourceLock\) !== lockHash/)
 })
 
 test('the native corresponding-source bundle is checksummed and uploaded', () => {
