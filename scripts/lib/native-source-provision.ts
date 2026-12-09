@@ -58,7 +58,8 @@ export const DEFAULT_NATIVE_SOURCE_CACHE = '.native-source-cache'
 /** No single reviewed input is close to this; the bound exists so a wrong URL cannot fill a disk. */
 export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 
-export const DOWNLOAD_TIMEOUT_MS = 300_000
+/** The slowest reviewed input is cairo: 47,841,770 bytes needed 369.7s at 129 KB/s on a real Windows host, so a 300s cap could never fetch it. */
+export const DOWNLOAD_TIMEOUT_MS = 600_000
 export const MAX_REDIRECTS = 5
 
 /**
