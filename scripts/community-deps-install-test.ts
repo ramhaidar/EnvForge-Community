@@ -235,6 +235,43 @@ test('the Yarn launcher is resolved from PATH with PATHEXT precedence and a Core
   )
 })
 
+test('a PowerShell-launched process exposes Path, not PATH, and still resolves Yarn', () => {
+  const yarnDir = 'C:\\Program Files\\nodejs'
+  const exists = winExports({ [path.win32.join(yarnDir, 'yarn.cmd')]: yarnDir })
+  assert.equal(
+    resolveYarnLauncher({ platform: 'win32', env: { Path: yarnDir }, existsSync: exists }),
+    path.win32.join(yarnDir, 'yarn.cmd'),
+    'Windows environment names are case-insensitive, so Path must be read as PATH'
+  )
+})
+
+test('an install launched from PowerShell installs with the case-corrected environment', () => {
+  const yarnDir = 'C:\\Program Files\\nodejs'
+  const seen: Array<{ command: string; env: Record<string, string | undefined> }> = []
+  const result = runDepsInstall({
+    platform: 'win32',
+    arch: 'x64',
+    env: { Path: yarnDir, Include: 'C:\\include', Lib: 'C:\\vc\\lib\\x64', Existing: 'kept' },
+    existsSync: () => true,
+    spawnSync: (command: string, _args: string[], options: { env: Record<string, string | undefined> }) => {
+      seen.push({ command, env: options.env })
+      return { status: 0 }
+    },
+    log: () => {}
+  })
+  assert.equal(result.status, 0)
+  assert.ok(
+    seen[0].command.toLowerCase().startsWith(yarnDir.toLowerCase()),
+    `the launcher must be found through Path: ${seen[0].command}`
+  )
+  assert.equal(seen[0].env.LINK, WINDOWS_APP_LIB)
+  assert.equal(seen[0].env.Existing, 'kept')
+  assert.ok(
+    !Object.keys(seen[0].env).some((key) => key !== 'LIB' && key.toUpperCase() === 'LIB'),
+    'the child environment must carry a single LIB spelling'
+  )
+})
+
 test('a .cmd launcher is spawned through cmd.exe with a quoted path', () => {
   const invocation = buildInstallInvocation(
     'C:\\Program Files\\nodejs\\yarn.cmd',

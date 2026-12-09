@@ -54,8 +54,34 @@ export function parseEnvDump(stdout) {
   return env
 }
 
+/**
+ * Windows environment names are case-insensitive, but a plain object copied from `process.env`
+ * (`{ ...process.env }`) or parsed from `cmd /c set` is not: a PowerShell- or cmd-launched
+ * process spells the variable `Path`, so `env.PATH` would be undefined there.
+ */
+export function getEnv(env, name) {
+  if (!env) return undefined
+  const direct = env[name]
+  if (direct !== undefined) return direct
+  const wanted = String(name).toUpperCase()
+  for (const key of Object.keys(env)) {
+    if (key.toUpperCase() === wanted) return env[key]
+  }
+  return undefined
+}
+
+/** Write a variable under one canonical spelling and drop any case-variant duplicate. */
+export function setEnv(env, name, value) {
+  const wanted = String(name).toUpperCase()
+  for (const key of Object.keys(env)) {
+    if (key !== name && key.toUpperCase() === wanted) delete env[key]
+  }
+  env[name] = value
+  return env
+}
+
 function libDirectories(env) {
-  return String(env.LIB ?? '')
+  return String(getEnv(env, 'LIB') ?? '')
     .split(';')
     .map((entry) => entry.trim())
     .filter(Boolean)
@@ -64,8 +90,9 @@ function libDirectories(env) {
 /** Candidate Spectre-mitigated MSVC library directories for the x64 toolset. */
 export function spectreLibCandidates(env) {
   const candidates = []
-  if (env.VCToolsInstallDir) {
-    candidates.push(path.win32.join(env.VCToolsInstallDir, 'lib', 'spectre', 'x64'))
+  const toolsInstallDir = getEnv(env, 'VCToolsInstallDir')
+  if (toolsInstallDir) {
+    candidates.push(path.win32.join(toolsInstallDir, 'lib', 'spectre', 'x64'))
   }
   for (const directory of libDirectories(env)) {
     if (/[\\/]lib[\\/]x64$/i.test(directory)) {
@@ -82,17 +109,18 @@ export function resolveSpectreLibs(env, { existsSync = fsExistsSync } = {}) {
 
 /** Locate the x64 Windows Runtime umbrella import library. */
 export function resolveWindowsAppLib(env, { existsSync = fsExistsSync } = {}) {
-  const override = env[WINDOWS_APP_LIB_ENV]
+  const override = getEnv(env, WINDOWS_APP_LIB_ENV)
   if (override && existsSync(override)) return override
 
   const candidates = []
   for (const directory of libDirectories(env)) {
     candidates.push(path.win32.join(directory, WINDOWS_APP_LIB))
   }
-  const sdkDir = env.WindowsSdkDir
+  const sdkDir = getEnv(env, 'WindowsSdkDir')
   if (sdkDir) {
     const versions = []
-    if (env.WindowsSDKVersion) versions.push(env.WindowsSDKVersion)
+    const sdkVersion = getEnv(env, 'WindowsSDKVersion')
+    if (sdkVersion) versions.push(sdkVersion)
     versions.push('')
     for (const version of versions) {
       const base = version ? [sdkDir, 'Lib', version] : [sdkDir, 'Lib']
@@ -104,7 +132,7 @@ export function resolveWindowsAppLib(env, { existsSync = fsExistsSync } = {}) {
 
 /** A developer command prompt has already exported the compiler and SDK search paths. */
 export function isDeveloperEnvironment(env) {
-  return Boolean(String(env.INCLUDE ?? '').trim() && String(env.LIB ?? '').trim())
+  return Boolean(String(getEnv(env, 'INCLUDE') ?? '').trim() && String(getEnv(env, 'LIB') ?? '').trim())
 }
 
 /** Candidate vcvars64.bat locations, explicit configuration first. */
@@ -113,12 +141,13 @@ export function vcvarsCandidates(env) {
   const fromInstallRoot = (root) => {
     if (root) candidates.push(path.win32.join(root, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat'))
   }
-  fromInstallRoot(env[VS_INSTALL_DIR_ENV])
-  fromInstallRoot(env.VSINSTALLDIR)
-  if (env.VCINSTALLDIR) {
-    candidates.push(path.win32.join(env.VCINSTALLDIR, 'Auxiliary', 'Build', 'vcvars64.bat'))
+  fromInstallRoot(getEnv(env, VS_INSTALL_DIR_ENV))
+  fromInstallRoot(getEnv(env, 'VSINSTALLDIR'))
+  const vcInstallDir = getEnv(env, 'VCINSTALLDIR')
+  if (vcInstallDir) {
+    candidates.push(path.win32.join(vcInstallDir, 'Auxiliary', 'Build', 'vcvars64.bat'))
   }
-  for (const root of [env.ProgramFiles, env['ProgramFiles(x86)']]) {
+  for (const root of [getEnv(env, 'ProgramFiles'), getEnv(env, 'ProgramFiles(x86)')]) {
     if (!root) continue
     for (const year of ['2026', '2022', '2019']) {
       for (const edition of ['Enterprise', 'Professional', 'Community', 'BuildTools']) {
@@ -131,7 +160,7 @@ export function vcvarsCandidates(env) {
 
 /** Query vswhere for installations carrying the C++ x64 build tools (used as a last resort). */
 export function queryVswhere({ env = process.env, spawn = spawnSync } = {}) {
-  const programFilesX86 = env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)'
+  const programFilesX86 = getEnv(env, 'ProgramFiles(x86)') ?? 'C:\\Program Files (x86)'
   const vswhere = path.win32.join(programFilesX86, 'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
   if (!fsExistsSync(vswhere)) return []
   const result = spawn(
@@ -170,7 +199,7 @@ export function buildVcvarsCommand(vcvarsPath) {
 }
 
 export function captureDevEnv(vcvarsPath, { env = process.env, spawn = spawnSync } = {}) {
-  const command = env.ComSpec || env.COMSPEC || 'cmd.exe'
+  const command = getEnv(env, 'ComSpec') || getEnv(env, 'COMSPEC') || 'cmd.exe'
   const result = spawn(command, ['/d', '/s', '/c', buildVcvarsCommand(vcvarsPath)], {
     encoding: 'utf8',
     env,
@@ -208,7 +237,7 @@ function missingWindowsAppLibMessage(env) {
     'The Windows SDK in use does not provide WindowsApp.lib, which @xpf0000/node-window-manager needs to resolve',
     'its C++/WinRT shims. Install a Windows 10/11 SDK (10.0.26100.0 or newer) through the Visual Studio installer,',
     `or set ${WINDOWS_APP_LIB_ENV} to an existing WindowsApp.lib path.`,
-    `LIB=${env.LIB ?? '(unset)'}`
+    `LIB=${getEnv(env, 'LIB') ?? '(unset)'}`
   ].join(' ')
 }
 
@@ -236,7 +265,7 @@ export function findOnPath(name, { platform = process.platform, env = process.en
   const separator = platform === 'win32' ? ';' : ':'
   // Windows paths are case-insensitive; the extensionless name is last so a Node-style shim wins.
   const suffixes = platform === 'win32' ? ['.com', '.exe', '.bat', '.cmd', ''] : ['']
-  for (const directory of String(env.PATH ?? '').split(separator)) {
+  for (const directory of String(getEnv(env, 'PATH') ?? '').split(separator)) {
     if (!directory) continue
     for (const suffix of suffixes) {
       const candidate = pathApi.join(directory, `${name}${suffix}`)
@@ -265,7 +294,7 @@ export function buildInstallInvocation(launcher, args, { platform = process.plat
   if (platform !== 'win32' || !isCmd) {
     return { command: launcher, args: invocationArgs, verbatim: false }
   }
-  const shell = env.ComSpec || env.COMSPEC || 'cmd.exe'
+  const shell = getEnv(env, 'ComSpec') || getEnv(env, 'COMSPEC') || 'cmd.exe'
   return {
     command: shell,
     args: ['/d', '/s', '/c', `""${launcher}" ${invocationArgs.join(' ')}"`],
@@ -300,15 +329,16 @@ export function planInstall(options = {}) {
     const vcvarsPath = locate({ env: childEnv, existsSync })
     if (!vcvarsPath) throw new DepsInstallError(missingBuildToolsMessage())
     const capture = options.captureDevEnv ?? ((target) => captureDevEnv(target, { env: childEnv }))
-    Object.assign(childEnv, capture(vcvarsPath))
+    const captured = capture(vcvarsPath)
+    for (const [key, value] of Object.entries(captured)) setEnv(childEnv, key, value)
     notes.push(`initialized the Visual Studio x64 developer environment from ${vcvarsPath}`)
   }
 
   const windowsAppLib = resolveWindowsAppLib(childEnv, { existsSync })
   if (!windowsAppLib) throw new DepsInstallError(missingWindowsAppLibMessage(childEnv))
   if (!resolveSpectreLibs(childEnv, { existsSync })) throw new DepsInstallError(missingSpectreLibsMessage(childEnv))
-  childEnv.LIB = ensureLibDirectory(childEnv.LIB, path.win32.dirname(windowsAppLib))
-  childEnv.LINK = appendWindowsAppLib(childEnv.LINK)
+  setEnv(childEnv, 'LIB', ensureLibDirectory(getEnv(childEnv, 'LIB'), path.win32.dirname(windowsAppLib)))
+  setEnv(childEnv, 'LINK', appendWindowsAppLib(getEnv(childEnv, 'LINK')))
   notes.push(`linker resolves the C++/WinRT shims through ${WINDOWS_APP_LIB}`)
   return { ...plan(), windowsAppLib }
 }
@@ -316,7 +346,7 @@ export function planInstall(options = {}) {
 /** Run the frozen-lockfile install with the computed environment. Returns the real exit status. */
 export function runDepsInstall(options = {}) {
   const env = options.env ?? process.env
-  if (env[RECURSION_ENV] === '1') {
+  if (getEnv(env, RECURSION_ENV) === '1') {
     throw new DepsInstallError(
       'Refusing to recurse: the dependency installer is already active. The wrapper must not be wired to the package install lifecycle; invoke it as yarn deps:install.'
     )
