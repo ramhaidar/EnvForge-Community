@@ -130,7 +130,23 @@ the owner authorizes an engineering change.
 | COEX-01..COEX-09 | K5 | K5 blocking row |
 | RELOC-01..n | relocation | `4.6` |
 
-## 6. What this plan cannot do
+## 6. Developer-host pre-observations, 2026-12-09 — none of these is a row
+
+The packaged sweep in `packaged-gui-seventeenth.md` ran on the developer host against the seventeenth portable. It gives the VM run a known-good baseline and nothing more. Rows it touches but does **not** satisfy:
+
+| Row | What the developer host already saw | What the clean environment must still prove |
+|---|---|---|
+| VM-01 portable launch | Window titled `EnvForge Community`, first-run chooser rendered, no error dialog, 7 processes under the launcher | Same under a fresh OS profile with no developer tooling, no prior caches, record time-to-first-window |
+| VM-02 adjacent data root | `EnvForge-Community-Data` beside the executable; `%APPDATA%\envforge-community` last written 2026-12-08, before this run | Before/after inventory of `%APPDATA%` and `%LOCALAPPDATA%` on a machine where an official build may also exist |
+| VM-03 portable restart | not attempted; shutdown after a single session was clean, 0 remaining PIDs | Markers surviving a real close/relaunch cycle |
+| VM-10 module-page guidance | Redis Service/Version/Configuration/Log, the Tools grid and About rendered with real text | Same on a machine with no managed runtimes installed at all, where empty-state guidance is the thing under test |
+| VM-12 security prompts | not attempted — the binary was launched from a scratch directory by a standard user | SmartScreen/Defender behaviour at default settings, recorded factually |
+
+Consequences to carry into the VM run: the packaged image-add path produced an anomaly on the developer host (G-08) that must be reproduced there before it is characterised, and Redis Start/Stop plus the occupied-port modal cannot be exercised at all until a managed Redis library exists in the environment (the Version tab offers only network `Install`).
+
+---
+
+## 7. What this plan cannot do
 
 It cannot substitute for the environment. Every row above requires either Sandbox or a disposable VM,
 and COEX rows additionally require an authorized legitimate official build. Until both exist, the
