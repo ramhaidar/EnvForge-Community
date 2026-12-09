@@ -47,6 +47,24 @@ setup `.blockmap`; the fifteenth directory still does (frozen, not cleaned).
 - No other owner grant for build, push, dispatch, environment creation, K1/K2/K4/K5/K6/K7 action, or
   publication exists in this session.
 
+**Addendum, 2026-12-09 04:1xZ — grants given after that audit was written.** The owner answered the
+consolidated authorization packet in a single `ask_user_question` reply. Verbatim, and recorded here because
+this file is the designated grant audit:
+
+```
+OWNER AUTHORIZATION
+COMMIT_LOCAL=YES
+PUSH=NO
+CI_DISPATCH=NO
+BUILD_17=YES
+PUBLICATION_DESTINATION=ramhaidar/EnvForge-Community
+PUBLICATION_REF=master
+PUBLICATION_AUTHORIZED=NO
+LEGAL_CLEARANCE=NO
+```
+
+What each grant produced, and what it did not: `COMMIT_LOCAL` produced commit `5ba31fc5061e8a103a30371bb6a42a226cba9a03` on `master`, 21 paths, staged by explicit path after review, no amend and no reset. `PUSH=NO` was honoured: the earlier statement that no push exists in this session is still literally true — local `HEAD` is 1 commit ahead of `origin/master` `f4b378ff` and nothing was sent. `CI_DISPATCH=NO` was honoured: no `gh workflow run`, no `validate` run. `BUILD_17=YES` produced one packaging build in the isolated worktree `D:\Mise\builds\seventeenth-src` at `5ba31fc5`, preserved at `D:\Mise\builds\seventeenth` (hashes in `FINAL-REPORT.md` §0.7); the fifteenth and sixteenth were not written to. `PUBLICATION_AUTHORIZED=NO` and `LEGAL_CLEARANCE=NO` mean no publication step, no tag, no release, no upload, and no rights conclusion. Nothing in this addendum grants K1, K2, K4, K6 or K7 — all remain open.
+
 ## Completion provenance (re-measured 2026-12-08T10:19Z)
 
 - HEAD `5260f11cec39596902b87f94b6dd81bc165b5cbb`; branch `master`; `origin/master` (local tracking ref)
@@ -171,6 +189,10 @@ What was established, each by command output:
 - **Rust crate sources are captured, not asserted.** `yarn capture-rust-vendor`: 357 crates, `Cargo.lock` sha256 `e79e2a2735a0b5b151bb4133becd3008223fabedd34a8b787a872edab9854941` — identical to the lockfile inside the pinned librsvg 2.63.2 archive — toolchain `rustc 1.100.1 (20ddd0171 2026-11-25)`. Strict validation now requires the Cargo.lock / `rust-vendor/` / `RUST-VENDOR-MANIFEST.json` bijection; the sixteenth artifact needs the explicit `historical` flag.
 - **Two provisioning defects were found by running it, not by reasoning.** GitLab answered `406` to Node's fetch for cairo and `200` to curl for the same URL and headers, so the module now drives curl itself with `-L` omitted, keeping every hop inside the allowlist. GitHub answers the libheif release-asset download with a redirect to `release-assets.githubusercontent.com`, which was not an allowed origin; the host is now allowed for `github.com` pins only.
 
-Measured gates this pass, all exit 0: `test:community` 292/292, `test:native-compliance` 65/65, `test:plugin-policy` 55/55, `test:community-workflows` 33/33, `test:community-release-artifacts` 25/25, `test:community-zip` 9/9, `test:release-safety` 12/12, `git diff --check` clean, actionlint 1.7.7 clean on every workflow (downloaded to a temp dir, not installed, not added to the repo).
+Measured gates in that pass, all exit 0: `test:community` 292/292, `test:native-compliance` 65/65, `test:plugin-policy` 55/55, `test:community-workflows` 33/33, `test:community-release-artifacts` 25/25, `test:community-zip` 9/9, `test:release-safety` 12/12, `git diff --check` clean, actionlint 1.7.7 clean on every workflow (downloaded to a temp dir, not installed, not added to the repo).
+
+At the end of that pass nothing had been committed, pushed, tagged, dispatched or built. **That changed after the owner's grant** (`COMMIT_LOCAL=YES`, `BUILD_17=YES`, recorded verbatim above): commit `5ba31fc5`, then one packaging build in an isolated worktree, preserved at `D:\Mise\builds\seventeenth`. `release-community/` and `D:\Mise\builds\sixteenth\` were never written to; `yarn.lock` and Electron `39.8.10` are unchanged. No GitHub Actions run has executed, so the workflow change remains statically verified only — and §0.8 of `FINAL-REPORT.md` records that a clean runner would in any case fail at the Rust preflight.
+
+**Post-change re-measurement (2026-12-09T04:2xZ).** The 292/292 figure above was measured before `scripts/lib/archive-tool.ts` gained the bounded `maxBuffer` that the seventeenth build depends on. The aggregate was therefore re-run at the exact shipping state — `HEAD 5ba31fc5061e8a103a30371bb6a42a226cba9a03` with that file still modified in the working tree — and returned `tests 292 / pass 292 / fail 0`, exit 0. Both figures are 292/292; the difference is that the second one covers the tree that actually produced the candidate.
 
 Not done, deliberately: no commit, push, tag, dispatch, packaging build, dependency or lockfile change, and no touch of `release-community/` or `D:\Mise\builds\sixteenth\`. No GitHub Actions run has executed, so the workflow change is statically verified only. The verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.

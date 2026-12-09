@@ -5,8 +5,8 @@ Repository: `D:\GitHub\FlyEnv` · branch `master`. **Current measured baseline (
 Frozen candidates: **fifteenth** `release-community/` (source `ddb8ce18a01070c1eca9872f211eefaab2525925`); **sixteenth** `D:\Mise\builds\sixteenth\` (built at `c3e8d691` with a dirty tree, §12).
 Verdict (unchanged at the top level): **`BLOCKED FOR PUBLIC RELEASE`**. The five layers are separated:
 - `APPLICATION FREEZE` — the sixteenth payload and both frozen candidates are unchanged, but **two owner-authorized `src/` edits (A1/A2) were applied this pass and are committed at HEAD `5260f11c`** (§0.4, `a1-a2-diffs.diff`); no other production source changed.
-- `LOCAL TECHNICAL QUALIFICATION` — **292/292, exit 0** (`test:community`, measured 2026-12-09 after this pass's suites were added; 260/260 was the figure at the completion of the previous pass, before `native-source-provision-test.ts` and `rust-vendor-test.ts` existed; 257/257 was measured across 20 consecutive Bash and 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added), plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
-- `PACKAGING AND CORRESPONDING SOURCE` — **superseded 2026-12-09 by §0.5.** The sentence that stood here ("clean-runner provisioning of the native bundle is not implemented (4 of 9 required archives lack a pinned checksum)", and "librsvg 2.63.2 Rust crate sources remain incomplete") no longer describes the tree: all nine archives now resolve to a trusted pin, a provisioner fills a clean cache (measured 9/9, then 9/9 offline), and 357 librsvg crates are captured against the archive's own `Cargo.lock`. What remains open here is a GitHub Actions run and a packaging build; corresponding source is prepared and verified by tooling that has been run, not yet by a pipeline that has been run.
+- `LOCAL TECHNICAL QUALIFICATION` — **292/292, exit 0** (`test:community`). The first run of that figure predates the `archive-tool` change the seventeenth candidate depends on, so the aggregate was **re-run at the exact shipping state** (`HEAD 5ba31fc5` with that file modified in the working tree) and returned 292/292, 0 failures, exit 0 (§0.2). 260/260 was the completion figure of the pass before it; 257/257 was measured across 20 consecutive Bash and 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added. Plus 20 rounds × 3 concurrent image-stress runs, all clean after the A1/A2 patches (§0.4).
+- `PACKAGING AND CORRESPONDING SOURCE` — **superseded 2026-12-09 by §0.5, and narrowed again by §0.8.** The sentence that stood here ("clean-runner provisioning of the native bundle is not implemented (4 of 9 required archives lack a pinned checksum)", and "librsvg 2.63.2 Rust crate sources remain incomplete") no longer describes the tree: all nine archives resolve to a trusted pin, a provisioner fills a clean cache (measured 9/9, then 9/9 offline), 357 librsvg crates are captured against the archive's own `Cargo.lock`, and a seventeenth candidate was built and validated (§0.7). **But the clean-runner path is still not executable:** the workflow's Rust preflight demands `.native-source-cache/rust-vendor`, `Cargo.lock` and `rust-toolchain.txt`, and no workflow step creates them — `capture-rust-vendor` is never invoked. A fresh runner fails at that preflight. See §0.8.
 - `LEGAL AND ENVIRONMENTAL CLEARANCE` — K1 (BSD-3 vs MIT), K2 (plugins), K4 (VM), K6 (name) and K7 (environment) all remain open.
 - `PUBLIC RELEASE` — blocked.
 
@@ -42,6 +42,7 @@ two owner-authorized A1/A2 edits (§0.4). Full command/exit evidence is in `sess
 ### 0.2 Measured results this pass
 
 - `yarn test:community` — **292/292, exit 0** (2026-12-09, after the provisioning and Rust-vendor suites were added). The previous pass closed at **260/260, exit 0**; 257/257 was the figure across 20 consecutive Bash + 20 consecutive PowerShell runs before the ownership-guard and gate-agreement tests were added (pre-A1/A2: 248, see §0.4). Companion aggregates on 2026-12-09: `test:native-compliance` 65/65, `test:plugin-policy` 55/55, `test:community-workflows` 33/33, `test:community-release-artifacts` 25/25, `test:community-zip` 9/9, `test:release-safety` 12/12, all exit 0.
+- `yarn test:community` **re-run at the shipping state, 2026-12-09T04:2xZ** — **292/292, 0 fail, exit 0**, recorded against `HEAD 5ba31fc5061e8a103a30371bb6a42a226cba9a03` with `scripts/lib/archive-tool.ts` still modified in the working tree. This matters because the earlier 292 figure predates that file's change, and `test:community` includes `archive-tool-test.ts` plus suites that import the module. Same count, but this run covers the tree that produced the seventeenth candidate.
 - `validate:release-artifacts --dir=<disposable sixteenth copy>` — **exit 0**; the native source `66402b8…` is now in `SHA256SUMS.txt`.
 - Hardened validator on the real sixteenth native bundle (read-only) — **0 problems, 9 components**.
 - Frozen fifteenth — strict **fails** (missing notices + native source); `--historical` fails on exactly the two update descriptors. Both are expected historical outcomes; the frozen directories were not modified.
@@ -134,7 +135,67 @@ suppressed and no run was selectively rerun to obtain green.
 
 **Two real defects this measurement found, both fixed.** GitLab answered `406` to Node's fetch for cairo's URL and `200` to curl for the same URL and headers, so a fetch-only provisioner could not obtain cairo at all; the module now drives curl itself (no `-L`, so every hop still passes the allowlist). GitHub answers the libheif release-asset download with a redirect to `release-assets.githubusercontent.com`, which was not an allowed origin, so libheif could not be provisioned; the host is now listed for `github.com` pins. Both were found by running the provisioner against the live origins, not by reasoning about it.
 
-**What this does not establish.** No GitHub Actions run has executed (the workflow change is static and locally tested only). No packaging build has run, so no artifact contains the A1/A2 patches or this tooling. Provisioning proves that pinned upstream bytes are obtainable and verified from a clean cache; it does not establish redistribution rights for any component, and the release verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.
+**What this does not establish.** No GitHub Actions run has executed (the workflow change is static and locally tested only). No packaging build had run when this section was written — one has since (§0.7). Provisioning proves that pinned upstream bytes are obtainable and verified from a clean cache; it says nothing about the Rust crate payload, which the workflow preflight requires but no step produces (§0.8). It does not establish redistribution rights for any component, and the release verdict is unchanged: **BLOCKED FOR PUBLIC RELEASE**.
+
+### 0.6 Owner grants recorded 2026-12-09, and what was done with them
+
+The owner's answer to the consolidated packet, recorded verbatim:
+
+```
+COMMIT_LOCAL=YES
+PUSH=NO
+CI_DISPATCH=NO
+BUILD_17=YES
+PUBLICATION_DESTINATION=ramhaidar/EnvForge-Community
+PUBLICATION_REF=master
+PUBLICATION_AUTHORIZED=NO
+LEGAL_CLEARANCE=NO
+```
+
+**Local commit — done.** `5ba31fc5` (`feat(release): provision pinned native sources and capture librsvg Rust crates`), 21 files, 1,879 insertions, 74 deletions, parent `f4b378ff`, working tree clean afterwards. The earlier "16-file" figure in §0.5 counted modified tracked files only; the diff is 21 paths because five of them are new files (`scripts/lib/native-source-provision.ts`, `scripts/provision-native-source.ts`, `scripts/capture-rust-vendor.ts`, `scripts/native-source-provision-test.ts`, `scripts/rust-vendor-test.ts`). Every path was reviewed before staging and staged by explicit path — no `git add -A`, no amend, no reset. Nothing in the commit is a credential, a downloaded archive, a generated executable or personal data. The `PRIVATE KEY` text does appear in the tree in places that are all test fixtures, negative detectors or documentation, never a real key: `community-release-artifacts-test.ts:249` and `community-release-artifacts.ts:159` (the retired-header scan and its fixture), `community-host-store-test.ts`, `plugins/opensearch/tests/tls.test.ts`, and two Go tests that encode a throwaway PEM block (`unix_business_test.go`, `unix_ca_test.go`). None of those files is part of this commit except the two `community-release-artifacts*` entries, which are the detector and its fixture.
+
+**Remote verification (read-only, no push).** `origin` is `https://github.com/ramhaidar/EnvForge-Community.git`; `git ls-remote --symref origin HEAD` reports `ref: refs/heads/master HEAD` with `f4b378ff` and `refs/heads/master` at `f4b378ff`, equal to this clone's tracking ref. Local `HEAD` is therefore exactly **1 commit ahead** of the remote, and that commit is not published. Repository visibility was not read: it needs an authenticated API call, and nothing in this pass was authorized to make one.
+
+**Not done, by explicit instruction:** no push, no workflow dispatch, no tag, no release, no upload. `PUBLICATION_AUTHORIZED=NO` and `LEGAL_CLEARANCE=NO` mean the technical work below does not move the release verdict.
+
+### 0.7 Seventeenth build — built, validated, preserved 2026-12-09
+
+Provenance: isolated worktree at `D:\Mise\builds\seventeenth-src` checked out from commit `5ba31fc5`, **plus one uncommitted release-tooling fix** described below. `yarn install --frozen-lockfile` (lockfile unchanged), `node_modules` never copied from another tree, and the build ran via `yarn build:win:community` with `BUILD_EXIT=0` in 5 min 9 s. The fifteenth (`release-community/`) and sixteenth (`D:\Mise\builds\sixteenth\`) were not written to; the fifteenth's two executables still hash to `424a60a3…` and `02e007b3…`, matching §1.1.
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `EnvForge-Community-Setup-4.21.1.exe` | 155,450,375 | `31be3e338c0ddebd49b06e690f51236fdcd95dedd5e4b7afbc683278e73393e2` |
+| `EnvForge-Community-Portable-4.21.1.exe` | 155,171,251 | `9c81e731f3cc47a54851a0dd36f580ec3f0c19b0c7864c47343ea48d1e68a27d` |
+| `EnvForge-Community-libvips-8.18.7-source.tar.gz` | 28,065,474 | `cfc2df6713ce205e7e9087c2d504830fac0e661432be7654ec8b4f842f4725cf` |
+| `EnvForge-Community-native-source-8.18.7.tar.gz` | 142,153,312 | `5ee9d8cc41b9db80be6ed7f5fc11f6209fb7fd4beab3de558356a84c97f57703` |
+
+Candidate preserved at `D:\Mise\builds\seventeenth\`; `SHA256SUMS.txt` written by the strict validator, which exited 0.
+
+**Verified on the packaged candidate, not inferred:** no `latest*.yml` or `*.blockmap` anywhere in the release directory; `win-unpacked/resources/legal/licenses/` carries the five licence texts, `COMPLIANCE-MANIFEST.json` and the 32 notices; `win-unpacked/resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib/` carries `libvips-42.dll` and `libvips-cpp-8.18.7.dll`; the asar still contains the A1 literals (`No images selected for compression`, `Save location is required before starting compression`, `Backup directory is required when overwrite source files is enabled`) and the A2 literal `envforge-image-recovery-lock`, so both patches are in the payload even though the bundle is minified. The native-source bundle contains the nine archives, `Cargo.lock`, `RUST-VENDOR-MANIFEST.json` and 357 `rust-vendor/` crate directories.
+
+**GUI acceptance.** The packaged portable executable launched and rendered its first-run screen: window `EnvForge Community`, branded module chooser listing Site/PHP/Node.js/Java/Python/Go/.NET/Ruby/Rust and the AI Coding section, `Apply and start` active, no missing assets or blank panes. This is a launch-and-render check, not a full interactive acceptance pass; K7 still calls for an independent clean-environment observer.
+
+**A new defect this build found, and the fix that is NOT yet committed.** Assembly failed first with `tar listing failed … spawnSync C:\WINDOWS\System32\tar.exe ENOBUFS`: Node's default 1 MiB `maxBuffer` is exceeded by `tar -tzf` once 357 vendored crates are inside the bundle, and the error surfaces as an opaque buffer overflow rather than a tar error. `scripts/lib/archive-tool.ts` now passes a bounded 64 MiB `maxBuffer` on the three listing calls. With that change the bundle assembled and verified. **The fix is left uncommitted deliberately** — the owner's commit grant covered the reviewed 21-path diff, and this one is a separate change that should be reviewed on its own. The candidate above is therefore built from `5ba31fc5` plus that uncommitted tooling change; that provenance must be carried with it.
+
+**What this does not prove.** The build is unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`), it was not installed through the NSIS installer, no clean VM or Sandbox run exists, and nothing has been uploaded. The verdict remains **BLOCKED FOR PUBLIC RELEASE**.
+
+### 0.8 Clean-runner path is still not executable — confirmed defect, 2026-12-09
+
+§0.5 and §0.7 said the only things left were a GitHub Actions run and a packaging build. **That was wrong, and this section records the correction.** Verified against the workflow and `package.json`:
+
+- The provisioning step (`.github/workflows/community-release.yml:262-272`) runs `yarn provision:native-source`, and that command fills **only the nine archives**. `scripts/provision-native-source.ts` has no Rust handling at all.
+- The next step, "Preflight the librsvg Rust crate sources" (`:274-286`), hard-fails when `.native-source-cache/rust-vendor`, `.native-source-cache/Cargo.lock` or `.native-source-cache/rust-toolchain.txt` is absent.
+- **No workflow step creates those three paths.** `yarn capture-rust-vendor` (`package.json:105`) is never invoked anywhere in `.github/`; its only mention there is a comment at `:280` describing it. There is no `actions/cache` restore either.
+
+Consequence, stated plainly: on a clean runner the job now fails at the preflight, before packaging — which is a better failure than the old silent skip, but it is still a failure. The corresponding-source path is executable **on this machine only**, because the Rust payload was captured by hand into `node_modules/.cache/native-compliance` and, for the seventeenth build, copied into the isolated checkout's `.native-source-cache`. My own §0.7 run reproduced exactly that shape: the payload was copied in, never produced by a pipeline step.
+
+What closing it requires (not done, and not authorized): either invoke `capture-rust-vendor` in the workflow before the preflight, or cache the payload between runs and populate it once. Either choice needs a decision about network access and time on the runner, so it is a change to propose, not to smuggle in.
+
+**This does not invalidate measured results.** The nine-archive provisioner really did run 9/9 cold and 9/9 offline; the Rust vendor really was captured with 357 crates bound to the archive's `Cargo.lock`; the seventeenth candidate really was built and validated. What was overstated is that a clean runner could do the same unaided.
+
+### 0.9 Requirement §3.2 (standard release sequence, canonical command) — not done
+
+The task required one defined standard release sequence and, if `build:win:community` stays binary-only, an explicit canonical full-release command. Confirmed absent: `package.json` offers only `build:win:community`, `build:win:community:nsis` and `build:win:community:portable`, with no full-release script; `scripts/run-community-build.mjs:76` assembles the libvips source bundle and never the native-source bundle, so build plus source assembly plus validation remain three separate manual commands; and no document labels `build:win:community` as binary-only or names a canonical sequence. The ordered list exists only as the workflow's step order, which — per §0.8 — does not currently run end to end on a clean runner. Recorded as an unmet requirement, not as delivered.
 
 ## 1. Candidate identity and preservation
 
