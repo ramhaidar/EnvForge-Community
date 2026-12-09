@@ -17,7 +17,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { win32 } from 'node:path'
 
 export type ArchiveToolName = 'windows-system-tar' | 'path-tar'
 
@@ -83,15 +83,15 @@ export const resolveArchiveTool = (options: ResolveArchiveToolOptions = {}): Arc
   }
 
   const systemRoot = options.systemRoot ?? process.env.SystemRoot ?? 'C:\\Windows'
-  const systemTar = join(systemRoot, 'System32', 'tar.exe')
+  const systemTar = win32.join(systemRoot, 'System32', 'tar.exe')
 
   const candidates: Array<{ command: string; name: ArchiveToolName }> = [
     { command: systemTar, name: 'windows-system-tar' }
   ]
-  for (const entry of pathValue.split(delimiter)) {
+  for (const entry of pathValue.split(win32.delimiter)) {
     const dir = entry.trim().replace(/^"|"$/g, '')
     if (dir === '') continue
-    candidates.push({ command: join(dir, 'tar.exe'), name: 'path-tar' })
+    candidates.push({ command: win32.join(dir, 'tar.exe'), name: 'path-tar' })
   }
 
   const rejectedGnu: string[] = []

@@ -15,13 +15,14 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, win32 } from 'node:path'
 import test from 'node:test'
 
 import {
   createArchive,
   isGnuTarVersion,
   listArchiveEntries,
+  listArchiveEntriesVerbose,
   resolveArchiveTool
 } from './lib/archive-tool'
 
@@ -38,8 +39,8 @@ test('a GNU tar version string is recognised as GNU', () => {
 })
 
 test('on Windows the system bsdtar wins even when GNU tar comes first in PATH', () => {
-  const gitTar = ['D:', 'Program Files', 'Git', 'usr', 'bin', 'tar.exe'].join(sep)
-  const systemTar = ['C:', 'Windows', 'System32', 'tar.exe'].join(sep)
+  const gitTar = ['D:', 'Program Files', 'Git', 'usr', 'bin', 'tar.exe'].join(win32.sep)
+  const systemTar = ['C:', 'Windows', 'System32', 'tar.exe'].join(win32.sep)
   const asked: string[] = []
 
   const tool = resolveArchiveTool({
@@ -61,7 +62,7 @@ test('on Windows the system bsdtar wins even when GNU tar comes first in PATH', 
 })
 
 test('on Windows a GNU tar on PATH is refused when no usable system tar exists', () => {
-  const gitTar = ['D:', 'Program Files', 'Git', 'usr', 'bin', 'tar.exe'].join(sep)
+  const gitTar = ['D:', 'Program Files', 'Git', 'usr', 'bin', 'tar.exe'].join(win32.sep)
 
   assert.throws(
     () =>
@@ -82,7 +83,7 @@ test('on Windows a GNU tar on PATH is refused when no usable system tar exists',
 })
 
 test('on Windows a non-GNU tar on PATH is a usable fallback when the system copy is absent', () => {
-  const fallbackTar = ['D:', 'tools', 'bsdtar', 'tar.exe'].join(sep)
+  const fallbackTar = ['D:', 'tools', 'bsdtar', 'tar.exe'].join(win32.sep)
 
   const tool = resolveArchiveTool({
     platform: 'win32',
@@ -114,7 +115,7 @@ test('on non-Windows platforms the PATH tar is used as-is', () => {
   const tool = resolveArchiveTool({
     platform: 'linux',
     pathValue: '/usr/bin:/bin',
-    exists: (candidate) => candidate === ['', 'usr', 'bin', 'tar'].join(sep),
+    exists: (candidate) => candidate === ['', 'usr', 'bin', 'tar'].join(win32.sep),
     probeVersion: () => GNU_VERSION
   })
 
