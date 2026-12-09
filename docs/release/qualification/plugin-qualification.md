@@ -78,3 +78,22 @@ Given (1)–(4) the ten steps are already specified in handoff §10.2 and need n
 If the owner has no such registry, the correct outcome for this gate is an explicit owner decision that
 packaged plugin lifecycle acceptance is deferred, recorded as a disclosed gap — not a silent lowering
 of the gate and not an inference from the developer-harness result.
+
+## 6. Fixture specification — two versions, benign, licensed (prepared, not built or hosted)
+
+Nothing here has been created, published or hosted. This is the exact artefact set a single owner grant would authorise, written so that no design work remains once the grant exists.
+
+**Content.** A plugin named `EnvForge Qualification Fixture`, id `org.envforge.qualification.fixture`, licence `MIT-0` (no attribution burden, unambiguously redistributable), authored wholly for this test. Frontend: one page that renders a fixed string and its own version. Backend: one command returning that string plus `process.platform` and the plugin's own directory path. No credentials, no network calls, no filesystem access outside its own directory, no hosts edits, no privileged operations, no native binary in v1.
+
+| Version | `version` | Delta from the previous | Used for |
+|---|---|---|---|
+| 1 | `1.0.0` | — | PL-01 admission, PL-02 consent, PL-03 install, PL-04 use, PL-05 restart persistence, PL-07 enable/disable, PL-08 relocation, PL-09 uninstall |
+| 2 | `1.1.0` | new rendering string, a settings key with a defined default, and a one-way settings migration | PL-06 update |
+
+**Manifest per version.** `id`, `name`, `version`, `license: MIT-0`, the module entry, the command entry, and a `sha256` for the artefact. Both versions are pinned by full SHA-256 and recorded in the packet before hosting; no version is reused with different bytes.
+
+**Hosting.** A restricted HTTPS origin the owner controls, with a certificate chain already trusted by the test machine. Explicitly excluded: a public tunnel, a self-signed or installed root CA, any TLS verification bypass, any proxy that rewrites the manifest, and any secret embedded in the fixture. The registry base URL is configuration, not a hardcoded default.
+
+**What each run must record.** The origin string displayed at admission, the consent text shown before install, the installed id/version/hash against the pinned values, evidence that no official activation occurred, the state root touched, what survives a restart and a portable move, and the exact file/state residue after uninstall. PL-06 additionally records the pre-update version and that the migration ran once.
+
+**Boundaries that stay in force.** The developer loopback harness result already recorded is not a substitute for any PL row. No fixture may be published to a public registry, and no third-party plugin from the public catalog may be used as a stand-in, because that would be an unlicensed distribution and an unauthorised dependency on an upstream service.
