@@ -44,3 +44,23 @@ Status: **BLOCKED** (metadata discrepancy remains unresolved pending owner/upstr
 > Could you please confirm whether BSD 3-Clause is the intended license for modified source and independently compiled binary redistributions of the open-source codebase, and whether `package.json` `"MIT"` is simply historical metadata?
 >
 > Thank you!
+
+## 5. Scope determination — what each declaration actually covers (2026-12-09)
+
+The question is not which label is nicer; it is what each artefact on disk can be read as granting. Observed on the current tree:
+
+| Declaration | Where it lives | Files it can plausibly bind | Grant it actually makes |
+|---|---|---|---|
+| `BSD 3-Clause License`, `Copyright (c) 2023, 徐鹏飞` | root `LICENSE` only, unchanged since `c82bcf90` | Conventionally the whole repository as the author distributed it, except where a file or subtree carries its own notice | Source and binary redistribution, with or without modification, if notice, conditions and disclaimer are retained and no endorsement is implied |
+| `"license": "MIT"` | `package.json` line 114 only | Nothing by itself: package metadata is a claim about the package, not a licence text | No grant on its own. No `MIT` licence text exists in the tree, so a redistributor relying on it cannot reproduce the terms they would have to ship |
+| `- **License**: MIT` | `AGENTS.md` | Repository documentation for AI agents | None. It is a restatement of the stale metadata |
+| Fork-authored files | `build/icons/envforge/*`, `scripts/community-*`, these documents | Fork's own work | Controlled by the fork owner; can be licensed consistently once K1 is settled |
+
+No file in `src/`, `plugins/` or `scripts/` carries an `SPDX-License-Identifier` header (searched, zero hits), and no subtree has its own `LICENSE` (K1-E8). So there is exactly one operative licence text in the tree, and it says BSD-3-Clause.
+
+**Determination, stated at the confidence the evidence supports.** On the primary evidence, modified source and compiled binaries from this repository may be redistributed under **BSD-3-Clause** with the notice retained, and the `MIT` string is metadata the author never updated — the history is unambiguous about that (MIT written in 2020 with no `LICENSE` file present; BSD-3 chosen by the author in 2023). What the evidence cannot do is bind the author to that reading without their word, because a redistributor who relies on BSD-3 while the author says MIT has no better position either way: both are permissive, both require attribution, and neither permits removing the copyright notice. The difference that remains is which notice a downstream recipient is entitled to receive.
+
+Two ways to settle it, both non-destructive: obtain the author's confirmation with §4's message, or record an owner decision that accepts BSD-3 as authoritative while leaving `package.json` untouched. Aligning `package.json` to `BSD-3-Clause` would be a declaration change that makes the tree self-consistent and is **not** applied here; it is not needed to make the acceptance matrix pass, and doing it silently is exactly the failure mode this gate exists to prevent.
+
+**Message readiness.** §4's message is written but has one stale detail: it quotes `133368e2` as the observed commit. Before sending, replace that with the current upstream head and confirm the author's address through the repository, not through guesswork. Sending it is an owner action.
+
