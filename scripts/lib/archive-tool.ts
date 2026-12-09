@@ -42,6 +42,14 @@ export interface ResolveArchiveToolOptions {
 
 const firstLine = (text: string): string => text.split(/\r?\n/, 1)[0]?.trim() ?? ''
 
+/**
+ * Ceiling for a listing captured from stdout. Node's default buffer is 1 MiB, which a full
+ * corresponding-source bundle exceeds once the 357 librsvg crates are inside it, and the failure
+ * arrives as an opaque `ENOBUFS` from spawnSync rather than as a tar error. 64 MiB is far above
+ * any real listing while still bounded.
+ */
+const LISTING_MAX_BYTES = 64 * 1024 * 1024
+
 export const isGnuTarVersion = (version: string): boolean => /GNU tar/i.test(version)
 
 const defaultProbeVersion = (command: string): string | null => {
@@ -136,7 +144,8 @@ export const listArchiveEntries = (archivePath: string, tool?: ArchiveTool): str
     const listing = execFileSync(resolved.command, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      windowsHide: true,
+      maxBuffer: LISTING_MAX_BYTES
     })
     return listing.split(/\r?\n/).filter((entry) => entry.trim() !== '')
   } catch (error) {
@@ -152,7 +161,8 @@ export const listArchiveEntriesVerbose = (archivePath: string, tool?: ArchiveToo
     const listing = execFileSync(resolved.command, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      windowsHide: true,
+      maxBuffer: LISTING_MAX_BYTES
     })
     return listing.split(/\r?\n/).filter((entry) => entry.trim() !== '')
   } catch (error) {
@@ -201,7 +211,8 @@ export const listZipEntries = (archivePath: string, tool?: ArchiveTool): string[
     const listing = execFileSync(resolved.command, args, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      windowsHide: true,
+      maxBuffer: LISTING_MAX_BYTES
     })
     return listing.split(/\r?\n/).filter((entry) => entry.trim() !== '')
   } catch (error) {
