@@ -130,7 +130,7 @@ jobs:
   build:
     name: Build, test and validate
     needs: [guard, approval]
-    if: ${{ !cancelled() && (needs.guard.outputs.mode != 'publish' || needs.approval.result == 'success') }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.guard.outputs.mode != 'publish' || needs.approval.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 150
     permissions:
@@ -327,7 +327,7 @@ jobs:
             echo "signed: no (unsigned build, no signing identity in this workflow)"
             echo
             echo "Artifacts (sha256):"
-            ( cd release-community && sha256sum ./*.exe )
+            cat release-community/SHA256SUMS.txt
           } > release-evidence.txt
           cat release-evidence.txt
 
@@ -349,7 +349,7 @@ jobs:
           set -eu
           cd release-community
           rm -f SHA256SUMS.txt
-          sha256sum ./*.exe ./*-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
+          sha256sum "EnvForge-Community-Setup-${RELEASE_VERSION}.exe" "EnvForge-Community-Portable-${RELEASE_VERSION}.exe" EnvForge-Community-libvips-8.18.7-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Read the repository visibility

@@ -216,6 +216,7 @@ test('release workflow is manual-only with a protected environment approval gate
   assert.equal(approval.environment, 'release')
   assert.equal(approval.if, "needs.guard.outputs.mode == 'publish'")
   assert.deepEqual([...doc.jobs.build.needs].sort(), ['approval', 'guard'])
+  assert.match(doc.jobs.build.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
 })
 
 test('a dry run exists and cannot publish', () => {
