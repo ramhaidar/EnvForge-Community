@@ -126,14 +126,19 @@ test('CI is read-only, secret-free, linted and installs from the locked tree', (
     text,
     /go install "github\.com\/rhysd\/actionlint\/cmd\/actionlint@v\$\{ACTIONLINT_VERSION\}"/
   )
-  assert.match(text, /yarn install --frozen-lockfile/)
+  assert.match(text, /yarn deps:install/, 'CI must install through the repository-owned wrapper')
+  assert.doesNotMatch(
+    text,
+    /(^|\n)\s*yarn install(\s|$)/,
+    'a bare yarn install bypasses the Windows linker contribution'
+  )
   assert.doesNotMatch(text, /cache: yarn/, 'the yarn cache must not run before yarn exists')
   assert.match(text, /git diff --exit-code -- yarn\.lock/)
 })
 
 test('the toolchain is provisioned before Yarn is used', () => {
   const { text, doc } = load('community-release.yml')
-  const installIndex = text.indexOf('yarn install --frozen-lockfile')
+  const installIndex = text.indexOf('yarn deps:install')
   const corepackIndex = text.indexOf('corepack enable')
   assert.ok(corepackIndex > 0, 'corepack must be provisioned')
   assert.ok(installIndex > corepackIndex, 'corepack must come before the install')
@@ -337,7 +342,7 @@ test('the requested version is compared with package.json before anything is ins
   const { doc } = load('community-release.yml')
   const steps = jobSteps(doc, 'build')
   const preflight = indexOfStep(steps, 'release-version-preflight.mjs')
-  const install = indexOfStep(steps, 'yarn install')
+  const install = indexOfStep(steps, 'yarn deps:install')
   assert.ok(preflight >= 0, 'the build must run the version preflight script')
   assert.ok(install >= 0, 'the build must install dependencies')
   assert.ok(preflight < install, 'the version check must run before dependencies are installed')
@@ -387,10 +392,18 @@ test('publication attaches exact version-specific artifacts, never a wildcard', 
   assert.match(publish.run, /EnvForge-Community-Portable-\$\{RELEASE_VERSION\}\.exe/)
 })
 
-test('installation uses Yarn Classic frozen-lockfile semantics', () => {
+test('installation uses Yarn Classic frozen-lockfile semantics through the repository wrapper', () => {
   const { text } = load('community-release.yml')
-  assert.match(text, /yarn install --frozen-lockfile/)
-  assert.doesNotMatch(text, /--immutable/, '--immutable is a Yarn Berry flag and fails on Classic')
+  assert.match(text, /yarn deps:install/, 'the release must install through the repository wrapper')
+  assert.doesNotMatch(
+    text,
+    /(^|\n)\s*yarn install(\s|$)/,
+    'a bare yarn install bypasses the Windows linker contribution'
+  )
+  const wrapper = readFileSync('scripts/install-community-deps.mjs', 'utf8')
+  assert.match(wrapper, /INSTALL_ARGS = Object\.freeze\(\['install', '--frozen-lockfile'\]\)/)
+  assert.doesNotMatch(wrapper, /--immutable/, '--immutable is a Yarn Berry flag and fails on Classic')
+  assert.doesNotMatch(wrapper, /--ignore-scripts/, 'dependency lifecycle scripts must keep running')
 })
 
 test('a build-only mode exists and never uploads executables', () => {
