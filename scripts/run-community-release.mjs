@@ -54,6 +54,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const args = process.argv.slice(2)
     if (args.some(arg => arg !== '--prepare-only')) throw new Error('Usage: yarn build:win:community:release [--prepare-only]')
     if (!args.includes('--prepare-only') && (process.platform !== 'win32' || process.arch !== 'x64')) throw new Error('Full release packaging requires Windows x64')
+    if (!existsSync(path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'))) {
+      throw new Error('Dependencies are not installed. Run: corepack yarn deps:install (it supplies the WindowsApp.lib linker input the native addons need).')
+    }
     runFullRelease({ prepareOnly: args.includes('--prepare-only') })
   } catch (error) {
     console.error(`FAIL ${error.message}`)
