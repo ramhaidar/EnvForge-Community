@@ -68,12 +68,12 @@ Every hash was recomputed with `Get-FileHash` at the close of this session, not 
 | K1 licence scope | BLOCKED (conflict restated) | **BLOCKED, but narrowed** | `k1-license-evidence.md`: `package.json` `"MIT"` predates `LICENSE` (2020 commit vs 2023 `524cc31a`); GitHub API reports `BSD-3-Clause`; BSD grant text verified | Copyright-holder confirmation of scope for modified source and compiled binaries |
 | K2 native components | BLOCKED (labels guessed) | **BLOCKED, materially corrected** | `k2-native-component-evidence.md`: `libimagequant` 2.4.1 is **BSD-2-Clause** (`lovell` fork, MXE recipe), **not** GPLv3/commercial; `libheif` disables `libde265`/`x265`; `LGPL-3.0.txt` and `sharp-libvips` notices are genuinely missing | Ship the missing notices + LGPL-linked corresponding source |
 | K2 plugins | "not redistributed" | **BLOCKED (scope corrected)** | `k2-distribution-evidence.md`: absent from binaries, but **source is redistributed** by publishing the repo; no `plugins/*` licence exists | Rights for `plugins/*`, or exclusion from the public branch |
-| K4 clean machine | BLOCKED ("no VM") | **BLOCKED (proven, facility-by-facility); executable plan now provided** | `environment-qualification.md` §2: no Sandbox binary, no Hyper-V binaries/services/registry key, no VirtualBox, no VMware, no WSL distribution. Procedures for VM-01..VM-12 in `clean-machine-plan.md` | Owner must authorize enabling Sandbox or supply a VM |
-| K5 coexistence | BLOCKED | **BLOCKED (proven); executable plan now provided** | No uninstall-registry entry, no FlyEnv app roots, no running instances; COEX-01..COEX-09 procedure in `clean-machine-plan.md` §3 | Owner authorization to obtain an official build |
+| K4 clean machine | BLOCKED ("no VM") | **PARTIAL — Sandbox evidence from 2026-12-09** | Install, launch, shutdown, uninstall, reinstall data preservation and official/community uninstall independence all executed in Windows Sandbox (`k4-k5-sandbox-run-2026-12-09.md`, stages A–Z2). Not qualified: standard-user/UAC/SmartScreen (the sandbox account is administrator with `EnableLUA=0`), a full desktop session with real prompts, and an OS without the VC++ runtime | Owner: standard-user disposable VM for the remaining rows |
+| K5 coexistence | BLOCKED | **PARTIAL — coexistence and uninstall independence observed** | Official 4.21.2 (`bfe35bc5…`) and Community 4.21.1 install side by side in a fresh sandbox, both start, and uninstalling either one leaves the other's install directory, uninstall record, shortcuts, data sentinels and launch intact in both orders (`FINAL-REPORT.md` §0.15.3) | Owner: rights question only |
 | Redis live prerequisite | "no Redis binary on host" | **CORRECTED — binary present** | `redis-qualification.md`: 7.4.0 at `D:\laragonzo\…`, SHA-256 recorded, matches script fixture | none |
 | K15 live collision GUI | NOT RUN (assumed Redis missing) | **SPLIT: detection PASS, GUI NOT RUN** | `redis-qualification.md`: REDIS-02a drove the real fork module against a real occupied port twice (57254, 62493) and got `[REDIS_PORT_COLLISION:PORT=<port>]`, no surviving managed process, fixture still `PONG` | Packaged modal rendering + Open-Configuration recovery |
-| Packaged plugin lifecycle | NOT RUN | **NOT RUN — one prerequisite left, blocker identified as TLS trust** | `plugin-qualification.md` §7 and `FINAL-REPORT.md` §0.14: source persists (`<runpath>/plugins.json`), catalogue loads (13 official), third-party fetch attempted and refused with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`; UI shows Connected unconditionally | Registry on a chain Electron trusts; decide the source-status fix |
-| Runner execution | NOT RUN ("no remote") | **NOT RUN — narrowed to one authorization, with two facts to settle first** | `ci-qualification.md`: repo is **PUBLIC**; 2 workflows active at the frozen SHA; 0 runs. But `master` on the remote is `178c55c2` while local `HEAD` is `8b963412` (**16 commits ahead, unpushed**), so a remote `mode=validate` run would exercise the old tree; and the register names `ramhaidar/EnvForge-Community` while this clone's `origin` is `ramhaidar/FlyEnv` | Owner settles repo + ref, then authorizes `workflow_dispatch` |
+| Packaged plugin lifecycle | NOT RUN | **FAIL (false Connected) fixed at source level; packaged retest pending** | `plugin-qualification.md` §7: a failing source rendered `Connected` unconditionally. `FINAL-REPORT.md` §0.15.1: additive per-source status contract implemented, `plugin-source-status` 16/16 and `test:plugin-policy` 71/71 exit 0. The seventeenth binary predates the fix, so the packaged row stays open until a new authorised candidate | Registry on a chain Electron trusts (`§0.15.2`: single self-signed cert; Electron ignores `NODE_EXTRA_CA_CERTS` and the Windows Root store) + a new candidate |
+| Runner execution | NOT RUN ("no remote") | **NOT RUN — one authorisation left, identity now settled** | `ci-qualification.md`: repo is **PUBLIC**; 2 workflows active; 0 runs. `origin` and `origin/master` are now `ramhaidar/EnvForge-Community` at `ea5fb897`, equal to local HEAD, so the earlier 16-commit divergence no longer applies; the local source-status fix is not in that tree. `mode=validate` performs a real packaging build | Owner: authorise `gh workflow run community-release.yml -R ramhaidar/EnvForge-Community -f version=4.21.1 -f mode=validate` |
 | K7 protected environment | BLOCKED ("does not exist yet") | **BLOCKED (verified via API)** | `gh api …/environments` → `total_count: 0`; `…/environments/release` → HTTP 404 | Owner authorizes environment creation |
 | Packaged portable isolation | PASS (earlier builds) | **PASS on the frozen artifact** | `environment-qualification.md` ENV-01: title, adjacent data root, **0** writes to `%APPDATA%\envforge-community`, 7 owned PIDs, clean exit | Still not a clean machine; no GUI interaction |
 | Documentation truthfulness | 7 known stale items | **RECONCILED, THEN RE-OPENED** | The §13 items were corrected, but eleven verifier rounds then found roughly 33 further stale or contradictory claims across the same documents — including this session wrongly declaring an authorised build unauthorised, corrected in §12.3 of `FINAL-REPORT.md`. Counts are now test-enforced for the matrix, verdict and this summary; prose claims are reconciled by sweep and can still drift | Review discipline, not a gate |
@@ -125,18 +125,26 @@ Counted from `docs/release/release-acceptance-matrix.md`, verified by the totals
 
 | Status | Count |
 |---|---:|
-| PASS | 60 |
-| NOT RUN | 5 |
-| BLOCKED | 9 |
+| PASS | 70 |
+| NOT RUN | 4 |
+| BLOCKED | 10 |
 | ACCEPTED (unsigned) | 1 |
 | FAIL | 0 |
-| **Total rows** | **75** |
+| **Total rows** | **85** |
 
-Change from the previous record: 66 → **75** rows, 52 → **60** PASS, 4 → **5** NOT RUN, 9 BLOCKED,
-1 ACCEPTED, 0 FAIL. The earlier `4.8`, `4.9` and `4.10` rows were documented splits or new evidence;
-the compliance work then added `5.9`–`5.14` (native notice set, corresponding source, archive tool,
-extractable ZIP with the DLL-replacement proof, shipped artifact delta, auto-update descriptor rule) and
-rewrote `3.1-a` and `5.7`. No PASS was downgraded and no BLOCKED row was relabelled.
+Change from the previous record (2026-12-10, build 21 packaged proof): 84 → **85** rows and 69 → **70** PASS,
+because row 4.8 moved from PARTIAL to PASS once the collision modal, its `Open Redis Configuration`
+action and the port-change recovery were proved inside the build-21 packaged binaries. No other row status
+moved in that pass.
+
+Change from the previous record: 75 → **84** rows, 60 → **69** PASS, 5 → **4** NOT RUN, 9 → **10** BLOCKED,
+1 ACCEPTED, 0 FAIL. The added rows are `4.11` (eighteenth candidate rebuilt from the committed fix),
+`4.12` (packaged plugin source status on that binary, PASS), `4.13` (standard-user/UAC/SmartScreen rows,
+BLOCKED because no hypervisor, guest media or reclaimable disk exists on this host), `4.14` (installer
+payload identity against the preserved tree and ZIP, PASS), `4.15` (archive finalization, PASS), `4.16`
+(packaged Capturer window capture, PASS), `4.17` (managed Redis start on Windows/MSYS2, PASS at source
+and module level), `4.18` (archive admission predicate, PASS), `4.19` (Capturer main-window restore, PASS
+at source and unit level) and `4.20` (node-pty in the packaged runtime, PASS at module level).
 
 ## Files changed
 
