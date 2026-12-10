@@ -155,3 +155,26 @@ Verification after the run uses the authenticated API, not the UI: `gh run list 
 `gh run view <run-id> -R <repo> --log-failed`. A validate run proves the workflow's build/validate path on a
 GitHub-hosted runner; it does not prove a clean-OS install, a notarised or signed binary, or publication
 readiness. No dispatch was performed and none is authorised by this document.
+
+## 7. Re-verified 2026-12-09T11:00Z (read-only)
+
+Identity is settled: `origin` and `origin/master` are `ramhaidar/EnvForge-Community` at `ea5fb897`, equal to local HEAD, so the earlier 16-commit divergence no longer applies. The local plugin source-status correction is **not** in that tree, so a run now would prove the workflow, not that fix.
+
+`.github/workflows/community-release.yml` verified from the file, not from memory:
+
+| Fact | Value |
+|---|---|
+| Trigger | `workflow_dispatch` only |
+| Inputs | `version` (required, semver, must match `package.json`), `mode` (choice `validate`/`dry-run`/`publish`, default `validate`), `legal_clearance` (boolean, default `false`) |
+| Workflow permissions | `contents: read` |
+| Protected environment | `environment: release` on the approval job (`mode == 'publish'`) and on the publish job only, so `mode=validate` needs no protected environment |
+| Artifact upload | `actions/upload-artifact`, gated on `scripts/release-upload-admission.mjs` (`allow_binaries`), workflow artifacts only |
+| Release creation | `gh release create` sits in the publish job, which requires `mode == 'publish'`, the approval job and `contents: write` |
+
+Exact command, not executed:
+
+```
+gh workflow run community-release.yml -R ramhaidar/EnvForge-Community --ref master -f version=4.21.1 -f mode=validate -f legal_clearance=false
+```
+
+Disclosure: `mode=validate` builds and validates a real candidate, so the authorisation is a build authorisation as well as a dispatch authorisation, and it does not exercise the status fix.

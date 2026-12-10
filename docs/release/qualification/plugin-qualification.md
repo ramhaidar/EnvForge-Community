@@ -110,6 +110,21 @@ The earlier reading in this file and in `FINAL-REPORT.md` §0.13 was that the ad
 
 Consequence: PL-01..PL-10 remain NOT RUN with exactly one prerequisite — a registry served over a certificate chain Electron already trusts. Nothing else in the path is in doubt.
 
-### Proposed source-status change (not applied)
+### Source-status change — applied at source level (2026-12-09, owner-authorised)
 
-Replace the unconditional `setup.pluginsSourceConnected` chip with a per-source status from the last catalogue attempt: `connected` only after a successful fetch, `error` with the recorded reason after a failure, `unknown` before the first attempt; add the corresponding locale strings and show the per-source error under the row. Status display only — no protocol change, no registry repoint, no weakening of TLS, checksum or consent checks. It needs its own approval because it changes production renderer source.
+The change is implemented, tested and now verified in a packaged binary (§ following). A per-source status now comes from the same registry round that produces the catalogue: `connected` only after a schema-valid response, `failed` with a classified code (certificate, network, timeout, http, schema, blocked, unknown) and a sanitized detail line, `unknown` before the first attempt. `src/shared/plugin/PluginSourceStatus.ts` holds the contract, `PluginManager.listCatalogReport()` produces it, the additive `application:plugin-market-report` IPC delivers it, and `index.vue` renders label plus detail instead of a colour-only `Connected`. No protocol change, no registry repoint, no weakening of TLS, checksum or consent checks; the persisted state schema is untouched. Tests: `plugins/tests/plugin-source-status.test.ts` 16/16 (written first and observed failing three assertions), `test:plugin-policy` 71/71, `test:community` 332/332, all exit 0. The seventeenth candidate predates the change, so it still shows the false `Connected`; the eighteenth candidate built from `5db157149` carries it, and the packaged status row passed there — while PL-01..PL-10 stay open because they need a trusted HTTPS fixture, not a fixed status row.
+
+### Packaged retest — the status row now passes in a packaged binary (2026-12-09)
+
+The eighteenth candidate was built from commit `5db157149` (setup `e838a966…`) and driven through its packaged renderer in two fresh Sandboxes. The corrected behaviour is observed in the shipped binary, not just in source:
+
+- **Not checked before connectivity** — a source pointing at an unroutable host renders `Not checked yet` at 400, 1200, 3000 and 6000 ms after being added.
+- **Connected only on success** — the official source reports `state: connected`, `itemCount: 13`, and renders `Connected`.
+- **Unavailable on failure** — a refused connection renders `Unavailable connect ECONNREFUSED ::1:8443; connect ECONNREFUSED 127.0.0.1:8443` (`code: network`); the same source behind the self-signed fixture chain renders `Unavailable unable to verify the first certificate` (`code: certificate`); an unroutable host renders `Unavailable connect ETIMEDOUT 10.255.255.1:443`.
+- **Refresh and restart** — refresh moved the failing source from `network` to `certificate` while the official source stayed `connected`, and after a full application restart the failing source came back `failed/certificate`. No sample in any phase rendered `Connected` for a failing source.
+
+This closes the packaged status row. It does **not** unblock PL-01..PL-10: those still need an authorized source served over a chain Electron trusts, because the packaged runtime rejects the self-signed fixture (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, and it honours neither the Windows Root store nor `NODE_EXTRA_CA_CERTS`). Evidence: `report-z3b.txt` (phases A/B/C) and `report-z4.txt` (phase D) in `D:\Mise\temp\pl-fixture\`.
+
+### TLS chain fact — 2026-12-09 final pass
+
+`certs/fixture.cer` and `certs/fixture-ca.pem` are the same single self-signed certificate (fingerprint `BD:C7:28…73:35`, SAN `DNS:localhost`, no `basicConstraints`), so this is an untrusted-root case, not an incomplete chain. Node 24 trusts it with `NODE_EXTRA_CA_CERTS` (`OK 200`); Electron 39.8.10's main-process `node:https` returns `UNABLE_TO_VERIFY_LEAF_SIGNATURE` both with and without that variable. The remaining prerequisite is therefore a registry on a publicly trusted chain, not a fixture certificate repair.

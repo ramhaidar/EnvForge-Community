@@ -45,6 +45,19 @@ Host/SSL 2). Every one of them regenerates its config from the current
 relocated install work: the config is a *projection* of the current root, not a
 stored copy of the old one.
 
+## Measured data-root behaviour of the packaged app — 2026-12-09T14:00Z
+
+Measured on the eighteenth candidate in Windows Sandbox, from the extracted ZIP (executable SHA-256 `f312db234fecdd7b770dd136687edd673bbd73051a62c536a1c03ecb529134ce`):
+
+| Launch condition | Runtime data root | userData |
+| --- | --- | --- |
+| plain launch from the extracted tree | none beside the executable | `%APPDATA%\EnvForge-Community` |
+| `ENVFORGE_COMMUNITY_DATA_ROOT=<dir>` | `<dir>` receives `app`, `mcp`, `plugins`, `server` (no `EnvForge-Community-Data` subdirectory) | still created under `%APPDATA%` |
+| `PORTABLE_EXECUTABLE_DIR=<dir of exe>` | `<dir>\EnvForge-Community-Data` created next to the executable and used as the data root | not recreated under `%APPDATA%` |
+| copied tree, no override | none beside the copied executable; the application starts from the new path | created under `%APPDATA%` |
+
+The extractable ZIP therefore runs from any copied path but is **not self-contained**. Moving the data root next to the executable is the behaviour of `PORTABLE_EXECUTABLE_DIR`, which is the variable the self-extracting portable sets; the explicit override variable relocates the runtime data only, not userData.
+
 This is a design argument, not an executed test. The honest verdict is:
 
 | Service group | Verdict | Why |

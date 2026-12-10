@@ -180,8 +180,15 @@ So the Redis start/stop row needs an actual Redis install first, which downloads
 
 ## Where this leaves the gates
 
-K5's core question — can the two products be installed and run on one Windows machine without colliding — is answered yes for install paths, records, shortcuts, data roots, autostart and protocol handlers. The remaining K5 sub-check is independence on uninstall.
+K5's core question — can the two products be installed and run on one Windows machine without colliding — is answered yes for install paths, records, shortcuts, data roots, autostart and protocol handlers. Independence on uninstall is now also answered, in both orders (`FINAL-REPORT.md` §0.15.3):
 
-K4 is **partially** observed: install, layout, shortcuts, launch/close, uninstall, leftovers, the portable's launch shape and the native-addon loads have recorded results; upgrade (no earlier artifact exists to upgrade from), non-admin, Redis start/stop (needs a runtime install first), `node-window-manager` and any prompt row are still NOT RUN. The acceptance matrix must not be edited to look more complete than this table.
+| Order | Action | Observed |
+|---|---|---|
+| Z | install both, uninstall Community | Community install directory removed; official directory, `FlyEnv.exe`, record `FlyEnv 4.21.2`, both shortcuts and data sentinel intact; official relaunch alive 25 s with 13 owned processes |
+| Z2 | install both, uninstall Official | Official directory, executable and record removed; Community directory, `EnvForge.exe`, record `EnvForge Community 4.21.1`, shortcuts and sentinels intact; Community relaunch alive 30 s with 7 owned processes |
+
+Both products leave their own data roots behind on their own uninstall; the official updater cache disappeared with the official product in Z2 and was present in Z where that product stayed installed. The Community installer still creates neither `flyenv-updater` nor `envforge-updater` (stage Y).
+
+K4 is **partially** observed: install, layout, shortcuts, launch/close, uninstall, leftovers, the portable's launch shape and the native-addon loads have recorded results; upgrade (no earlier artifact exists to upgrade from), non-admin, Redis start/stop (needs a runtime install first), `node-window-manager` and any prompt row are still NOT RUN. The acceptance matrix must not be edited to look more complete than this table. Stage Z and Z2 scripts are `stage-z.ps1` and `stage-z2.ps1`, transcripts `report-z.txt` and `report-z2.txt`.
 
 Raw transcripts and screenshots: `D:\Mise\temp\pl-fixture\report-a.txt`..`report-m.txt`, `progress-a.txt`..`progress-m.txt`, `shots\*.png`, `cdp.mjs`, `cdp-lib.mjs`, `probe-*.mjs`, `stage-*.ps1`, `check-catalog3.ts`, `fetch-probe*.ts`, `downloads\FlyEnv-Setup-4.21.2.exe`.
