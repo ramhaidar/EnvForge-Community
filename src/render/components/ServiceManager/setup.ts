@@ -2,11 +2,11 @@ import { computed, ComputedRef, ref } from 'vue'
 import { AppStore } from '@/store/app'
 import { BrewStore, SoftInstalled } from '@/store/brew'
 import { ServiceActionStore } from '@/components/ServiceManager/EXT/store'
-import { MessageError } from '@/util/Element'
-import { ElMessageBox } from 'element-plus'
 import { AppModuleTab } from '@/core/Module'
-import { parseRedisPortCollisionMarker } from '@shared/RedisPortCollision'
-import { I18nT } from '@lang/index'
+import {
+  classifyRedisStartResult,
+  showRedisStartNotice
+} from '@/components/ServiceManager/redisStartNotice'
 import { MysqlStore } from '@/components/Mysql/mysql'
 import { AsyncComponentShow } from '@/util/AsyncComponent'
 import type { AllAppModule } from '@/core/type'
@@ -119,26 +119,13 @@ export const Setup = (typeFlag: AllAppModule) => {
     }
     action.then((res: any) => {
       if (typeof res === 'string') {
-        if (typeFlag === 'redis') {
-          const parsed = parseRedisPortCollisionMarker(res)
-          if (parsed.isPortCollision) {
-            const title =
-              parsed.port !== undefined
-                ? `Redis Port ${parsed.port} In Use`
-                : 'Redis Port Conflict'
-            ElMessageBox.confirm(parsed.displayMessage, title, {
-              confirmButtonText: 'Open Redis Configuration',
-              cancelButtonText: I18nT('base.cancel'),
-              type: 'error'
-            })
-              .then(() => {
-                AppModuleTab['redis'] = 2
-              })
-              .catch(() => {})
-            return
+        // A resolved string is a failure. The notice module owns the collision
+        // classification, the dialog, its port and the duplicate window.
+        void showRedisStartNotice(classifyRedisStartResult(typeFlag, res), {
+          openConfiguration: () => {
+            AppModuleTab['redis'] = 2
           }
-        }
-        MessageError(res)
+        })
       } else {
         if (typeFlag === 'mysql') {
           const mysqlStore = MysqlStore()
