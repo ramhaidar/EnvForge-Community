@@ -70,6 +70,15 @@ class Capturer {
 
   windowImage: Record<number, string> | null = null
 
+  /** Called once when a capture session ends, from the stop path and from load failure. */
+  onStopped: (() => void) | undefined = undefined
+
+  private notifyStopped() {
+    const callback = this.onStopped
+    this.onStopped = undefined
+    callback?.()
+  }
+
   private handleWindowLoadError(window: BrowserWindow, error: unknown) {
     globalShortcut.unregister('Escape')
     this.windowImage = null
@@ -80,6 +89,8 @@ class Capturer {
     if (!window.isDestroyed()) {
       window.destroy()
     }
+    // A capture that fails before the overlay opens must not leave the main window hidden.
+    this.notifyStopped()
     const message = error instanceof Error ? error.message : `${error}`
     dialog.showErrorBox(
       I18nT('tools.CapturerFailTitle'),
@@ -109,6 +120,7 @@ class Capturer {
       'APP:Capturer-Window-Clean'
     )
     this.capturering = false
+    this.notifyStopped()
   }
 
   getWindowCapturer(id: number) {

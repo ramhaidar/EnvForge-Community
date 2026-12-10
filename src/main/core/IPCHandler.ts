@@ -43,6 +43,7 @@ import { tmpdir } from 'node:os'
 import { existsSync, readFileSync } from 'node:fs'
 import { CheckBrewOrPort } from '../utils/CheckBrew'
 import type { LanguageCoordinator } from './LanguageCoordinator'
+import { CapturerMainWindowRestore } from './CapturerMainWindowRestore'
 import type PluginManager from '../plugins/PluginManager'
 import {
   capturerRuntime,
@@ -76,6 +77,7 @@ export interface IPCHandlerDependencies {
 export default class IPCHandler extends EventEmitter {
   private deps: IPCHandlerDependencies
   private capturerConfig?: any
+  private capturerMainWindowRestore = new CapturerMainWindowRestore()
   private pluginRecovery?: Promise<void>
   private currentSender?: Electron.WebContents
 
@@ -1111,7 +1113,11 @@ export default class IPCHandler extends EventEmitter {
     this.loadCapturer()
       .then((capturer) => {
         const isHide: any = args[0]
+        // Escape and load errors stop the overlay inside Capturer, so the restore hook lives
+        // there; the stop command below goes through the same one-shot state.
+        capturer.onStopped = () => this.restoreMainWindowAfterCapture()
         if (isHide && this.deps.mainWindow?.isVisible()) {
+          this.capturerMainWindowRestore.markHidden()
           this.deps.mainWindow.once('hide', () => {
             setTimeout(() => {
               capturer.initWatchPointWindow().catch()
@@ -1128,9 +1134,26 @@ export default class IPCHandler extends EventEmitter {
       .catch((error) => this.sendRuntimeError(command, key, error))
   }
 
+  /**
+   * Shows the main window again only when this capture session hid it. A window the user had
+   * already hidden stays hidden, a destroyed window is never recreated, and the decision is
+   * consumed so a second stop command cannot undo an intentional hide.
+   */
+  private restoreMainWindowAfterCapture() {
+    const win = this.deps.mainWindow
+    const action = this.capturerMainWindowRestore.take({
+      windowDestroyed: !win || win.isDestroyed(),
+      windowVisible: !!win && win.isVisible()
+    })
+    if (action !== 'show' || !win) return
+    win.setOpacity(1)
+    win.show()
+  }
+
   private handleStopCapturer(command: string, key: string) {
     const capturer = capturerRuntime.peek()
     capturer?.stopCapturer()
+    this.restoreMainWindowAfterCapture()
     if (capturer?.window) {
       this.deps.windowManager.sendCommandTo(capturer.window, command, key, true)
     }
