@@ -102,7 +102,12 @@ test('an explicit WindowsApp.lib override wins and a missing library is reported
 })
 
 test('an already initialized developer environment is reused without probing Visual Studio', () => {
-  const env = { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}`, LINK: 'legacy.lib' }
+  const env = {
+    VSCMD_VER: '14.51.36231',
+    INCLUDE: 'C:\\include',
+    LIB: `${VC_LIB};${SDK_LIB}`,
+    LINK: 'legacy.lib'
+  }
   const plan = planInstall({
     platform: 'win32',
     arch: 'x64',
@@ -123,6 +128,98 @@ test('an already initialized developer environment is reused without probing Vis
   assert.match(plan.notes.join('\n'), /already initialized/i)
 })
 
+test('a partial shell with INCLUDE and LIB but no VSCMD_VER is not trusted', () => {
+  // Build 19 §0.19.1: this host shell had INCLUDE and LIB exported but no VSCMD_VER.
+  // Trusting it skipped vcvars, node-gyp reported an unknown Visual Studio version and
+  // the install failed. The wrapper must initialize the environment instead.
+  const captured: string[] = []
+  const plan = planInstall({
+    platform: 'win32',
+    arch: 'x64',
+    env: { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}`, VSINSTALLDIR: VS_DIR },
+    existsSync: winExports({
+      [VCVARS]: VCVARS,
+      [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB,
+      [VC_SPECTRE_LIB]: VC_SPECTRE_LIB
+    }),
+    locateDevEnv: ({
+      env,
+      existsSync
+    }: {
+      env: Record<string, string | undefined>
+      existsSync: (candidate: string) => boolean
+    }) => locateVcvars({ env, existsSync }),
+    captureDevEnv: (vcvarsPath: string) => {
+      captured.push(vcvarsPath)
+      return {
+        VSCMD_VER: '14.51.36231',
+        INCLUDE: 'C:\\include',
+        LIB: `${VC_LIB};${SDK_LIB}`
+      }
+    }
+  })
+  assert.deepEqual(captured, [VCVARS], 'the partial shell must be initialized through vcvars')
+  assert.equal(plan.env.VSCMD_VER, '14.51.36231')
+  assert.equal(plan.env.LINK, WINDOWS_APP_LIB)
+})
+
+test('the developer-environment check accepts mixed case and rejects incoherent evidence', () => {
+  assert.match(
+    planInstall({
+      platform: 'win32',
+      arch: 'x64',
+      env: { vscmd_ver: '14.51.36231', include: 'C:\\include', lib: `${VC_LIB};${SDK_LIB}` },
+      existsSync: winExports({
+        [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB,
+        [VC_SPECTRE_LIB]: VC_SPECTRE_LIB
+      }),
+      locateDevEnv: () => {
+        throw new Error('Visual Studio must not be probed for a complete environment')
+      },
+      captureDevEnv: () => {
+        throw new Error('vcvars64.bat must not run for a complete environment')
+      }
+    }).notes.join('\n'),
+    /already initialized/i
+  )
+
+  const partials = [
+    { VSCMD_VER: '14.51.36231', LIB: `${VC_LIB};${SDK_LIB}` },
+    { VSCMD_VER: '14.51.36231', INCLUDE: 'C:\\include' },
+    { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` },
+    { VSCMD_VER: 'unknown', INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` }
+  ]
+  for (const partial of partials) {
+    let probed = 0
+    planInstall({
+      platform: 'win32',
+      arch: 'x64',
+      env: { ...partial, VSINSTALLDIR: VS_DIR },
+      existsSync: winExports({
+        [VCVARS]: VCVARS,
+        [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB,
+        [VC_SPECTRE_LIB]: VC_SPECTRE_LIB
+      }),
+      locateDevEnv: ({
+        env,
+        existsSync
+      }: {
+        env: Record<string, string | undefined>
+        existsSync: (candidate: string) => boolean
+      }) => {
+        probed++
+        return locateVcvars({ env, existsSync })
+      },
+      captureDevEnv: () => ({
+        VSCMD_VER: '14.51.36231',
+        INCLUDE: 'C:\\include',
+        LIB: `${VC_LIB};${SDK_LIB}`
+      })
+    })
+    assert.equal(probed, 1, `${JSON.stringify(partial)} must be initialized, not trusted`)
+  }
+})
+
 test('the explicit Build Tools location is initialized through its vcvars64.bat', () => {
   const captured: string[] = []
   const plan = planInstall({
@@ -137,7 +234,12 @@ test('the explicit Build Tools location is initialized through its vcvars64.bat'
     locateDevEnv: ({ env, existsSync }) => locateVcvars({ env, existsSync }),
     captureDevEnv: (vcvarsPath) => {
       captured.push(vcvarsPath)
-      return { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}`, WindowsSdkDir: 'C:\\Kits\\10\\' }
+      return {
+        VSCMD_VER: '14.51.36231',
+        INCLUDE: 'C:\\include',
+        LIB: `${VC_LIB};${SDK_LIB}`,
+        WindowsSdkDir: 'C:\\Kits\\10\\'
+      }
     }
   })
   assert.deepEqual(captured, [VCVARS])
@@ -177,7 +279,7 @@ test('a missing WindowsApp.lib is an actionable failure', () => {
       planInstall({
         platform: 'win32',
         arch: 'x64',
-        env: { INCLUDE: 'C:\\include', LIB: 'C:\\lib' },
+        env: { VSCMD_VER: '14.51.36231', INCLUDE: 'C:\\include', LIB: 'C:\\lib' },
         existsSync: () => false
       }),
     (error: Error) => /Windows SDK/.test(error.message) && /WindowsApp\.lib/.test(error.message)
@@ -190,7 +292,7 @@ test('a missing Spectre-mitigated library set is an actionable failure', () => {
       planInstall({
         platform: 'win32',
         arch: 'x64',
-        env: { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` },
+        env: { VSCMD_VER: '14.51.36231', INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` },
         existsSync: winExports({ [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB })
       }),
     (error: Error) =>
@@ -204,7 +306,7 @@ test('the install plan enforces the frozen lockfile and keeps lifecycle scripts 
   const plan = planInstall({
     platform: 'win32',
     arch: 'x64',
-    env: { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` },
+    env: { VSCMD_VER: '14.51.36231', INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}` },
     existsSync: winExports({
       [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB,
       [VC_SPECTRE_LIB]: VC_SPECTRE_LIB
@@ -251,7 +353,7 @@ test('an install launched from PowerShell installs with the case-corrected envir
   const result = runDepsInstall({
     platform: 'win32',
     arch: 'x64',
-    env: { Path: yarnDir, Include: 'C:\\include', Lib: 'C:\\vc\\lib\\x64', Existing: 'kept' },
+    env: { Path: yarnDir, Vscmd_Ver: '14.51.36231', Include: 'C:\\include', Lib: 'C:\\vc\\lib\\x64', Existing: 'kept' },
     existsSync: () => true,
     spawnSync: (command: string, _args: string[], options: { env: Record<string, string | undefined> }) => {
       seen.push({ command, env: options.env })
@@ -345,7 +447,12 @@ test('the child install receives the computed environment and propagates its exi
   const ok = runDepsInstall({
     platform: 'win32',
     arch: 'x64',
-    env: { INCLUDE: 'C:\\include', LIB: `${VC_LIB};${SDK_LIB}`, EXISTING: 'kept' },
+    env: {
+      VSCMD_VER: '14.51.36231',
+      INCLUDE: 'C:\\include',
+      LIB: `${VC_LIB};${SDK_LIB}`,
+      EXISTING: 'kept'
+    },
     existsSync: () => true,
     yarnLauncher: 'C:\\nodejs\\yarn.exe',
     spawnSync: (command: string, args: string[], options: SpawnCall['options']) => {

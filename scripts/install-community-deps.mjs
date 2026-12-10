@@ -130,9 +130,16 @@ export function resolveWindowsAppLib(env, { existsSync = fsExistsSync } = {}) {
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
 
-/** A developer command prompt has already exported the compiler and SDK search paths. */
+/** A developer command prompt has already exported the compiler, SDK search paths and VSCMD_VER. */
 export function isDeveloperEnvironment(env) {
-  return Boolean(String(getEnv(env, 'INCLUDE') ?? '').trim() && String(getEnv(env, 'LIB') ?? '').trim())
+  const include = String(getEnv(env, 'INCLUDE') ?? '').trim()
+  const lib = String(getEnv(env, 'LIB') ?? '').trim()
+  // node-gyp keys its Visual Studio discovery on VSCMD_VER. A shell that exports only
+  // INCLUDE and LIB can be a partial leftover environment (build 19 section 0.19.1),
+  // and trusting it skipped vcvars, so node-gyp reported an unknown Visual Studio
+  // version and the install failed. All three must be coherent to reuse a shell.
+  const vscmd = String(getEnv(env, 'VSCMD_VER') ?? '').trim()
+  return Boolean(include && lib && /\d/.test(vscmd))
 }
 
 /** Candidate vcvars64.bat locations, explicit configuration first. */
@@ -211,7 +218,7 @@ export function captureDevEnv(vcvarsPath, { env = process.env, spawn = spawnSync
   }
   const captured = parseEnvDump(result.stdout)
   if (!isDeveloperEnvironment({ ...env, ...captured })) {
-    throw new DepsInstallError(`${vcvarsPath} did not export INCLUDE and LIB; the C++ build environment is incomplete`)
+    throw new DepsInstallError(`${vcvarsPath} did not export INCLUDE, LIB and VSCMD_VER; the C++ build environment is incomplete`)
   }
   return captured
 }
