@@ -34,6 +34,9 @@ async function main() {
   const redisBin =
     process.env.ENVFORGE_REDIS_BIN?.trim() ||
     'D:\\laragonzo\\bin\\redis\\redis-x64-7.4.0\\redis-server.exe'
+  const redisVersion = process.env.ENVFORGE_REDIS_VERSION?.trim() || '7.4.0'
+  const major = redisVersion.split('.')[0]
+  const keepDaemonize = process.env.ENVFORGE_REDIS_DAEMONIZE?.trim() === 'keep'
   const redisCli = join(dirname(redisBin), 'redis-cli.exe')
   if (!existsSync(redisBin) || !existsSync(redisCli)) {
     throw new Error(`Native Redis binaries not found at ${redisBin} / ${redisCli}`)
@@ -66,51 +69,94 @@ async function main() {
 
   const port = await findUnusedLoopbackPort()
   const version: any = {
-    version: '7.4.0',
+    version: redisVersion,
     bin: redisBin,
     path: dirname(redisBin),
     typeFlag: 'redis',
-    num: 74
+    num: Number(major) * 10
   }
 
   let startedPid: string | undefined
   try {
     const confFile = await redis.initConf(version)
-    assert.equal(existsSync(join(redisDir, 'redis-7.managed.json')), true)
+    assert.equal(existsSync(join(redisDir, `redis-${major}.managed.json`)), true)
     let confText = readFileSync(confFile, 'utf8')
-    confText =
-      confText
-        .replace(/^port\s+\d+/m, `port ${port}`)
-        .replace(/^daemonize\s+yes/m, 'daemonize no') +
-      '\nbind 127.0.0.1\nprotected-mode yes\n'
+    confText = confText
+      .replace(/^port\s+\d+/m, `port ${port}`)
+      .replace(/^daemonize\s+yes/m, keepDaemonize ? 'daemonize yes' : 'daemonize no')
+    confText += '\nbind 127.0.0.1\nprotected-mode yes\n'
     writeFileSync(confFile, confText)
 
-    const startRes: any = await redis.startService(version)
-    startedPid = String(startRes['APP-Service-Start-PID'] ?? '')
-    assert.ok(startedPid, 'Redis module startService did not return a PID')
+    const runOne = async () => {
+      const startRes: any = await redis.startService(version)
+      const pid = String(startRes['APP-Service-Start-PID'] ?? '')
+      assert.ok(pid, 'Redis module startService did not return a PID')
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const ping = spawnSync(redisCli, ['-h', '127.0.0.1', '-p', String(port), 'PING'], {
+        encoding: 'utf8'
+      })
+      assert.equal(ping.status, 0, `redis-cli PING failed: ${ping.stderr}`)
+      assert.equal(ping.stdout.trim(), 'PONG')
+      return { pid, ping: ping.stdout.trim() }
+    }
 
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    const ping = spawnSync(redisCli, ['-h', '127.0.0.1', '-p', String(port), 'PING'], {
+    const first = await runOne()
+    startedPid = first.pid
+
+    const set = spawnSync(
+      redisCli,
+      ['-h', '127.0.0.1', '-p', String(port), 'SET', 'envforge:smoke:sentinel', 'ok'],
+      { encoding: 'utf8' }
+    )
+    assert.equal(set.status, 0, `redis-cli SET failed: ${set.stderr}`)
+    const save = spawnSync(redisCli, ['-h', '127.0.0.1', '-p', String(port), 'SAVE'], {
       encoding: 'utf8'
     })
-    assert.equal(ping.status, 0, `redis-cli PING failed: ${ping.stderr}`)
-    assert.equal(ping.stdout.trim(), 'PONG')
+    assert.equal(save.status, 0, `redis-cli SAVE failed: ${save.stderr}`)
+    const get = spawnSync(
+      redisCli,
+      ['-h', '127.0.0.1', '-p', String(port), 'GET', 'envforge:smoke:sentinel'],
+      { encoding: 'utf8' }
+    )
+    assert.equal(get.stdout.trim(), 'ok')
+    const rdbPath = join(redisDir, `db-${major}`, 'dump.rdb')
+    assert.equal(existsSync(rdbPath), true, `Expected RDB at ${rdbPath}`)
 
-    const stopRes: any = await redis.stopService({ ...version, pid: startedPid })
+    const stopRes: any = await redis.stopService({ ...version, pid: first.pid })
     assert.ok(
       Array.isArray(stopRes['APP-Service-Stop-PID']) &&
-        stopRes['APP-Service-Stop-PID'].includes(startedPid),
-      `Expected stopService to stop PID ${startedPid}`
+        stopRes['APP-Service-Stop-PID'].includes(first.pid),
+      `Expected stopService to stop PID ${first.pid}`
     )
-    assert.equal(isProcessAlive(Number(startedPid)), false, `Redis PID ${startedPid} still alive`)
+    assert.equal(isProcessAlive(Number(first.pid)), false, `Redis PID ${first.pid} still alive`)
     startedPid = undefined
+
+    // Restart on the same root and prove the sentinel survived on disk.
+    const second = await runOne()
+    startedPid = second.pid
+    const getAfter = spawnSync(
+      redisCli,
+      ['-h', '127.0.0.1', '-p', String(port), 'GET', 'envforge:smoke:sentinel'],
+      { encoding: 'utf8' }
+    )
+    assert.equal(getAfter.stdout.trim(), 'ok', 'sentinel lost across restart')
+    const stopAgain: any = await redis.stopService({ ...version, pid: second.pid })
+    assert.ok(stopAgain['APP-Service-Stop-PID'].includes(second.pid))
+    assert.equal(isProcessAlive(Number(second.pid)), false, `Redis PID ${second.pid} still alive`)
+    startedPid = undefined
+
     console.log(
       JSON.stringify({
         ok: true,
+        version: redisVersion,
+        daemonize: keepDaemonize ? 'yes' : 'no',
         port,
-        pid: stopRes['APP-Service-Stop-PID'][0],
-        ping: ping.stdout.trim(),
-        exited: true
+        firstPid: first.pid,
+        secondPid: second.pid,
+        ping: first.ping,
+        rdb: rdbPath,
+        sentinelAfterRestart: getAfter.stdout.trim(),
+        stopped: true
       })
     )
   } finally {
