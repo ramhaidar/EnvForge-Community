@@ -7,7 +7,7 @@
  * it — and the one thing that must never sneak in, an update configuration.
  */
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -60,13 +60,13 @@ test('the archive name is derived from the version', () => {
 
 test('a complete unpacked tree assembles into a valid ZIP', () => {
   const { from, outDir } = makeUnpacked()
-  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1' })
+  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true })
   assert.deepEqual(validateZipDistribution(zipPath), [])
 })
 
 test('the ZIP carries the standalone libvips DLLs, so they can be replaced', () => {
   const { from, outDir } = makeUnpacked()
-  const { zipPath, members } = assembleZipDistribution({ from, outDir, version: '4.21.1' })
+  const { zipPath, members } = assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true })
   const flat = members.map((entry) => entry.replace(/\\/g, '/').replace(/^\.\//, ''))
   assert.ok(flat.includes('resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib/libvips-42.dll'))
   assert.ok(flat.includes('resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib/libvips-cpp-8.18.7.dll'))
@@ -77,7 +77,7 @@ test('the ZIP carries the standalone libvips DLLs, so they can be replaced', () 
 
 test('the ZIP carries LGPL-3.0 and the per-component notices', () => {
   const { from, outDir } = makeUnpacked()
-  const { members } = assembleZipDistribution({ from, outDir, version: '4.21.1' })
+  const { members } = assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true })
   const flat = members.map((entry) => entry.replace(/\\/g, '/').replace(/^\.\//, ''))
   assert.ok(flat.includes('resources/legal/licenses/LGPL-3.0.txt'))
   assert.ok(flat.includes('resources/legal/licenses/GPL-3.0.txt'))
@@ -92,7 +92,7 @@ test('the ZIP carries LGPL-3.0 and the per-component notices', () => {
 test('a ZIP missing a required notice fails validation', () => {
   const { from, outDir } = makeUnpacked()
   rmSync(join(from, 'resources', 'legal', 'licenses', 'notices', 'glib.txt'))
-  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1' })
+  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true })
   assert.match(
     validateZipDistribution(zipPath).join('\n'),
     /missing resources\/legal\/licenses\/notices\/glib\.txt/
@@ -102,7 +102,7 @@ test('a ZIP missing a required notice fails validation', () => {
 test('a ZIP that smuggles an update configuration fails validation', () => {
   const { from, outDir } = makeUnpacked()
   writeFileSync(join(from, 'resources', 'app-update.yml'), 'provider: github')
-  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1' })
+  const { zipPath } = assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true })
   assert.match(validateZipDistribution(zipPath).join('\n'), /must not carry an update configuration/)
 })
 
@@ -110,7 +110,7 @@ test('an unpacked tree without the application executable is refused', () => {
   const { from, outDir } = makeUnpacked()
   rmSync(join(from, 'EnvForge.exe'))
   assert.throws(
-    () => assembleZipDistribution({ from, outDir, version: '4.21.1' }),
+    () => assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true }),
     /missing EnvForge\.exe/
   )
 })
@@ -129,8 +129,19 @@ test('writing the readme into the preserved candidate directory is refused', () 
       assembleZipDistribution({
         from: 'release-community/win-unpacked',
         outDir: workDir,
-        version: '4.21.1'
+        version: '4.21.1',
+        internalFixture: true
       }),
     /refusing to write the distribution readme into the preserved candidate/
   )
+})
+
+test('the fixture helper refuses a call that did not opt in as internal', () => {
+  const { from, outDir } = makeUnpacked()
+  assert.throws(
+    () => assembleZipDistribution({ from, outDir, version: '4.21.1' }),
+    /internal fixture helper/
+  )
+  // Nothing may have been written into the input tree by the refused call.
+  assert.equal(existsSync(join(from, 'DISTRIBUTION-README.txt')), false)
 })

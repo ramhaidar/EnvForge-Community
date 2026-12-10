@@ -57,13 +57,28 @@ export interface ZipResult {
   members: string[]
 }
 
+/**
+ * Internal fixture helper. Do not call this from a release path.
+ *
+ * It writes `DISTRIBUTION-README.txt` into its input tree, which is acceptable only for a
+ * disposable fixture tree. The production entry point is `scripts/assemble-community-zip.ts`,
+ * which stages a copy and never writes into its source. The explicit `internalFixture` flag
+ * makes an accidental production call fail instead of mutating a tree.
+ */
 export const assembleZipDistribution = (options: {
   from?: string
   outDir: string
   version: string
   /** Must be true to write into the preserved candidate directory. */
   allowFrozenMutation?: boolean
+  /** Must be true: marks the caller as this helper's own fixture test. */
+  internalFixture?: boolean
 }): ZipResult => {
+  if (options.internalFixture !== true) {
+    throw new Error(
+      'assembleZipDistribution is an internal fixture helper; build a distribution with scripts/assemble-community-zip.ts'
+    )
+  }
   const from = options.from ?? DEFAULT_UNPACKED_DIR
   if (!existsSync(join(from, 'EnvForge.exe'))) {
     throw new Error(`unpacked application is missing EnvForge.exe: ${from}`)
@@ -107,19 +122,21 @@ export const zipRequirements = (): string[] => [
   'resources/legal/licenses/notices/glib.txt'
 ]
 
-export const validateZipDistribution = (zipPath: string): string[] => {
+export const validateZipDistribution = (zipPath: string, members?: string[]): string[] => {
   const problems: string[] = []
   if (!existsSync(zipPath) || statSync(zipPath).size === 0) {
     return [`portable ZIP is missing or empty: ${zipPath}`]
   }
-  const members = listZipEntries(zipPath).map(normalise)
-  const present = new Set(members)
+  // One listing per archive: the caller that already read the members hands them in, so the
+  // contract check and the member-safety check cannot disagree about the same archive.
+  const listed = (members ?? listZipEntries(zipPath)).map(normalise)
+  const present = new Set(listed)
   for (const required of zipRequirements()) {
     if (!present.has(required)) {
       problems.push(`portable ZIP is missing ${required}`)
     }
   }
-  for (const member of members) {
+  for (const member of listed) {
     if (/(^|\/)app-update\.ya?ml$/i.test(member)) {
       problems.push(`portable ZIP must not carry an update configuration: ${member}`)
     }

@@ -220,6 +220,23 @@ export const listZipEntries = (archivePath: string, tool?: ArchiveTool): string[
   }
 }
 
+/** Verbose member listing (`tar -tvf`) of a ZIP archive, for link and mode inspection. */
+export const listZipEntriesVerbose = (archivePath: string, tool?: ArchiveTool): string[] => {
+  const resolved = tool ?? resolveArchiveTool()
+  const args = ['-tvf', archivePath]
+  try {
+    const listing = execFileSync(resolved.command, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      maxBuffer: LISTING_MAX_BYTES
+    })
+    return listing.split(/\r?\n/).filter((entry) => entry.trim() !== '')
+  } catch (error) {
+    throw tarFailure('verbose listing', resolved.command, args, error)
+  }
+}
+
 /**
  * Write a ZIP from a directory. `-a` makes the archive format follow the file extension,
  * so no shell and no separate zip binary is needed; the same resolved tar implementation
