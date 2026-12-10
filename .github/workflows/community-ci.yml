@@ -111,5 +111,8 @@ jobs:
           yarn test:windows-git-bash
           yarn test:windows-helper-path-args
           yarn test:redis-process-ownership
+          yarn test:redis-windows-start
+          yarn test:redis-port-collision
+          yarn test:service-start-diagnostics
           yarn test:redis-config-relocation
           yarn test:smoke-runtime-root
