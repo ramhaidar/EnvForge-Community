@@ -62,6 +62,23 @@ export type ServiceStartSpawnParams = {
   sensitive?: boolean
   /** Keep wrapper processes attached when the platform launcher cannot survive CREATE_NEW_PROCESS_GROUP. */
   detached?: boolean
+  /**
+   * Opt-in for services whose launcher is not the service (a daemonizing server
+   * that forks and exits). The helper then reports the launcher exit instead of a
+   * terminal startup failure and emits no terminal success/failure log, so the
+   * caller can decide from its own ownership and readiness evidence and emit
+   * exactly one terminal outcome. Default false keeps every other caller's
+   * behaviour unchanged: an early exit there is still a terminal failure.
+   */
+  deferExitOutcome?: boolean
+}
+
+export type ServiceStartLauncherExit = { code: number | null; signal: NodeJS.Signals | null }
+
+export type ServiceStartSpawnResult = {
+  'APP-Service-Start-PID': string
+  /** Present only when `deferExitOutcome` let a launcher exit be reported instead of failing. */
+  'APP-Service-Launcher-Exit'?: ServiceStartLauncherExit
 }
 
 type ServiceStartSpawnLogParam = Omit<ServiceStartSpawnParams, 'execArgs' | 'execEnv'> & {
@@ -463,7 +480,7 @@ export async function customerServiceStartExec(
  */
 export async function serviceStartSpawn(
   param: ServiceStartSpawnParams
-): Promise<{ 'APP-Service-Start-PID': string }> {
+): Promise<ServiceStartSpawnResult> {
   console.log('serviceStartSpawn param: ', serviceStartSpawnLogParam(param))
   const baseDir = param.baseDir
   const version = param.version
@@ -502,7 +519,7 @@ export async function serviceStartSpawn(
     'APP-On-Log': AppLog('info', I18nT('appLog.execStartCommand'))
   })
 
-  const doExec = (): Promise<{ 'APP-Service-Start-PID': string }> => {
+  const doExec = (): Promise<ServiceStartSpawnResult> => {
     const cwd = param?.cwd ?? dirname(bin)
     const options: any = {
       detached: param.detached ?? true,
@@ -551,7 +568,22 @@ export async function serviceStartSpawn(
           )
         )
       }
-      cp.on('exit', startupExitHandler)
+      // Opt-in: a daemonizing launcher exiting is an outcome, not a verdict. Report it
+      // without a terminal log; the caller proves service ownership and readiness.
+      const deferredExitHandler = (code: number | null, signal: NodeJS.Signals | null) => {
+        clearTimeout(timer)
+        on({
+          'APP-On-Log': AppLog(
+            'info',
+            `Launcher exited before the startup window closed: exit code: ${code ?? 'null'}, signal: ${signal ?? 'none'}`
+          )
+        })
+        resolve({
+          'APP-Service-Start-PID': '',
+          'APP-Service-Launcher-Exit': { code, signal }
+        })
+      }
+      cp.on('exit', param.deferExitOutcome ? deferredExitHandler : startupExitHandler)
 
       // 如果 2 秒内没退出，我们认为启动基本成功
       timer = setTimeout(async () => {
@@ -627,15 +659,18 @@ export async function serviceStartSpawn(
       return await launchLowPort()
     }
   } catch (e) {
-    on({
-      'APP-On-Log': AppLog(
-        'error',
-        I18nT('appLog.startServiceFail', {
-          error: e,
-          service: `${version.typeFlag}-${version.version}`
-        })
-      )
-    })
+    // A deferred caller owns the terminal verdict, including for spawn errors.
+    if (!param.deferExitOutcome) {
+      on({
+        'APP-On-Log': AppLog(
+          'error',
+          I18nT('appLog.startServiceFail', {
+            error: e,
+            service: `${version.typeFlag}-${version.version}`
+          })
+        )
+      })
+    }
     throw e
   }
 }

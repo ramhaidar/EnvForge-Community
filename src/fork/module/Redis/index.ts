@@ -1,4 +1,4 @@
-import { dirname, join } from 'path'
+import { join } from 'path'
 import { existsSync, openSync, readSync, closeSync, statSync } from 'fs'
 import { Base } from '../Base'
 import { I18nT } from '@lang/runtime'
@@ -25,13 +25,15 @@ import { serviceStartSpawn } from '../../util/ServiceStart'
 import { ForkPromise } from '@shared/ForkPromise'
 import TaskQueue from '../../TaskQueue'
 import { isWindows, pathFixedToUnix } from '@shared/utils'
-import { ProcessListFetch } from '@shared/Process'
+import { ProcessListFetch, fetchLoopbackListeningPids } from '@shared/Process'
 import { RedisCommanderRuntime, type RedisCommanderOpenResult } from './RedisCommander'
 import {
-  filterWindowsRedisOwnedProcesses,
   isWindowsRedisOwnedProcess,
-  redisWindowsAppConfName,
-  resolveRedisRunConfigPath
+  readRedisLaunchRecord,
+  redisRunTarget,
+  removeRedisLaunchRecord,
+  writeRedisLaunchRecord,
+  type RedisRunTarget
 } from './RedisProcessOwnership'
 import {
   buildRedisManagedPathsMetadata,
@@ -40,10 +42,16 @@ import {
   writeRedisManagedPathsMetadata
 } from './RedisConfigRelocation'
 import {
+  collectRedisStartDiagnostics,
+  detectRedisBindFailure,
+  detectRedisConfigUnreadable,
   detectRedisPortCollision,
+  formatRedisBindFailureMessage,
+  formatRedisConfigUnreadableMessage,
   formatRedisPortCollisionMessage,
   parseRedisConfiguredPort
 } from './RedisStartError'
+import { startWindowsRedisService } from './RedisWindowsStart'
 
 class Redis extends Base {
   private _redisCommanderRuntime?: RedisCommanderRuntime
@@ -90,7 +98,7 @@ class Redis extends Base {
     })
   }
 
-  initConf(version: SoftInstalled) {
+  initConf(version: SoftInstalled): ForkPromise<string> {
     return new ForkPromise((resolve, reject) => {
       if (!existsSync(version?.bin)) {
         reject(new Error(I18nT('fork.binNotFound')))
@@ -193,13 +201,17 @@ class Redis extends Base {
       // 与 Base/PHP 共用权限树停止；相对配置路径的根由实际可执行路径确认。
       // 不再通过 PATH 拼 taskkill 或吞取消/执行失败，确认真实退出才报告成功。
       const modulePidBefore = existsSync(this.pidPath) ? await this.readPidFromFile() : ''
-      const appConfName = redisWindowsAppConfName(
-        version?.version,
-        Boolean((global.Server as any).isCommunity)
+      const runTarget = redisRunTarget(
+        version,
+        Boolean((global.Server as any).isCommunity),
+        global.Server.RedisDir!
       )
-      const canonicalRunConf = resolveRedisRunConfigPath(global.Server.RedisDir!, appConfName)
-      const targets = await this.windowsServiceTargets(version, [canonicalRunConf], (item) =>
-        isWindowsRedisOwnedProcess(item, canonicalRunConf)
+      const record = await readRedisLaunchRecord(global.Server.RedisDir!, runTarget.runConfName)
+      const canonicalRunConf = runTarget.canonicalRunConf
+      const targets = await this.windowsServiceTargets(
+        version,
+        [canonicalRunConf, runTarget.runConfName],
+        (item) => isWindowsRedisOwnedProcess(item, { ...runTarget, launchRecord: record })
       )
       const arr = targets.pids
       // 原树退出确认和文件清理复用共享的最终列表，避免同一停止再开 CIM。
@@ -208,6 +220,7 @@ class Redis extends Base {
         [...arr, ...targets.candidates, modulePidBefore],
         finalList
       )
+      await removeRedisLaunchRecord(global.Server.RedisDir!, runTarget.runConfName)
       on({
         'APP-On-Log': AppLog('info', I18nT('appLog.stopServiceEnd', { service: this.type }))
       })
@@ -217,42 +230,127 @@ class Redis extends Base {
     })
   }
 
+  /** Reads this invocation's tail of a log file without reading the whole history. */
+  private readStartDiagnostics(path: string, offset: number, maxBytes = 65536): string {
+    if (!existsSync(path)) return ''
+    try {
+      const size = statSync(path).size
+      if (size <= offset) return ''
+      const start = Math.max(offset, size - maxBytes)
+      const length = Math.min(maxBytes, size - start)
+      if (length <= 0) return ''
+      const fd = openSync(path, 'r')
+      try {
+        const buf = Buffer.alloc(length)
+        readSync(fd, buf, 0, length, start)
+        return buf.toString('utf8')
+      } finally {
+        closeSync(fd)
+      }
+    } catch (error) {
+      console.log('redis start diagnostics unreadable: ', path, error)
+      return ''
+    }
+  }
+
+  private async isPortOccupied(port: number): Promise<boolean> {
+    try {
+      return (await fetchLoopbackListeningPids(`${port}`)).length > 0
+    } catch (error) {
+      console.log('redis port occupancy query failed: ', port, error)
+      return false
+    }
+  }
+
   private async buildStartFailureError(
     logPath: string,
     logStartOffset: number,
     confPath: string,
-    error: unknown
-  ): Promise<unknown> {
+    error: unknown,
+    extraDiagPaths: string[] = []
+  ): Promise<Error> {
     const errMsg = error instanceof Error ? error.message : String(error)
-    let logDelta = ''
-    try {
-      if (existsSync(logPath)) {
-        const size = statSync(logPath).size
-        const start = size >= logStartOffset ? logStartOffset : Math.max(0, size - 8192)
-        const length = Math.min(8192, Math.max(0, size - start))
-        if (length > 0) {
-          const fd = openSync(logPath, 'r')
-          try {
-            const buf = Buffer.alloc(length)
-            readSync(fd, buf, 0, length, start)
-            logDelta = buf.toString('utf8')
-          } finally {
-            closeSync(fd)
-          }
-        }
+    // A daemonizing launcher exits before its server writes the fatal line, and the
+    // line is not always in the default log. Collect this attempt's bytes from every
+    // log the launcher or the server may have written, bounded, before classifying.
+    const logDelta = await collectRedisStartDiagnostics({
+      read: async () =>
+        [this.readStartDiagnostics(logPath, logStartOffset)]
+          .concat(extraDiagPaths.map((path) => this.readStartDiagnostics(path, 0)))
+          .filter(Boolean)
+          .join('\n'),
+      sleep: async (ms) => {
+        await waitTime(ms)
       }
-    } catch {}
+    })
     let configuredPort: number | undefined
     try {
       if (existsSync(confPath)) {
         configuredPort = parseRedisConfiguredPort(await readFile(confPath, 'utf-8'))
       }
-    } catch {}
-    const collision = detectRedisPortCollision(logDelta, errMsg, configuredPort)
+    } catch (error) {
+      console.log('redis configuration port unreadable: ', confPath, error)
+    }
+    const bind = detectRedisBindFailure(logDelta, errMsg, configuredPort)
+    // A runtime that loses the socket error leaves a generic bind failure. Only an
+    // observed listener on the configured port corroborates a collision then; the
+    // port being occupied cannot explain an unrelated startup failure.
+    const configuredPortOccupied =
+      bind.isBindFailure && bind.kind === 'unknown' && configuredPort !== undefined
+        ? await this.isPortOccupied(configuredPort)
+        : false
+    const collision = detectRedisPortCollision(logDelta, errMsg, configuredPort, {
+      configuredPortOccupied
+    })
     if (collision.isPortCollision) {
       return new Error(formatRedisPortCollisionMessage(collision.port, collision.detail))
     }
-    return error
+    if (bind.isBindFailure) {
+      return new Error(
+        formatRedisBindFailureMessage(
+          bind.kind ?? 'unknown',
+          bind.port ?? configuredPort,
+          bind.detail
+        )
+      )
+    }
+    // An unreadable configuration never reached a TCP bind: report it as itself,
+    // never as a port collision and never as a bare exit code.
+    const unreadable = detectRedisConfigUnreadable(logDelta, errMsg)
+    if (unreadable.isConfigUnreadable) {
+      return new Error(
+        formatRedisConfigUnreadableMessage(unreadable.path ?? confPath, unreadable.detail)
+      )
+    }
+    return error instanceof Error ? error : new Error(errMsg)
+  }
+
+  /**
+   * Binds the started process to this managed root so a later stop can prove
+   * ownership even after a PID is reused. Advisory only: a failure to record it
+   * must not turn a successful start into a failure.
+   */
+  private async recordWindowsRedisLaunch(
+    baseDir: string,
+    target: RedisRunTarget,
+    pid: string | undefined
+  ): Promise<void> {
+    const numeric = Number(pid)
+    if (!Number.isSafeInteger(numeric) || numeric <= 4) return
+    try {
+      const { ProcessIdentityListByPidsStrict } = await import('@shared/Process.win')
+      const [identity] = await ProcessIdentityListByPidsStrict([numeric])
+      if (!identity) return
+      await writeRedisLaunchRecord(baseDir, {
+        runConfName: target.runConfName,
+        canonicalRoot: target.canonicalRoot,
+        canonicalBinary: target.canonicalBinary,
+        pid: String(identity.pid),
+        created: identity.created
+      })
+    } catch (e) {
+      console.log('redis launch record skipped: ', e)
+    }
   }
 
   _startServer(version: SoftInstalled) {
@@ -276,50 +374,87 @@ class Redis extends Base {
       if (isWindows()) {
         const confName = `redis-${v}.conf`
         const conf = join(global.Server.RedisDir!, confName)
-        const appConfName = redisWindowsAppConfName(
-          version?.version,
-          Boolean((global.Server as any).isCommunity)
+        const target = redisRunTarget(
+          version,
+          Boolean((global.Server as any).isCommunity),
+          global.Server.RedisDir!
         )
-        const runConf = resolveRedisRunConfigPath(baseDir, appConfName)
+        const runConf = target.canonicalRunConf
         await copyFile(conf, runConf)
 
-        const execArgs = [runConf]
-
+        // MSYS2 builds treat a `D:/...` argv as relative and prepend their cwd,
+        // so they cannot open an absolute Windows configuration path. Launch with
+        // the bare per-root configuration name (unique per managed root) and cwd
+        // set to the root; ownership then needs that name, the executable path
+        // and, when present, the launch record.
+        const execArgs = [target.runConfName]
+        let configuredPort: number | undefined
         try {
-          const res = await serviceStartSpawn({
-            version,
-            pidPath: this.pidPath,
-            baseDir,
-            cwd: baseDir,
-            bin,
-            execArgs,
-            on
-          })
-          resolve(res)
-        } catch (e: any) {
-          console.log('-k start err: ', e)
-          // daemonize yes 时 redis 自后台化、初始进程秒退, serviceStartSpawn 会误判失败.
-          // 回退: 按规范绝对配置路径查找真实运行的 redis 进程确认是否启动成功.
-          // 不依赖 pidfile 的 PID —— msys2 版 redis daemonize 会多次 fork, pidfile 记录的 PID
-          // 可能是已退出的中间进程, 与最终工作进程不一致 (与 _stopServer 用同样的查找方式).
-          let started = false
-          let realPid = ''
-          for (let i = 0; i < 10; i++) {
-            const list = filterWindowsRedisOwnedProcesses(await ProcessListFetch(), runConf)
-            if (list.length > 0) {
-              started = true
-              realPid = list[0].PID
-              break
+          configuredPort = parseRedisConfiguredPort(await readFile(runConf, 'utf-8'))
+        } catch (error) {
+          // An unreadable run configuration leaves the port unknown. The coordinator
+          // then requires two stable sightings instead of a port match, and the
+          // classifier reports the configuration problem if the start fails.
+          console.log('redis configured port unavailable: ', error)
+        }
+
+        // daemonize yes makes the launcher exit before the server is listening, so
+        // the launcher's exit is an outcome, not the verdict. The coordinator proves
+        // ownership (this root, this binary, created by this attempt) and readiness
+        // (this PID owns the configured port) before it emits the single terminal
+        // result; anything unproven fails closed.
+        const outcome = await startWindowsRedisService({
+          target,
+          port: configuredPort,
+          launch: () =>
+            serviceStartSpawn({
+              version,
+              pidPath: this.pidPath,
+              baseDir,
+              cwd: baseDir,
+              bin,
+              execArgs,
+              on,
+              deferExitOutcome: true
+            }),
+          listProcesses: () => ProcessListFetch(),
+          loopbackListeningPids: async (port) => {
+            try {
+              return await fetchLoopbackListeningPids(port)
+            } catch {
+              // A transient listener query is not evidence either way; keep polling
+              // inside the same bounded window instead of declaring readiness.
+              return []
             }
-            await waitTime(500)
-          }
-          if (started) {
-            resolve({ 'APP-Service-Start-PID': realPid })
-            return
-          }
-          reject(await this.buildStartFailureError(logPath, logStartOffset, runConf, e))
+          },
+          clearLaunchRecord: () => removeRedisLaunchRecord(baseDir, target.runConfName),
+          recordLaunch: (pid) => this.recordWindowsRedisLaunch(baseDir, target, pid),
+          sleep: async (ms) => {
+            await waitTime(ms)
+          },
+          now: () => Date.now(),
+          log: (level, message) => {
+            on({ 'APP-On-Log': AppLog(level, message) })
+          },
+          successMessage: (pid) => I18nT('appLog.startServiceSuccess', { pid }),
+          classifyFailure: (launcherError) =>
+            this.buildStartFailureError(logPath, logStartOffset, runConf, launcherError, [
+              join(
+                baseDir,
+                `${version.typeFlag}-${version.version}-start-out.log`.split(' ').join('')
+              ),
+              join(
+                baseDir,
+                `${version.typeFlag}-${version.version}-start-error.log`.split(' ').join('')
+              )
+            ])
+        })
+        if (outcome.started) {
+          resolve({ 'APP-Service-Start-PID': outcome.pid })
           return
         }
+        reject(outcome.error)
+        return
       } else {
         const execArgs = `"${confFile}"`
         try {

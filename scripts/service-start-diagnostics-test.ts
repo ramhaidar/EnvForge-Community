@@ -91,6 +91,7 @@ async function fixture(script: string, previous = '', linux = false) {
   const errFile = join(directory, 'start-error.log')
   await writeFile(errFile, previous)
   const runtime = serviceStarter(linux)
+  const events: any[] = []
   const param = {
     baseDir: directory,
     bin: process.execPath,
@@ -98,10 +99,19 @@ async function fixture(script: string, previous = '', linux = false) {
     cwd: directory,
     version: { typeFlag: 'fixture', version: '1.0' },
     errFile,
-    on() {},
+    on(event: any) {
+      events.push(event)
+    },
     waitTime: 1500
   }
-  return { ...runtime, param, errFile }
+  return { ...runtime, param, errFile, events }
+}
+function terminalLogs(events: any[]): string[] {
+  return events
+    .map((event) => event?.['APP-On-Log'])
+    .filter((log) => log && log.level === 'error')
+    .map((log) => `${log.message ?? ''}`)
+    .filter((message) => message.includes('startServiceFail') || message.includes('startServiceSuccess'))
 }
 async function failure(operation: Promise<unknown>) {
   try {
@@ -183,6 +193,52 @@ try {
     const child = [...children].find((cp) => `${cp.pid}` === result['APP-Service-Start-PID'])
     assert.ok(child)
     assert.equal(child.exitCode, null)
+    child.kill('SIGTERM')
+  })
+  await test('default: an early exit 0 is still a terminal startup failure', async () => {
+    const f = await fixture('process.exit(0)')
+    const message = await failure(f.start(f.param))
+    assert.match(message, /exit code: 0, signal: none/)
+    assert.equal(terminalLogs(f.events).length, 1, 'exactly one terminal log')
+    assert.match(terminalLogs(f.events)[0], /startServiceFail/)
+  })
+  await test('deferred: an early exit 0 reports the launcher outcome without a terminal log', async () => {
+    const f = await fixture('process.exit(0)')
+    const result: any = await f.start({ ...f.param, deferExitOutcome: true })
+    assert.equal(result['APP-Service-Start-PID'], '')
+    const launcherExit = result['APP-Service-Launcher-Exit']
+    assert.equal(launcherExit?.code, 0)
+    assert.equal(launcherExit?.signal, null)
+    assert.deepEqual(terminalLogs(f.events), [], 'no terminal failure for a recoverable launch')
+  })
+  await test('deferred: a nonzero exit keeps its code and still emits no terminal log', async () => {
+    const f = await fixture("process.stderr.write('CURRENT_RUN_FAILURE\\n'); process.exitCode = 3")
+    const result: any = await f.start({ ...f.param, deferExitOutcome: true })
+    assert.equal(result['APP-Service-Start-PID'], '')
+    assert.equal(result['APP-Service-Launcher-Exit'].code, 3)
+    assert.deepEqual(terminalLogs(f.events), [])
+  })
+  await test('deferred: a spawn failure still rejects but leaves the terminal log to the caller', async () => {
+    const f = await fixture('')
+    const message = await failure(
+      f.start({ ...f.param, deferExitOutcome: true, bin: join(root, 'does-not-exist') })
+    )
+    assert.match(message, /ENOENT/)
+    assert.deepEqual(terminalLogs(f.events), [])
+  })
+  await test('deferred: a surviving child still registers its own PID', async () => {
+    const f = await fixture('setInterval(() => {}, 1000)')
+    const pidPath = join(f.param.baseDir, 'pid', 'deferred.pid')
+    const result: any = await f.start({
+      ...f.param,
+      waitTime: 100,
+      pidPath,
+      deferExitOutcome: true
+    })
+    assert.equal(result['APP-Service-Launcher-Exit'], undefined)
+    assert.equal(await readFile(pidPath, 'utf8'), result['APP-Service-Start-PID'])
+    const child = [...children].find((cp) => `${cp.pid}` === result['APP-Service-Start-PID'])
+    assert.ok(child)
     child.kill('SIGTERM')
   })
 } finally {
