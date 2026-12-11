@@ -4,9 +4,25 @@ Format: date, change, evidence. Versions follow `docs/release/versioning-policy.
 Only changes verified in this review are listed; nothing here is a claim about
 upstream history.
 
+## 4.21.2 — publication run 48814213980: failure and correction (2026-12-11, no release)
+
+Run [48814213980](https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/48814213980) on `13626183f` built and verified the whole candidate, created `v4.21.2` at that commit, then failed before publishing. No release exists; the tag was left untouched.
+
+| Item | Value |
+| --- | --- |
+| First failure | step 32, `Recheck every published byte immediately before the release` |
+| Command | `node scripts/release-format-policy.mjs --list-assets --version "4.21.2"` |
+| Error | `::error::release-format-policy: --version must be X.Y.Z`, exit 1 |
+| Cause | pairwise argv parsing: the valueless `--list-assets` consumed `--version` as its value, so the documented invocation never worked |
+| Skipped | `Publish the built bytes`, so nothing was released |
+| Correction | `818b7cfcb`: valueless flags parse; tag guard and tag step are resume-safe; evidence records who created the tag |
+| Tag / release | `v4.21.2` at `13626183f` / absent |
+
+Steps 1-31 of the build job passed, including all required suites, the Electron `45.7.0` assertion, all nine pinned native source downloads and offline verification, SBOM generation and the release build.
+
 ## 4.21.2 — release workflow: conventional publish path (2026-12-11, not dispatched)
 
-`community-release.yml` no longer requires a cross-run candidate promotion before publishing. One dispatch builds, tags and releases the same bytes. No workflow run, tag or publication happened.
+`community-release.yml` no longer requires a cross-run candidate promotion before publishing. One dispatch builds, tags and releases the same bytes. No workflow run, tag or publication happened at the time this section was written; run 48814213980 later created the tag (see the section above).
 
 | Item | Before | After | Evidence |
 | --- | --- | --- | --- |

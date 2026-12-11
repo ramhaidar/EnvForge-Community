@@ -178,3 +178,26 @@ gh workflow run community-release.yml -R ramhaidar/EnvForge-Community --ref mast
 ```
 
 Disclosure: `mode=validate` builds and validates a real candidate, so the authorisation is a build authorisation as well as a dispatch authorisation, and it does not exercise the status fix.
+
+## 8. Publication run 48814213980 - the first real runner execution (2026-12-11)
+
+The release workflow ran exactly once, on `master` at `13626183fe4d190721542f3248eeec572bf7bf0f`, dispatched 2026-12-11T15:30:02Z, terminal state `failure` at 15:49:19Z. URL: https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/48814213980. The workflow shape recorded in sections 3-7 is superseded by this run: those facts describe the `validate`/`dry-run`/`publish` cross-run promotion workflow, which no longer exists.
+
+| Fact | Value |
+|---|---|
+| Run | 48814213980, `community-release.yml`, `master`, `workflow_dispatch` |
+| Inputs | `mode=publish`, `legal_clearance=true`, `prerelease=true`; the guard confirmed mode, clearance, `refs/heads/master` and version `4.21.2` |
+| Guard job | success: environment protection, version preflight from `package.json`, tag check |
+| Publish job | steps 1-31 success: environment proof, source identity, upstream provenance and layout, frozen install, native rebuild, Electron `45.7.0`, all required suites, SBOM, release build, evidence, stage assembly, stage verification, tag creation |
+| First failure | step 32, `Recheck every published byte immediately before the release` |
+| Failing command | `node scripts/release-format-policy.mjs --list-assets --version "4.21.2" > upload-list.txt` |
+| Error | `::error::release-format-policy: --version must be X.Y.Z`, exit code 1 |
+| Skipped | step 33, `Publish the built bytes`, so no release was created |
+| Tag state | `v4.21.2` exists on `origin` at `13626183f` (lightweight: `git ls-remote` reports no `^{}` line) |
+| Release state | absent: `gh release view v4.21.2` returns `release not found` |
+
+Cause: `main()` in `scripts/release-format-policy.mjs` walked argv pairwise (`index += 2`), so the valueless `--list-assets` flag consumed `--version` as its value and `args.version` stayed undefined. The invocation documented in the script's own header had therefore never been executable, while `--check-stage <dir> --version <X.Y.Z>` worked because that flag has a value to pair. The earlier `--check-stage` step in the same job passed, which is why the run reached the tag before failing.
+
+Correction in `818b7cfcb`: the parser accepts a valueless flag, so both documented forms work; the tag guard refuses a tag that points at another commit but allows one that already points at the dispatched commit; the tag step skips the POST when the ref exists (recreating it returns 422) and peels an annotated tag before comparing; release evidence now distinguishes a tag created by this run from one already present.
+
+State after the failure: a tag exists for a release that does not. No release, asset or repository setting was changed, and the tag was not deleted, moved or force-pushed. Because the tag points at the commit `master` carries, the corrected workflow can resume with a new authorised dispatch: it creates no tag and rewrites nothing.
