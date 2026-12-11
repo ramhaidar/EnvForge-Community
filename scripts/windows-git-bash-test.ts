@@ -90,49 +90,123 @@ try {
           HISTFILE: '/dev/null'
         }
       })
+    // The product canonicalises every entry with `cygpath -aml` before injecting it, so an
+    // expectation built from the raw spelling is not comparable when the parent is a short
+    // name (8.3 alias) or when the spelling differs in case only.
     const unixPath = (path: string) =>
-      bashRun(['--noprofile', '--norc', '-c', 'cygpath -u "$1"', 'bash', path]).trim()
+      bashRun([
+        '--noprofile',
+        '--norc',
+        '-c',
+        'cygpath -u "$(cygpath -aml "$1")"',
+        'bash',
+        path
+      ]).trim()
     const projectA = join(root, 'ProjectA')
     const projectB = join(root, 'ProjectB')
+    const projectV = join(root, 'ProjectVariant')
+    const projectS = join(root, 'ProjectShort')
     const outside = join(root, 'Outside')
     const runtimeA = join(root, 'RuntimeA')
     const runtimeB = join(root, 'RuntimeB')
+    const runtimeC = join(root, 'RuntimeC')
     const runtimeLiteral = join(root, 'Runtime $(touch INJECTION) `literal`')
     await Promise.all(
       [
         projectA,
         projectB,
+        projectV,
+        projectS,
         outside,
         runtimeA,
         join(runtimeA, 'bin'),
         join(runtimeA, 'sbin'),
         runtimeB,
+        runtimeC,
         runtimeLiteral
       ].map((path) => mkdir(path, { recursive: true }))
     )
-    for (const path of [runtimeA, join(runtimeA, 'bin'), join(runtimeA, 'sbin'), runtimeB]) {
-      await writeFile(join(path, 'flyenv-test-runtime'), '#!/usr/bin/env bash\nexit 0\n', {
+    // Each sentinel reports the directory it actually runs from, so precedence is proven by
+    // execution and filesystem identity instead of by string equality.
+    const runtimeSentinel = [
+      '#!/usr/bin/env bash',
+      'cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P',
+      'exit 0',
+      ''
+    ].join('\n')
+    for (const path of [runtimeA, join(runtimeA, 'bin'), join(runtimeA, 'sbin'), runtimeB, runtimeC]) {
+      await writeFile(join(path, 'flyenv-test-runtime'), runtimeSentinel, {
         mode: 0o755
       })
     }
     const envLine = (paths: string[]) =>
       `$env:PATH = '${(paths.join(';') + ';').replaceAll("'", "''")}' + $env:PATH #FlyEnv-ID-test`
-    await writeFile(
-      join(projectA, '.flyenv'),
-      envLine([runtimeA, join(runtimeA, 'bin'), join(runtimeA, 'sbin')])
-    )
+    const projectAPaths = [runtimeA, join(runtimeA, 'bin'), join(runtimeA, 'sbin')]
+    await writeFile(join(projectA, '.flyenv'), envLine(projectAPaths))
     await writeFile(join(projectB, '.flyenv'), envLine([runtimeB]))
-    await syncShellDirectories(bin, [join(root, 'Missing'), projectA, projectB])
+    // Same directories as ProjectA, spelled with a different case.
+    await writeFile(
+      join(projectV, '.flyenv'),
+      envLine(projectAPaths.map((path) => path.replace('RuntimeA', 'RUNTIMEA')))
+    )
+    // The hosted runner's temp parent is an 8.3 short name (RUNNER~1), so the alias root is
+    // exercised there; a host without 8.3 aliases records the limitation instead.
+    const shortRoot = bashRun([
+      '--noprofile',
+      '--norc',
+      '-c',
+      'cygpath -w -s "$1"',
+      'bash',
+      root
+    ]).trim()
+    const aliasRoot = shortRoot.toLowerCase() === root.toLowerCase() ? null : shortRoot
+    if (aliasRoot) {
+      await writeFile(
+        join(projectS, '.flyenv'),
+        envLine(projectAPaths.map((path) => aliasRoot + path.slice(root.length)))
+      )
+    }
+    await syncShellDirectories(bin, [
+      join(root, 'Missing'),
+      projectA,
+      projectB,
+      projectV,
+      ...(aliasRoot ? [aliasRoot + projectS.slice(root.length)] : [])
+    ])
     const a = unixPath(projectA)
     const b = unixPath(projectB)
+    const v = unixPath(projectV)
     const other = unixPath(outside)
-    const expectedA = unixPath(runtimeA) + '/flyenv-test-runtime'
-    const expectedB = unixPath(runtimeB) + '/flyenv-test-runtime'
+    const dirA = unixPath(runtimeA)
+    const dirB = unixPath(runtimeB)
+    const dirC = unixPath(runtimeC)
+    const expectedA = dirA + '/flyenv-test-runtime'
+    const spellingCheck = [
+      `cd ${shellQuote(v)}; flyenv_autoload`,
+      `assert_runtime 'non-canonical spelling not canonicalised' ${shellQuote(dirA)}`,
+      'saved_path="$PATH"',
+      `PATH="${dirC}:$PATH"`,
+      `assert_runtime 'precedence order ignored' ${shellQuote(dirC)}`,
+      'PATH="$saved_path"',
+      `cd ${shellQuote(other)}; flyenv_autoload`,
+      aliasRoot
+        ? `cd ${shellQuote(unixPath(projectS))}; flyenv_autoload`
+        : "printf 'Short-name alias case: this host exposes no 8.3 alias for the fixture root\n'",
+      ...(aliasRoot ? [`assert_runtime 'short-name alias root' ${shellQuote(dirA)}`] : []),
+      `cd ${shellQuote(a)}; flyenv_autoload`
+    ].join('\n')
     const testScript = join(root, 'runtime-test.sh')
     await writeFile(
       testScript,
       `
 fail() { printf 'FAIL: %s\\n' "$1" >&2; exit 1; }
+assert_runtime() {
+  local label="$1" expected="$2" exe dir
+  exe=$(command -v flyenv-test-runtime) || fail "$label: runtime not resolved"
+  dir=$(cd "$(dirname "$exe")" && pwd -P) || fail "$label: runtime directory unavailable"
+  [[ "$dir" == "$(cd "$expected" && pwd -P)" ]] || fail "$label: resolved $dir but expected $expected"
+  [[ "$(flyenv-test-runtime)" == "$dir" ]] || fail "$label: executed binary reported $dir"
+}
 cd() { builtin cd "$@"; }
 original_cd=$(declare -f cd)
 PROMPT_COMMAND=': keep-existing-handler'
@@ -143,17 +217,18 @@ source ${shellQuote(unixPath(join(home, '.bashrc')))}
 baseline="$PATH:${unixPath(join(runtimeA, 'sbin'))}:"
 PATH="$baseline"
 cd ${shellQuote(a)}; flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedA)} ]] || fail 'reversed PATH priority'
+assert_runtime 'reversed PATH priority' ${shellQuote(dirA)}
 loaded_path="$PATH"
 flyenv_autoload; cd .; flyenv_autoload
 [[ "$PATH" == "$loaded_path" ]] || fail 'repeated PATH growth'
 source ${shellQuote(unixPath(join(home, '.bashrc')))}
 [[ \${#PROMPT_COMMAND[@]} == 2 && "$PATH" == "$loaded_path" ]] || fail 'duplicate source changed state'
 cd ${shellQuote(b)}; flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedB)} ]] || fail 'project B not active'
+assert_runtime 'project B not active' ${shellQuote(dirB)}
 [[ "$PATH" == ${shellQuote(unixPath(runtimeB))}:"$baseline" ]] || fail 'old injected paths remain or original PATH changed'
 cd ${shellQuote(a.replace('ProjectA', 'projecta'))}; flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedA)} ]] || fail 'case variant did not load A'
+assert_runtime 'case variant did not load A' ${shellQuote(dirA)}
+${spellingCheck}
 PATH="/external-tool:$PATH"
 cd ${shellQuote(other)}; flyenv_autoload
 [[ "$PATH" == "/external-tool:$baseline" ]] || fail 'external PATH edit or trailing entry lost'
@@ -169,13 +244,13 @@ flyenv_autoload
 [[ ! -e INJECTION ]] || fail 'project file executed shell code'
 printf '%s\\n' ${shellQuote(`$env:PATH = "${runtimeB};" + $env:PATH #FlyEnv-ID-legacy`)} > .flyenv
 flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedB)} ]] || fail 'legacy double-quoted paths not loaded'
+assert_runtime 'legacy double-quoted paths not loaded' ${shellQuote(dirB)}
 printf '%s\\n' ${shellQuote(envLine([runtimeA]))} ${shellQuote(envLine([runtimeB]))} > .flyenv
 flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedB)} ]] || fail 'assignment order differs from PowerShell'
+assert_runtime 'assignment order differs from PowerShell' ${shellQuote(dirB)}
 printf '%s\\n' ${shellQuote(envLine([runtimeA]))} > .flyenv
 flyenv_autoload
-[[ "$(command -v flyenv-test-runtime)" == ${shellQuote(expectedA)} ]] || fail 'changed project file not reloaded'
+assert_runtime 'changed project file not reloaded' ${shellQuote(dirA)}
 false
 flyenv_autoload
 [[ $? == 1 ]] || fail 'prompt handler overwrote exit status'
@@ -212,7 +287,7 @@ printf 'Git Bash runtime checks passed\\n'
     assert.ok(interactive.includes(`ACTIVE=${expectedA}`))
     assert.match(interactive, /RESTORED/)
     console.log(
-      'Real Git Bash: PATH order, cleanup, case, source idempotence, safe parsing, login and interactive hooks passed'
+      'Real Git Bash: PATH order and execution identity, canonical spelling, cleanup, case, source idempotence, safe parsing, login and interactive hooks passed'
     )
   } else {
     console.log('Native Git Bash checks skipped: set GIT_BASH_TEST_BIN to run them')
