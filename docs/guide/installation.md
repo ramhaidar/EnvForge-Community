@@ -45,6 +45,10 @@ that is a defect — report it.
 The data root holds settings, logs, downloaded runtimes, site definitions, and
 service data. Back it up by copying it while the app is closed.
 
+An install that previously used the EnvForge Community build starts from an empty
+root. Moving the old data across is an explicit offline copy: see
+[community-data-migration.md](community-data-migration.md).
+
 ## Installing a runtime or service
 
 Open a module (for example PHP or Nginx), pick a version, and install it. The app
