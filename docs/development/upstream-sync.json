@@ -122,15 +122,15 @@
           },
           {
             "package": "brace-expansion",
-            "detail": "1.1.22, 2.1.8 and 5.0.9 are the newest versions inside the ranges requested by minimatch 3/5/9/10 and by glob 6/7/13, and the three advisories are fixed only in 5.0.10 and later. Closing them needs minimatch 11 and glob 14, a major upgrade of runtime consumers (serve, yamljs), which is outside a dependency-range remediation."
+            "detail": "5.1.4 now carries the 5.x fixes on the fork's Electron migration branch. 1.1.22 and 2.1.8 remain the newest inside the ranges requested by minimatch 3/5/9/10 and glob 6/7, so their advisory lines are still open until minimatch 11 and glob 14 are adopted, a major upgrade of runtime consumers (serve, yamljs)."
           },
           {
             "package": "electron",
-            "detail": "39.8.10 has 12 advisories and no 39.x fix; the standing ELECTRON_UPGRADE=NO decision keeps the pin for this pass and the upgrade recommendation is a separate release gate."
+            "detail": "Resolved on the fork-local branch electron/45.7.0-migration: Electron 39.8.10 (12 advisories, no 39.x fix) is replaced by exact 45.7.0 (0 advisories, supported to 2027-04-27), with native modules rebuilt at ABI 150 and the plugin install secret moved to the async safeStorage API. This is fork-only work: integratedThrough stays at the v4.21.2 tap commit."
           },
           {
             "package": "other inherited advisories",
-            "detail": "Measured in the same audit: shell-quote 1.9.0 critical (dev-only, via concurrently, exact-pinned by the consumer), @xmldom/xmldom 0.9.10/0.8.13, dompurify 3.2.7 (dev, via monaco-editor), zod 3.25.76 and 4.4.3, minimatch 3/5/9/10, glob 6/7, css-what 6.2.2, uuid 3.4.0, compression 1.8.1, @vue/server-renderer 3.5.41, extract-zip 2.0.1, ip 1.1.9, private-ip 3.0.2, postcss-selector-parser 6.0.10/6.1.4/7.1.5. None is part of the upstream delta; each needs either a consumer upgrade or a decision, so they are recorded here instead of being silently upgraded."
+            "detail": "Measured after the bounded dependency pass: dompurify 3.2.7 (dev, exact-pinned by monaco-editor), tar 7.5.24 (build-time, see above), zod 3.25.76 (consumers do not accept zod 4), minimatch 3/5/9/10, glob 6/7, css-what 6.2.2, uuid 3.4.0, postcss-selector-parser 6.0.10 (exact-pinned by @tailwindcss/typography), ip 1.1.9 and private-ip 3.0.2 (no fixed release). shell-quote, @xmldom/xmldom, compression, @vue/server-renderer, extract-zip and the 5.x brace-expansion line are closed and no longer listed. None is part of the upstream delta; each open item needs a consumer upgrade or an explicit owner decision, so they are recorded here instead of being silently upgraded."
           }
         ]
       },
