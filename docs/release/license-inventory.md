@@ -32,16 +32,17 @@ These are not covered by the table above and need their own notices.
 | Component | How it ships | License status |
 | --- | --- | --- |
 | Electron 39.8.10 runtime | bundled by electron-builder | MIT for Electron; Chromium/third-party notices ship as `LICENSE.electron.txt` and `LICENSES.chromium.html` inside the packaged output |
-| Go helper (`flyenv-helper.exe`) | built from `src/helper-go` in this repository | inherits the repository license (unresolved, see below) |
+| Go helper (`flyenv-helper.exe`) | built from `src/helper-go` in this repository | inherits the repository license, BSD-3-Clause |
 | Sharp / libvips binaries | `asarUnpack` node_modules | Sharp is Apache-2.0; bundled libvips is LGPL-3.0-or-later — redistribution obligations are not satisfied by a license file alone |
 | Bundled plugins (`plugins/*`) | installed into the app | declared per-plugin in each plugin manifest; some carry no explicit license |
 | `elevate.exe` | electron-builder helper | MIT (electron-builder) |
 
 ## Unresolved licensing questions
 
-1. **Repository license.** `LICENSE` is BSD-3-Clause; `package.json` says MIT;
-   `AGENTS.md` repeats MIT. This review did not change any of them. SPDX output
-   therefore records `NOASSERTION` for the project package.
+1. **Repository license.** Closed as metadata alignment: `LICENSE`, `package.json`
+   and `AGENTS.md` all declare BSD-3-Clause (owner decision 2026-12-11), so SPDX
+   records `BSD-3-Clause` for the project package. This inventory is not a legal
+   opinion, and the copyright holder has not been consulted.
 2. **Redistribution of LGPL libvips.** Shipping it inside an asar-unpacked tree
    without the LGPL notice and relinking information is not obviously compliant.
 3. **Plugin licenses.** Community plugin sources are third-party; the app must not

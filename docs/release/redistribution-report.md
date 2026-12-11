@@ -19,8 +19,8 @@ licence.
 
 | Component | Ships in | Redistribution basis | Notice shipped | Status |
 | --- | --- | --- | --- | --- |
-| EnvForge Community source | repository | `LICENSE` (BSD-3-Clause) while `package.json` says MIT | `LICENSE`, `THIRD_PARTY_NOTICES.md` | **BLOCKED** — the repository's own licence is inconsistent; owner decision pending, files untouched |
-| Upstream FlyEnv source basis | repository | upstream `LICENSE` retained unchanged; BSD-3 permits derivative works with the notice kept | retained in `LICENSE` | **BLOCKED** — the conflicting MIT declaration, not the BSD grant, is the open point; no silent resolution |
+| EnvForge Community source | repository | `LICENSE`, `package.json` and `AGENTS.md` all declare BSD-3-Clause (owner decision 2026-12-11) | `LICENSE`, `THIRD_PARTY_NOTICES.md` | **BLOCKED** — metadata is now consistent; what remains is a legal opinion on scope, which this review cannot supply |
+| Upstream FlyEnv source basis | repository | upstream `LICENSE` retained unchanged; BSD-3 permits derivative works with the notice kept | retained in `LICENSE` | **BLOCKED** — the `MIT` declaration is gone from the tree; the open point is a legal opinion, not a conflicting label |
 | Electron 39.8.10 runtime | installer | MIT | `LICENSE.electron.txt` beside the executable | CLEARED |
 | Chromium third-party code | installer | BSD-style and others | `LICENSES.chromium.html` beside the executable | CLEARED |
 | npm dependencies (513) | installer | per-package licences; 437 MIT, 28 ISC, 16 Apache-2.0, 13 BSD-2, 4 BSD-3, 15 others | `resources/legal/license-inventory.md`, `docs/release/sbom.spdx.json` | CLEARED for the permissive packages |

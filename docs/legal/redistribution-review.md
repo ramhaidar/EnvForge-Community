@@ -6,14 +6,14 @@ This is an engineering checklist, not legal advice.
 
 ## 1. Conflicting license declarations
 
-The uploaded archive contains conflicting declarations:
+At audit time the uploaded archive carried conflicting declarations:
 
 - Root `LICENSE`: BSD 3-Clause.
-- `README.md:17`: BSD-3-Clause badge.
+- `README.md`: BSD-3-Clause badge.
 - `package.json`: `"license": "MIT"`.
-- `AGENTS.md`: says MIT and contains stale version/Electron details.
+- `AGENTS.md`: said MIT and contained stale version/Electron details.
 
-Do not silently choose one, edit the metadata to match the root file, or assume all bundled materials are covered identically. Obtain clarification from the project owner or qualified counsel before distributing a derivative binary.
+Resolved 2026-12-11: the owner ruled BSD-3-Clause authoritative and the fork aligned `package.json` and `AGENTS.md` to the root `LICENSE`. See `docs/release/qualification/k1-license-evidence.md` §6. That is metadata alignment, not a legal opinion, and it does not cover third-party, plugin, artwork or trademark rights; obtain clarification from the project owner or qualified counsel before distributing a derivative binary.
 
 ## 2. BSD 3-Clause conditions
 

@@ -4,6 +4,13 @@ Format: date, change, evidence. Versions follow `docs/release/versioning-policy.
 Only changes verified in this review are listed; nothing here is a claim about
 upstream history.
 
+## 2026-12-11 — licence metadata aligned to BSD-3-Clause (no version change)
+
+- `package.json` `"license"` changes from `MIT` to `BSD-3-Clause`, so it agrees with `LICENSE` and the `AGENTS.md` licence line. The `MIT` value dated from the upstream initial commit of 2020-04-19 and predated `LICENSE` (2023-02-22).
+- `scripts/generate-sbom.ts` now records the project package as `BSD-3-Clause` instead of `NOASSERTION`; `docs/release/sbom.spdx.json` and `docs/release/license-inventory.md` were regenerated, which also replaced the remaining `EnvForge` identifiers with `EnvHarbor`.
+- `scripts/community-branding-test.ts` asserts the new value. `README.md`, `CONTRIBUTING.md`, `COMMUNITY-BUILD.md`, `AGENTS.md`, `docs/release/license-inventory.md`, `docs/release/known-issues.md`, `docs/release/final-verdict.md`, `docs/release/qualification/k1-license-evidence.md` and this changelog record the decision.
+- Not a legal clearance: name and artwork rights, plugin/native redistribution and the LGPL position remain open. No commit, push, tag, dispatch or publication.
+
 ## 4.21.1 — unreleased candidate (2026-12-07)
 
 Application version is unchanged from the baseline (`4.21.1`); this entry describes

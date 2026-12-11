@@ -143,7 +143,7 @@ The rows below are historical records; this section states what each one reads a
 
 | ID | Item | Method | Result | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 5.1 | License metadata consistent | `LICENSE` vs `package.json` vs `AGENTS.md` | BSD-3 vs MIT disagreement (A8); nothing changed | audit A8 | BLOCKED |
+| 5.1 | License metadata consistent | `LICENSE` vs `package.json` vs `AGENTS.md` | BSD-3 vs MIT disagreement (A8) closed on 2026-12-11: all three declare BSD-3-Clause; the row stays BLOCKED because no legal opinion exists | audit A8, owner decision 2026-12-11 | BLOCKED |
 | 5.2 | Third-party inventory complete | `scripts/generate-sbom.ts` walks `node_modules` from production deps | 513 packages, 17 licence families, 24 unresolvable optional modules named | `docs/release/license-inventory.md` | PASS |
 | 5.3 | Redistribution rights resolved | per-component review | 5 CLEARED, 5 BLOCKED with the exact clearing action | `docs/release/redistribution-report.md` | BLOCKED |
 | 5.4 | Notices shipped inside both artifacts | packaged tree + `validate:release-artifacts` | the sixteenth build ships `LICENSE`, `THIRD_PARTY_NOTICES.md` and `license-inventory.md` at the legal root, plus **five** licence texts in `resources/legal/licenses/` (LGPL-2.1, LGPL-3.0, GPL-3.0, MPL-1.1, Apache-2.0-sharp-win32-x64), the compliance manifest and `notices/` (32 files), verified inside the installer payload; the validator fails if any is missing or empty. The preserved fifteenth build ships the same three documents and only **two** texts (LGPL-2.1 and the `@img` Apache-2.0 text), with no manifest and no `notices/`, so the validator fails on it — row 5.13 governs | packaged tree, installer payload, validator output | PASS |
@@ -199,7 +199,7 @@ The rows below are historical records; this section states what each one reads a
 
 | ID | Item | Status | Owner action required |
 | --- | --- | --- | --- |
-| K1 | Licence declaration conflict (BSD-3 `LICENSE` vs MIT `package.json`) | BLOCKED | Decide which declaration is authoritative; this review will not silently replace the upstream licence |
+| K1 | Licence declaration (BSD-3 `LICENSE`, `package.json`, `AGENTS.md` agree since 2026-12-11) | BLOCKED | Metadata aligned by the owner; what remains is a legal opinion, which this review cannot supply |
 | K2 | Third-party redistribution (libvips corresponding source; plugins without declared licences; Go helper cascade) | BLOCKED | Obtain the corresponding source or an explicit licence grant; owner approval cannot waive it |
 | K3 | Code signing | ACCEPTED (unsigned) | None for an unsigned release; a certificate would be needed to remove the warning |
 | K4 | Clean-machine install/upgrade/uninstall | BLOCKED | A Windows Sandbox/VM with no Visual C++ runtime and no Node |

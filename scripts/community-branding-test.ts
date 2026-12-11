@@ -203,7 +203,7 @@ test('audited English locale files preserve technical identifiers and upstream a
   const aboutVue = readFileSync(resolve('src/render/components/About/index.vue'), 'utf8')
   assert.match(aboutVue, /EnvHarbor Community — based on FlyEnv; not endorsed by upstream\./)
   const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
-  assert.equal(pkg.license, 'MIT')
+  assert.equal(pkg.license, 'BSD-3-Clause')
 })
 
 const loadEnLocale = (name: string) =>

@@ -18,9 +18,9 @@ supports those platforms. Docker must stay optional: no feature may require it.
 3. **Do not change official activation, plugin integrity, install tokens,
    safeStorage/DPAPI, archive hardening, redirect policy, or official catalogue
    authorisation.** These are not fork surface.
-4. **Do not edit `LICENSE`, the `package.json` licence field, or the licence fields
-   in `AGENTS.md`.** Their current disagreement is an owner decision, tracked in
-   `docs/release/license-inventory.md`.
+4. **The project licence is BSD 3-Clause in `LICENSE`, `package.json` and
+   `AGENTS.md`; keep the three in agreement.** Changing it is an owner decision,
+   tracked in `docs/release/license-inventory.md`.
 5. **Keep `release-community/` out of version control** and never commit build
    artifacts, logs, or machine-specific paths.
 6. **Add translated strings through the locale files**, then regenerate assets; do

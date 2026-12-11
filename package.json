@@ -119,7 +119,7 @@
   },
   "type": "module",
   "main": "./dist/electron/main.mjs",
-  "license": "MIT",
+  "license": "BSD-3-Clause",
   "dependencies": {
     "7zip-min-electron": "^1.4.4",
     "@ayonli/jsext": "^1.7.4",

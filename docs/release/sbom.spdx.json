@@ -18,10 +18,10 @@
       "versionInfo": "4.21.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
       "copyrightText": "NOASSERTION",
-      "comment": "Repository LICENSE (BSD-3-Clause) and package.json (MIT) disagree; unresolved pending owner decision. See docs/release/license-inventory.md."
+      "comment": "Owner decision 2026-12-11: LICENSE, package.json and AGENTS.md all declare BSD-3-Clause, replacing the stale MIT field from the upstream 2020-04-19 initial commit. Metadata alignment only, not a legal opinion. See docs/release/license-inventory.md."
     },
     {
       "SPDXID": "SPDXRef-Package--ayonli-jsext-1.9.0",

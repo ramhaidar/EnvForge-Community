@@ -6,7 +6,7 @@
 
 - **Version**: 4.17.0
 - **Electron Version**: 39.8.7
-- **License**: MIT
+- **License**: BSD-3-Clause
 - **Author**: Pengfei Xu
 - **Repository**: <https://github.com/xpf0000/FlyEnv>
 

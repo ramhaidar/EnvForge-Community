@@ -4,7 +4,7 @@ EnvHarbor Community is an independent community fork. It is not endorsed by, aff
 
 ## License and notices
 
-The upstream repository contains the original copyright and BSD 3-Clause license notice in [`LICENSE`](LICENSE). This fork retains and references that notice; do not remove or replace the original copyright, conditions, or disclaimer. BSD 3-Clause binary redistribution requires reproducing the notice, conditions, and disclaimer in accompanying materials. The upstream `package.json` currently declares MIT while the root `LICENSE` and README badge identify BSD 3-Clause. This discrepancy has not been resolved by the project owner or legal review. Third-party and plugin terms may be different. Public distribution is blocked pending those reviews; this document is not legal advice.
+The upstream repository contains the original copyright and BSD 3-Clause license notice in [`LICENSE`](LICENSE). This fork retains and references that notice; do not remove or replace the original copyright, conditions, or disclaimer. BSD 3-Clause binary redistribution requires reproducing the notice, conditions, and disclaimer in accompanying materials. By an owner decision on 2026-12-11 the fork declares BSD-3-Clause everywhere: the root `LICENSE`, the `package.json` licence field and the `AGENTS.md` licence line now agree, replacing the upstream `package.json` value `MIT` that dated from the 2020-04-19 initial commit and predated `LICENSE` (created 2023-02-22). That closes the metadata ambiguity only. Third-party and plugin terms may still differ, name and artwork rights are unverified, and public distribution stays blocked pending those reviews; this document is not legal advice.
 
 ## Separate data
 

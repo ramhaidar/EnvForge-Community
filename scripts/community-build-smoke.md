@@ -19,7 +19,7 @@
 
 - Host: Windows 11 Pro (`Microsoft Windows NT 10.0.26200.0`, x64); working directory `D:\GitHub\FlyEnv`.
 - Targeted regression suites (`exit 0`):
-  - `corepack yarn tsx --test scripts/community-branding-test.ts scripts/startup-group-validation-test.ts scripts/language-projects-table-layout-test.ts`: exit 0 (10/10 pass; covers `mcp.description`, `mcp.autoStartTip`, `mcp.allowRemoteTip`, `mcp.allowRemoteWarning`, `mcp.addToClientTip`, `mcp.stdioConfigTip`, all 18 `mcp.toolDescriptions.*` entries, audited English locale files `appLog`/`base`/`cron`/`mysql`/`podman`/`service`/`setup`/`versionmanager`, preserved official messages, upstream `About` attribution, and `package.json` MIT license).
+  - `corepack yarn tsx --test scripts/community-branding-test.ts scripts/startup-group-validation-test.ts scripts/language-projects-table-layout-test.ts`: exit 0 (10/10 pass; covers `mcp.description`, `mcp.autoStartTip`, `mcp.allowRemoteTip`, `mcp.allowRemoteWarning`, `mcp.addToClientTip`, `mcp.stdioConfigTip`, all 18 `mcp.toolDescriptions.*` entries, audited English locale files `appLog`/`base`/`cron`/`mysql`/`podman`/`service`/`setup`/`versionmanager`, preserved official messages, upstream `About` attribution, and `package.json` BSD-3-Clause license).
   - `corepack yarn test:community-edition-policy`: exit 0 (2/2 pass).
   - `corepack yarn test:community-plugin-ui-policy`: exit 0 (8/8 pass).
   - `git diff --check`: exit 0.

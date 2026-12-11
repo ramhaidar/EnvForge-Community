@@ -64,3 +64,18 @@ Two ways to settle it, both non-destructive: obtain the author's confirmation wi
 
 **Message readiness.** §4's message is written but has one stale detail: it quotes `133368e2` as the observed commit. Before sending, replace that with the current upstream head and confirm the author's address through the repository, not through guesswork. Sending it is an owner action.
 
+## 6. Resolution — owner decision applied (2026-12-11)
+
+The owner ruled for Interpretation A and authorised the change recorded in §3: BSD-3-Clause is authoritative, and the fork aligns its own metadata with it. Applied on 2026-12-11, in the working tree only (no commit, push or tag):
+
+| File | Before | After |
+|---|---|---|
+| `package.json` | `"license": "MIT"` | `"license": "BSD-3-Clause"` |
+| `AGENTS.md` | `- **License**: MIT` | `- **License**: BSD-3-Clause` |
+| `LICENSE` | `BSD 3-Clause License`, `Copyright (c) 2023, 徐鹏飞 (Pengfei Xu)` | unchanged |
+| `scripts/generate-sbom.ts` | project package `NOASSERTION` with a disagreement comment | `licenseDeclared`/`licenseConcluded` `BSD-3-Clause` |
+| `docs/release/sbom.spdx.json`, `docs/release/license-inventory.md` | regenerated | project package `BSD-3-Clause`; `EnvForge` identifiers replaced by `EnvHarbor` |
+| `scripts/community-branding-test.ts` | asserts `MIT` | asserts `BSD-3-Clause` |
+
+What this closes is the contradiction between three files. What it does not close: no legal opinion was obtained, the upstream copyright holder was not contacted, and name/artwork rights, plugin and native redistribution (K2) and the LGPL position stay open. `LEGAL_CLEARANCE` is still false and publication remains blocked.
+
