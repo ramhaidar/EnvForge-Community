@@ -180,3 +180,61 @@ Run [48747530979](https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/
    actionable half of this item.
 5. **Packaging authorization**, if a 4.21.2 binary is wanted before a runner run: that is a
    local build, which the brief withheld. Say so explicitly and it becomes possible.
+
+## 7. Private qualification candidate (2026-12-11)
+
+Built under `PRIVATE_QUALIFICATION_BUILD=YES` from the CI-validated commit, owner-only, not uploaded and not distributed. Full provenance, tool versions, exit codes and hashes: `E:/EnvHarbor-builds/qualification-4.21.2-9a833eea2/MANIFEST.md`; artifacts in the sibling `artifacts/` directory.
+
+- source `9a833eea2d1cb894c914e094402866fcaef697eb` (detached worktree, clean), version 4.21.2, Electron exact 45.7.0, lockfile unchanged, `integratedThrough` unchanged.
+- `EnvHarbor-Community-Setup-4.21.2.exe` 175,866,943 B `65113544af7c5769b4513bb500920891ec13b67fa15ffedd08c4175c2436177c`; `EnvHarbor-Community-Portable-4.21.2.exe` 175,611,342 B `63908bd2df45b408b3ff2b14ea28014ce313f71d408db4226ebc20e95f8ee266`; native-source 142,150,376 B `9bc74c118f5ca8c021eb56e53988c8459d7cb24c597c88ba20eee6327e30f388`; libvips-source 28,065,480 B `d90f9aca21930320f0722aa995fcdff012331ccd0ca0c9671e0c0ee3a53c8a41`. All unsigned; no `app-update.yml`, `latest*.yml` or blockmap in the payload.
+- this is a separate build of the same revision. The CI run retained no artifact, so byte identity with it is neither claimed nor claimable.
+
+Packaged evidence measured on this candidate, current Windows account, disposable data roots:
+
+| requirement | result | evidence |
+| --- | --- | --- |
+| Branding and version | PASS | window title `EnvHarbor Community`; About reads `EnvHarbor Community Version 4.21.2` with `based on FlyEnv; not endorsed by upstream`; metadata ProductName/ProductVersion 4.21.2 on both installers |
+| Installer install and uninstall | PASS | silent `/S` install exit 0 into `%LOCALAPPDATA%\Programs\EnvHarbor` (293 files, 651 MB), window opened, uninstall `/S` exit 0 removed the directory and left both data roots intact |
+| Portable launch | PASS (with limitation) | extracts to `D:\Mise\temp\EnvHarbor-Community-Portable-4.21.2` and runs; it ignores `ENVHARBOR_COMMUNITY_DATA_ROOT` and uses `%APPDATA%\EnvHarbor-Community`, so portable data-root redirection is not available |
+| Upgrade preservation, relocation with spaces/Unicode, independent roots per format | NOT RUN | no 4.21.1 → 4.21.2 upgrade was performed in this pass; relocation was not re-driven |
+| Redis 8.12.2 and 7.4.11 | PASS | both installed from the Service tab; GUI start, `PING`/`SET`/`GET`/`SAVE`, GUI stop, GUI restart reloaded the stored key; starting the second version replaced the first through the single-instance safeguard |
+| Occupied-port modal | PASS | unrelated listener on 6379 produced `Redis Port 6379 In Use`, naming the port and quoting `bind: Address already in use`; `Open Redis Configuration` opened the real `redis-8.conf`, a save to `port 6380` recovered the start on 6380 while the unrelated listener kept 6379 |
+| Sharp, Capturer, packaged ConPTY | NOT RUN | the floating control opens the AI assistant; no compression, capture or terminal surface was reached in the bounded navigation, so nothing is claimed |
+| Credential migration under 45.7.0 | NOT RUN | no synthetic encrypted credential from the 4.21.1 candidate exists yet; the step needs a disposable 4.21.1 profile plus its `Local State` key state before an upgrade read-back can be attempted |
+| Standard-user / UAC | NOT RUN | every result above is on the current administrator account; no disposable standard-user VM exists |
+
+## 8. Owner decision table
+
+One row per condition that still blocks publication. No row is satisfied by the owner's in-principle approval alone where a third party's rights or a technical fact are involved.
+
+| unresolved condition | evidence | proposed action | approval needed | affects |
+| --- | --- | --- | --- | --- |
+| Shipped `dompurify` 3.2.7 sanitises model output (23 advisories) | `docs/release/security-review.md` decision table | bump `monaco-editor` to admit dompurify ≥3.5.0, or vendor a sanitiser; re-run renderer and packaged chat smoke | engineering, then owner acceptance | binary publication |
+| `zod` 3.25.76 on the MCP path (GHSA-mrhx-c7xc-m3w5) | same table | measure whether a packaged session starts the MCP server; if reachable, upgrade with consumer support | engineering | binary publication |
+| `tar` 7.5.24 build chain (22 IDs), `ip`/`private-ip` (no fix) | same table | narrow written risk acceptance for build-only `tar`; prove the FTP/DoH services are off by default for `ip`/`private-ip` | owner, plus legal for the acceptance wording | binary publication |
+| Name and artwork clearance for `EnvHarbor` | `redistribution-report.md`, K1/K2 | obtain clearance or rename before any binary leaves the owner's machines | legal | any distribution |
+| LGPL obligations for the bundled libvips payload per format | `libvips-compliance.md`, K5/K6 | demonstrate a real independently built compatible DLL replacement for the chosen format, or keep the gate open; recommend a format whose obligations can be met, not one that merely looks extractable | legal and engineering | distribution format |
+| Format choice: NSIS (embedded payload, no user-replaceable DLL), extractable ZIP, self-extracting EXE | `redistribution-report.md` | choose the format after the replacement test; a ZIP is not automatic compliance | owner and legal | release assets |
+| Disposable standard-user VM | no VM, no ISO, no Hyper-V (measured in S27/S28) | provision a non-admin Windows VM without changing this host's settings | infrastructure | GUI qualification rows |
+| Trusted HTTPS plugin fixture | `plugin-qualification.md` | authorise one trusted endpoint for the benign two-version fixture | owner | plugin lifecycle rows |
+| Protected `release` environment and asset inventory | read-only API `GET /environments` returned 404 from here, so existence is unverified; the workflow re-checks protection before publishing | create or verify the environment with required reviewers; confirm the asset list includes every format that will be published | owner settings | publication |
+| Exact tested-binary identity at publish time | publish job rebuilds (or re-uses) artifacts after approval | adopt a digest recorded on the candidate and a promotion step that verifies it before attaching | engineering and owner | publication integrity |
+| Credential migration qualification under 45.7.0 | this packet §7 | build the synthetic 4.21.1 credential fixture, preserve `Local State`, upgrade, read back | engineering | credential row |
+
+Verdict unchanged: **BLOCKED FOR PUBLIC RELEASE**. The candidate is usable for owner-side testing only. No push, dispatch, tag, upload, release or settings change was made in this pass.
+
+## 9. Format obligations and recommendation
+
+The candidate bundles the libvips payload (`libvips/build-win64-mxe` 8.18.7) as DLLs under the sharp resource directory, so the LGPL replacement mechanism is decided by the format, not by the licence text.
+
+| format | actual mechanism | obligation status |
+| --- | --- | --- |
+| NSIS Setup `EnvHarbor-Community-Setup-4.21.2.exe` | the `app.asar` and the `app.asar.unpacked` DLL set live inside the installer's compressed payload; a user cannot replace a DLL without rebuilding the archive | replacement is not demonstrable by a user; obligations would have to be met by the accompanying source bundle plus notices and, if the licence requires it, a written offer |
+| Extractable ZIP | the same file tree as `win-unpacked`, so a user can overwrite `libvips-*.dll` in place; this is the only format where a replacement test is meaningful | still unresolved: no independently built compatible replacement has been produced or run in this repository, and an identical copy is not proof |
+| Self-extracting EXE | identical to the Setup mechanism once extracted, with the same limitation | same as NSIS |
+
+Recommendation: do not choose a format yet. If a binary must be published before a compatible replacement is demonstrated, the ZIP is the only format where the obligation can be discharged at all, and even then only after a real replacement test with an independently built libvips of the same soname. NSIS and the self-extracting EXE cannot satisfy a replacement-based reading and should not be offered as compliance arguments.
+
+## 10. What this pass did not do
+
+No push, dispatch, tag, upload, release, settings change or visibility change. No dependency change, no lockfile change, no Electron change. `integratedThrough` was not advanced. The remote still points at `9a833eea2`, and the local documentation commit stays local.

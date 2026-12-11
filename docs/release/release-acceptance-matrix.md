@@ -287,3 +287,20 @@ Applies to the twentieth candidate (`D:\Mise\builds\twentieth-dist`). Row identi
 | Unpacked-directory isolation | `EnvForge.exe` run from an unpacked copy resolves state from `%APPDATA%\EnvForge-Community` and is not isolated between directories | NOT RUN by design (no such claim is made) |
 | Native modules, packaged | `sharp` 0.35.5 JPEG encode + metadata; `@xpf0000/node-window-manager` real window bounds; `node-pty` ConPTY `PTY_OK` exit 0 | PASS |
 | Capturer, plugin source status, feedback export | surfaces present in the shipped `app.asar`; no behavioural run for build 20 (their build-19 results are build-19 evidence) | NOT RUN |
+
+### Private candidate 4.21.2 from source `9a833eea2` (2026-12-11, not a public artifact)
+
+Rows here are scoped to that candidate only; they do not re-score the 85-row historical totals.
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Candidate identity | detached worktree at `9a833eea2d1cb894c914e094402866fcaef697eb`, version 4.21.2, Electron 45.7.0, lockfile unchanged, unsigned artifacts in `E:/EnvHarbor-builds/qualification-4.21.2-9a833eea2/artifacts` | PASS |
+| Branding and About | window title, ProductName and About all read `EnvHarbor Community` at 4.21.2, with `based on FlyEnv; not endorsed by upstream` | PASS |
+| Installer cycle | silent install exit 0, installed window opened, silent uninstall exit 0, install directory removed, both disposable data roots preserved | PASS |
+| Portable launch | extracts and runs from `D:\Mise\temp`; `ENVHARBOR_COMMUNITY_DATA_ROOT` is ignored and the shared `%APPDATA%\EnvHarbor-Community` root is used | PARTIAL |
+| Redis lifecycle, both runtimes | 8.12.2 and 7.4.11 installed from the Service tab; `PING`/`SET`/`GET`/`SAVE`, GUI stop, GUI restart reloaded the key; the second version replaced the first through the single-instance safeguard | PASS |
+| Redis collision and recovery | unrelated listener on 6379 produced `Redis Port 6379 In Use` naming the port; `Open Redis Configuration` opened the real conf; `port 6380` saved and started while the listener kept 6379 | PASS |
+| Upgrade, relocation, upgrade preservation | no 4.21.1 profile was upgraded and no space/Unicode relocation was re-driven in this pass | NOT RUN |
+| Sharp, Capturer, packaged ConPTY | floating control opens the AI assistant; no compression, capture or terminal surface reached in the bounded navigation | NOT RUN |
+| Credential migration under Electron 45.7.0 | no synthetic 4.21.1 credential fixture yet; requires the old profile plus its `Local State` | NOT RUN |
+| Standard-user / UAC | all candidate checks ran as the current administrator account | NOT RUN |
