@@ -42,7 +42,7 @@ import { createConnection } from 'mysql2/promise'
 import type { Connection } from 'mysql2/promise'
 import { parse as iniParse } from 'ini'
 import { compareVersions } from '@shared/compare-versions'
-import { format } from 'date-fns'
+import { dumpDatabases } from './DatabaseDump'
 import EnvSync from '@shared/EnvSync'
 
 const execFileAsync = promisify(execFile)
@@ -1488,26 +1488,17 @@ sql-mode=NO_ENGINE_SUBSTITUTION`
       const config = iniParse(content)
       const port = getMysqlPort(config)
       const password = version?.rootPassword ?? 'root'
-      const error: any = []
-
-      const time = format(new Date(), 'yyyy-MM-dd-HH-mm-ss')
-      for (const database of databases) {
-        const file = join(saveDir, `${database}-backup-${time}.sql`)
-        let cammand = ``
-        if (compareVersions(version.version!, '8.0.0') === 1) {
-          cammand = `"${bin}" -uroot -p${password} --port=${port} --host="127.0.0.1" --default-character-set=utf8mb4 --single-transaction --column-statistics=0 --no-tablespaces ${database} > "${file}"`
-        } else {
-          cammand = `"${bin}" -uroot -p${password} --port=${port} --host="127.0.0.1" --default-character-set=utf8mb4 --single-transaction --no-tablespaces ${database} > "${file}"`
-        }
-        try {
-          await execPromise(cammand)
-        } catch {
-          // exec 异常可能包含带口令的 mysqldump 命令，错误返回只带数据库名和稳定提示。
-          error.push(I18nT('mysql.backupFail', { database, error: 'mysqldump failed' }))
-        }
-      }
-
-      resolve(error)
+      const args = [
+        `--defaults-file=${m}`,
+        '-uroot',
+        `--port=${port}`,
+        '--host=127.0.0.1',
+        '--default-character-set=utf8mb4',
+        '--single-transaction',
+        ...(compareVersions(version.version!, '8.0.0') === 1 ? ['--column-statistics=0'] : []),
+        '--no-tablespaces'
+      ]
+      resolve(await dumpDatabases(bin, args, password, databases, saveDir))
     })
   }
 }
