@@ -1,17 +1,19 @@
 name: Community Release
 
-# Manual only. Nothing here runs on push or on a tag, so a merged commit can never
-# publish a release by accident. Three modes:
-#   validate build, test and validate only; no artifact is uploaded at all
-#   dry-run  the same, then retain the candidate when the repository may hold it; no release/tag
-#   promote  no build at all: verify a previously qualified run by ID and attempt, then
-#            release those exact bytes through the protected `release` environment
+# Manual only. Nothing here runs on push or on a tag, so a merged commit can never publish a
+# release by accident. Two modes:
+#   validate  build, test and validate only; no tag, no release, nothing uploaded
+#   publish   the same build, then create the tag at the built commit and publish the release
 #
-# Candidate retention is admitted by scripts/release-upload-admission.mjs: a private or
-# internal repository may hold the binaries before redistribution clearance; a public
-# repository keeps only the text evidence, because a public artifact is distribution.
-# Publication exists only in promote mode, and its format set comes from
-# scripts/release-format-policy.mjs.
+# The version is never an input: it is read from package.json by
+# scripts/release-version-preflight.mjs, which also owns the accepted format. The tag and the
+# asset names derive from that single number.
+#
+# Publication is one run: the bytes that are published are the bytes this run built. There is
+# no cross-run candidate promotion, no run ID to copy and no reviewed manifest to commit
+# beforehand. What remains mandatory is the technical evidence: provenance, layout, the
+# required suites, the artifact validator, the policy stage, and a protected environment whose
+# required reviewers the job verifies before it builds anything.
 #
 # Third-party actions are pinned to commit SHAs resolved from the GitHub API on
 # 2026-12-07 (see docs/release/workflow-dry-run.md for the mapping).
@@ -21,40 +23,24 @@ name: Community Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Version to release (semver core X.Y.Z, must match package.json)'
-        required: true
-        type: string
       mode:
-        description: 'validate builds only; dry-run may retain the candidate; promote publishes a verified one'
+        description: 'validate builds and tests only; publish builds, tags and publishes'
         required: true
         type: choice
         options:
           - validate
-          - dry-run
-          - promote
+          - publish
         default: validate
       legal_clearance:
-        description: 'True only when licence and redistribution questions are cleared (promote only)'
+        description: 'publish only: confirm the licence and redistribution clearance recorded for this version (the workflow cannot grant it)'
         required: false
         type: boolean
         default: false
-      candidate_run_id:
-        description: 'promote only: the run ID that produced the reviewed candidate'
+      prerelease:
+        description: 'Publish as a pre-release (the first published release stays a pre-release)'
         required: false
-        type: string
-      candidate_run_attempt:
-        description: 'promote only: the attempt of that run'
-        required: false
-        type: string
-      candidate_source_commit:
-        description: 'promote only: full 40-character commit the candidate was built from'
-        required: false
-        type: string
-      candidate_manifest_sha256:
-        description: 'promote only: reviewed SHA-256 of the committed candidate manifest'
-        required: false
-        type: string
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -64,9 +50,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The only release version format this pipeline accepts. The installer name and the git
-  # tag are derived from it, so it is validated before any other step.
-  SUPPORTED_VERSION_REGEX: '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
   NODE_VERSION: '24'
   GO_VERSION: '1.27.4'
   YARN_VERSION: '1.22.22'
@@ -74,105 +57,110 @@ env:
 
 jobs:
   guard:
-    name: Input and approval gate
+    name: Read the version and validate the dispatch
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.validate.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
       mode: ${{ steps.validate.outputs.mode }}
-      candidate_run_id: ${{ steps.validate.outputs.candidate_run_id }}
-      candidate_run_attempt: ${{ steps.validate.outputs.candidate_run_attempt }}
-      candidate_source_commit: ${{ steps.validate.outputs.candidate_source_commit }}
-      candidate_manifest_sha256: ${{ steps.validate.outputs.candidate_manifest_sha256 }}
+      prerelease: ${{ steps.validate.outputs.prerelease }}
     steps:
+      - name: Checkout the dispatch commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Validate inputs
         id: validate
         env:
-          INPUT_VERSION: ${{ inputs.version }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_LEGAL: ${{ inputs.legal_clearance }}
-          INPUT_RUN_ID: ${{ inputs.candidate_run_id }}
-          INPUT_RUN_ATTEMPT: ${{ inputs.candidate_run_attempt }}
-          INPUT_COMMIT: ${{ inputs.candidate_source_commit }}
-          INPUT_MANIFEST: ${{ inputs.candidate_manifest_sha256 }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -eu
-          version="${INPUT_VERSION}"
           mode="${INPUT_MODE}"
-          if ! printf '%s' "${version}" | grep -Eq "${SUPPORTED_VERSION_REGEX}"; then
-            echo "::error::version must match X.Y.Z with no pre-release or build metadata"
-            exit 1
-          fi
           case "${mode}" in
-            validate|dry-run|promote) ;;
-            *) echo "::error::mode must be validate, dry-run or promote"; exit 1 ;;
+            validate|publish) ;;
+            *) echo "::error::mode must be validate or publish"; exit 1 ;;
           esac
-          if [ "${mode}" = "promote" ]; then
+          if [ "${mode}" = "publish" ]; then
+            # A public release needs the clearance recorded by a human. This workflow records
+            # the declaration; it can never be the source of one.
             if [ "${INPUT_LEGAL}" != "true" ]; then
               echo "::error::legal_clearance must be true before a public release"
+              exit 1
+            fi
+            if [ "${GITHUB_REF}" != "refs/heads/master" ]; then
+              echo "::error::a release is published from master only; this dispatch ran on ${GITHUB_REF}"
               exit 1
             fi
           else
             # A build run is not a legal decision. Refusing the flag keeps the pipeline from
             # ever being exercised with a clearance claim nobody made.
             if [ "${INPUT_LEGAL}" = "true" ]; then
-              echo "::error::validate and dry-run must not claim legal_clearance; use promote after clearance"
+              echo "::error::validate must not claim legal_clearance; use publish after clearance"
               exit 1
             fi
           fi
-          if [ "${mode}" = "promote" ]; then
-            # A promotion is pinned to one reviewed run. Nothing here accepts "latest".
-            if ! printf '%s' "${INPUT_RUN_ID}" | grep -Eq '^[1-9][0-9]{0,19}$'; then
-              echo "::error::candidate_run_id must be a positive integer run ID"
-              exit 1
-            fi
-            if ! printf '%s' "${INPUT_RUN_ATTEMPT}" | grep -Eq '^[1-9][0-9]{0,19}$'; then
-              echo "::error::candidate_run_attempt must be a positive integer attempt"
-              exit 1
-            fi
-            if ! printf '%s' "${INPUT_COMMIT}" | grep -Eq '^[0-9a-f]{40}$'; then
-              echo "::error::candidate_source_commit must be a full 40-character lowercase commit"
-              exit 1
-            fi
-            if ! printf '%s' "${INPUT_MANIFEST}" | grep -Eq '^[0-9a-f]{64}$'; then
-              echo "::error::candidate_manifest_sha256 must be a lowercase SHA-256"
-              exit 1
-            fi
-          else
-            for candidate_input in "${INPUT_RUN_ID}" "${INPUT_RUN_ATTEMPT}" "${INPUT_COMMIT}" "${INPUT_MANIFEST}"; do
-              if [ -n "${candidate_input}" ]; then
-                echo "::error::candidate inputs are only valid in promote mode"
-                exit 1
-              fi
-            done
-          fi
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
-          echo "candidate_run_id=${INPUT_RUN_ID}" >> "${GITHUB_OUTPUT}"
-          echo "candidate_run_attempt=${INPUT_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
-          echo "candidate_source_commit=${INPUT_COMMIT}" >> "${GITHUB_OUTPUT}"
-          echo "candidate_manifest_sha256=${INPUT_MANIFEST}" >> "${GITHUB_OUTPUT}"
+          echo "prerelease=${INPUT_PRERELEASE}" >> "${GITHUB_OUTPUT}"
 
-  approval:
-    name: Human approval gate (promote mode only)
-    needs: guard
-    if: needs.guard.outputs.mode == 'promote'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Protected environment approval must occur BEFORE any public binary artifact is built
-    # or uploaded, so unapproved runs never expose executables in workflow artifacts.
+      # The single source of truth for the version, the tag and every asset name. The script
+      # rejects anything that is not X.Y.Z and anything that disagrees with package.json.
+      - name: Read and validate the version from package.json
+        id: version
+        run: |
+          set -eu
+          declared="$(node -p "require('./package.json').version")"
+          node scripts/release-version-preflight.mjs --version "${declared}"
+
+      - name: Refuse a tag that already exists
+        if: steps.validate.outputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -eu
+          # Exact match only: matching-refs returns a prefix set, so v4.21.2 would otherwise
+          # collide with v4.21.20. An unreadable API fails the step instead of passing it. A
+          # release tag is never moved or reused by this pipeline.
+          refs="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${RELEASE_TAG}" --jq '.[].ref')"
+          if printf '%s\n' "${refs}" | grep -Fxq "refs/tags/${RELEASE_TAG}"; then
+            echo "::error::tag ${RELEASE_TAG} already exists; this pipeline never moves or reuses a release tag"
+            exit 1
+          fi
+
+  publish:
+    name: Build, verify and publish
+    needs: [guard]
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    # The approval gate runs before a single dependency is installed, so an unapproved run
+    # never produces binaries at all. This is the only job with a write credential; it is
+    # used by the tag and release steps and by nothing else.
     environment: release
     permissions:
-      contents: read
-    outputs:
-      approved: ${{ steps.verify.outputs.approved }}
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+      RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+      RELEASE_MODE: ${{ needs.guard.outputs.mode }}
     steps:
-      - name: Confirm the release environment enforces required reviewers
-        id: verify
+      - name: Checkout the dispatch commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Confirm the release environment is really protected
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           if ! rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" --jq '.protection_rules // []')"; then
@@ -184,30 +172,8 @@ jobs:
             echo "::error::The release environment has no required reviewers; it is not an approval gate."
             exit 1
           fi
-          echo "approved=true" >> "${GITHUB_OUTPUT}"
 
-  build:
-    name: Build, test and validate
-    needs: [guard]
-    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.guard.outputs.mode != 'promote' }}
-    runs-on: windows-latest
-    timeout-minutes: 150
-    permissions:
-      contents: read
-    outputs:
-      source_commit: ${{ steps.identity.outputs.source_commit }}
-      tag_state: ${{ steps.identity.outputs.tag_state }}
-    env:
-      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
-      RELEASE_MODE: ${{ needs.guard.outputs.mode }}
-    steps:
-      - name: Checkout the dispatch commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Resolve and verify the exact source commit and tag
+      - name: Resolve and verify the exact source commit
         id: identity
         shell: bash
         run: |
@@ -217,19 +183,15 @@ jobs:
             echo "::error::checked out a commit that is not the one this run is for"
             exit 1
           fi
-          tag="v${RELEASE_VERSION}"
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            tag_commit="$(git rev-parse "refs/tags/${tag}^{commit}")"
+          # The tag is published at this commit, so a local tag that disagrees is a contradiction.
+          if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            tag_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
             if [ "${tag_commit}" != "${source_commit}" ]; then
-              echo "::error::tag ${tag} resolves to ${tag_commit}, not to the built commit ${source_commit}"
+              echo "::error::tag ${RELEASE_TAG} resolves to ${tag_commit}, not to the built commit ${source_commit}"
               exit 1
             fi
-            tag_state="verified"
-          else
-            tag_state="absent"
           fi
           echo "source_commit=${source_commit}" >> "${GITHUB_OUTPUT}"
-          echo "tag_state=${tag_state}" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -237,7 +199,7 @@ jobs:
 
       # The single version number behind the artifact names, the version resource and the
       # release title. Checked before any dependency is installed or anything is built.
-      - name: Require the requested version to match package.json
+      - name: Require the version to match package.json
         shell: bash
         env:
           REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
@@ -319,7 +281,7 @@ jobs:
       - name: Required test - release artifact validator
         run: yarn test:community-release-artifacts
 
-      - name: Required test - release candidate tooling
+      - name: Required test - release tooling
         run: yarn test:release-tooling
 
       - name: Required test - Windows regressions
@@ -352,18 +314,25 @@ jobs:
         run: yarn build:win:community:release
 
       - name: Write release evidence
+        id: evidence
         shell: bash
         env:
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
-          TAG_STATE: ${{ steps.identity.outputs.tag_state }}
+          PRERELEASE_INPUT: ${{ needs.guard.outputs.prerelease }}
         run: |
           set -eu
+          if [ "${RELEASE_MODE}" = "publish" ]; then
+            tag_state="created at ${SOURCE_COMMIT} by this run"
+          else
+            tag_state="absent (validate mode creates no tag)"
+          fi
           {
             echo "EnvHarbor Community release evidence"
             echo "version: ${RELEASE_VERSION}"
             echo "mode: ${RELEASE_MODE}"
             echo "source_commit: ${SOURCE_COMMIT}"
-            echo "tag: v${RELEASE_VERSION} ${TAG_STATE}"
+            echo "tag: ${RELEASE_TAG} ${tag_state}"
+            echo "prerelease: ${PRERELEASE_INPUT}"
             echo "workflow_run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "node: $(node --version)"
             echo "yarn: $(yarn --version)"
@@ -376,14 +345,14 @@ jobs:
             echo
             echo "Distribution: a separate retained stage is assembled from the format policy."
             echo "Excluded from distribution: the held Portable EXE and the blocked extractable ZIP."
-          } > release-evidence.txt
-          cat release-evidence.txt
+          } | tee release-evidence.txt
+          echo "tag_state=${tag_state}" >> "${GITHUB_OUTPUT}"
 
       - name: Assemble the release directory
         shell: bash
         env:
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
-          TAG_STATE: ${{ steps.identity.outputs.tag_state }}
+          TAG_STATE: ${{ steps.evidence.outputs.tag_state }}
         run: |
           set -eu
           cp LICENSE THIRD_PARTY_NOTICES.md release-community/
@@ -402,7 +371,7 @@ jobs:
 
       # The build directory is the complete product and stays untouched. Only the files the policy
       # retains are copied into a fresh stage, and the distribution checksum list is written there
-      # over that set alone, so no held or blocked binary can reach an upload or a release.
+      # over that set alone, so no held or blocked binary can reach a release.
       - name: Assemble the retained distribution stage
         shell: bash
         run: |
@@ -413,6 +382,8 @@ jobs:
             --stage release-stage \
             --evidence-stage release-stage-evidence
 
+      # The stage is checked against the policy here and again immediately before the release,
+      # so the published set is never taken from a name list typed into YAML.
       - name: Verify the stage holds exactly the retained set
         shell: bash
         run: |
@@ -424,271 +395,75 @@ jobs:
             esac
           done
 
-      - name: Read the repository visibility
-        id: visibility
+      # Everything above is identical in both modes. Validate stops here.
+      - name: Create the tag at the built commit
+        if: needs.guard.outputs.mode == 'publish'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
         run: |
           set -eu
-          # Fail closed: an unreadable response is recorded as unknown and the admission
-          # step below refuses the upload rather than guessing a value.
-          if visibility="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.visibility // .private' 2>/dev/null)"; then
-            case "${visibility}" in
-              true) visibility=private ;;
-              false) visibility=public ;;
-              private|internal|public) ;;
-              *) visibility=unknown ;;
-            esac
-          else
-            visibility=unknown
-          fi
-          echo "repository visibility: ${visibility}"
-          echo "visibility=${visibility}" >> "${GITHUB_OUTPUT}"
-
-      - name: Decide whether the candidate may be retained
-        id: admission
-        shell: bash
-        env:
-          REPO_VISIBILITY: ${{ steps.visibility.outputs.visibility }}
-        run: node scripts/release-upload-admission.mjs
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: needs.guard.outputs.mode == 'dry-run' && steps.admission.outputs.allow_candidate_storage == 'true'
-        with:
-          name: envharbor-windows-unsigned
-          path: release-stage/
-          if-no-files-found: error
-          retention-days: 90
-
-      # Public repository: the binaries are not retained, so only the text evidence travels.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: needs.guard.outputs.mode == 'dry-run' && steps.admission.outputs.allow_candidate_storage != 'true' && steps.admission.outputs.allow_evidence == 'true'
-        with:
-          name: envharbor-release-evidence
-          path: release-stage-evidence/
-          if-no-files-found: error
-          retention-days: 90
-
-  promote-verify:
-    name: Verify a previously qualified candidate (promote mode only)
-    needs: [guard, approval]
-    if: ${{ needs.guard.outputs.mode == 'promote' && needs.approval.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Read-only on purpose: this job holds no write credential. It downloads one reviewed
-    # run by ID and attempt and proves the bytes match the committed candidate manifest.
-    environment: release
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      plan_digest: ${{ steps.verify.outputs.plan_digest }}
-    env:
-      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
-      CANDIDATE_RUN_ID: ${{ needs.guard.outputs.candidate_run_id }}
-      CANDIDATE_RUN_ATTEMPT: ${{ needs.guard.outputs.candidate_run_attempt }}
-      CANDIDATE_SOURCE_COMMIT: ${{ needs.guard.outputs.candidate_source_commit }}
-      CANDIDATE_MANIFEST_SHA256: ${{ needs.guard.outputs.candidate_manifest_sha256 }}
-      REPOSITORY_ID: '1485756000'
-      ARTIFACT_NAME: envharbor-windows-unsigned
-      UPSTREAM_CHECKPOINT: be374583a64117bd349038aa2613ef19384aa91f
-    steps:
-      - name: Checkout the dispatch commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Resolve the candidate run and its artifact through the authenticated API
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          candidate_dir="${RUNNER_TEMP}/candidate-metadata"
-          mkdir -p "${candidate_dir}"
-          # One specific run, never "the latest". The payloads are the authenticated source
-          # of truth and are re-read at this authorised execution boundary.
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${CANDIDATE_RUN_ID}" > "${candidate_dir}/run.json"
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${CANDIDATE_RUN_ID}/artifacts" > "${candidate_dir}/artifacts.json"
-          echo "CANDIDATE_METADATA_DIR=${candidate_dir}" >> "${GITHUB_ENV}"
-
-      - name: Refuse any run that is not the reviewed candidate
-        id: metadata
-        run: |
-          set -eu
-          node scripts/release-candidate-metadata.mjs \
-            --run "${CANDIDATE_METADATA_DIR}/run.json" \
-            --artifacts "${CANDIDATE_METADATA_DIR}/artifacts.json" \
-            --expect-repository-id "${REPOSITORY_ID}" \
-            --expect-repository "${GITHUB_REPOSITORY}" \
-            --expect-workflow .github/workflows/community-release.yml \
-            --expect-run-id "${CANDIDATE_RUN_ID}" \
-            --expect-run-attempt "${CANDIDATE_RUN_ATTEMPT}" \
-            --expect-commit "${CANDIDATE_SOURCE_COMMIT}" \
-            --expect-artifact-name "${ARTIFACT_NAME}" \
-            --outputs "${GITHUB_OUTPUT}"
-
-      - name: Download only the verified artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: envharbor-windows-unsigned
-          path: candidate
-          run-id: ${{ needs.guard.outputs.candidate_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Verify the downloaded bytes against the reviewed candidate manifest
-        id: verify
-        run: |
-          set -eu
-          manifest="docs/release/qualification/candidates/run-${CANDIDATE_RUN_ID}.json"
-          if [ ! -s "${manifest}" ]; then
-            echo "::error::no reviewed candidate manifest at ${manifest}"
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${RELEASE_TAG}" \
+            -f sha="${SOURCE_COMMIT}"
+          created="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
+          if [ "${created}" != "${SOURCE_COMMIT}" ]; then
+            echo "::error::the tag ${RELEASE_TAG} resolved to ${created}, not to the built commit ${SOURCE_COMMIT}"
             exit 1
           fi
-          node scripts/release-candidate-promotion.mjs \
-            --manifest "${manifest}" \
-            --expected-manifest-sha256 "${CANDIDATE_MANIFEST_SHA256}" \
-            --artifacts candidate \
-            --expect-repository-id "${REPOSITORY_ID}" \
-            --expect-repository "${GITHUB_REPOSITORY}" \
-            --expect-run-id "${CANDIDATE_RUN_ID}" \
-            --expect-run-attempt "${CANDIDATE_RUN_ATTEMPT}" \
-            --expect-commit "${CANDIDATE_SOURCE_COMMIT}" \
-            --expect-version "${RELEASE_VERSION}" \
-            --expect-checkpoint "${UPSTREAM_CHECKPOINT}" \
-            --plan-out "${RUNNER_TEMP}/promotion-plan.json" \
-            --digest-out "${RUNNER_TEMP}/promotion-plan.digest" \
-            --upload-list-out upload-list.txt
-          cp "${RUNNER_TEMP}/promotion-plan.json" promotion-plan.json
-          echo "plan_digest=$(cat "${RUNNER_TEMP}/promotion-plan.digest")" >> "${GITHUB_OUTPUT}"
-
-      - name: Hand the verified bytes to the publishing job
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: envharbor-promotion-verified
-          path: |
-            candidate
-            upload-list.txt
-            promotion-plan.json
-          if-no-files-found: error
-          retention-days: 1
-
-  # There is deliberately no same-run publication mode: this is the only job that may write a
-  # release, it never builds, and it republishes bytes another run already produced.
-  promote-publish:
-    name: Publish the verified candidate (promote mode only)
-    needs: [guard, approval, promote-verify]
-    if: ${{ needs.guard.outputs.mode == 'promote' && needs.approval.result == 'success' && needs.promote-verify.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # The only job in promote mode with `contents: write`. It never builds and never executes
-    # a downloaded binary; it publishes bytes that the previous job already verified.
-    environment: release
-    permissions:
-      contents: write
-      actions: read
-    env:
-      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
-      SOURCE_COMMIT: ${{ needs.guard.outputs.candidate_source_commit }}
-      CANDIDATE_MANIFEST_SHA256: ${{ needs.guard.outputs.candidate_manifest_sha256 }}
-      PLAN_DIGEST: ${{ needs.promote-verify.outputs.plan_digest }}
-    steps:
-      - name: Checkout the dispatch commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Download the verified promotion set
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: envharbor-promotion-verified
-          path: work
-
-      - name: Confirm the environment is really protected
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          if ! rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" --jq '.protection_rules // []')"; then
-            echo "::error::Cannot read the release environment. Confirm it exists and is protected, and that this token may read it."
-            exit 1
-          fi
-          echo "${rules}"
-          if ! printf '%s' "${rules}" | grep -q 'required_reviewers'; then
-            echo "::error::The release environment has no required reviewers; it is not an approval gate."
-            exit 1
-          fi
-
-      - name: Re-verify the remote tag immediately before publication
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          if [ -z "${SOURCE_COMMIT}" ]; then
-            echo "::error::No candidate commit was recorded; refusing to publish."
-            exit 1
-          fi
-          tag="v${RELEASE_VERSION}"
-          remote="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${tag}" "refs/tags/${tag}^{}")"
-          if [ -z "${remote}" ]; then
-            echo "::error::The tag ${tag} does not exist on the remote. This pipeline never creates tags."
-            exit 1
-          fi
-          peeled="$(printf '%s\n' "${remote}" | awk '/\^\{\}$/ {print $1}')"
-          target="${peeled:-$(printf '%s\n' "${remote}" | awk '!/\^\{\}$/ {print $1}' | head -n1)}"
-          if [ "${target}" != "${SOURCE_COMMIT}" ]; then
-            echo "::error::The remote tag ${tag} points to ${target}, but the candidate was built from ${SOURCE_COMMIT}."
-            exit 1
-          fi
-          echo "remote tag ${tag} verified at ${SOURCE_COMMIT}"
+          echo "tag ${RELEASE_TAG} created at ${SOURCE_COMMIT}"
 
       - name: Recheck every published byte immediately before the release
-        working-directory: work
+        if: needs.guard.outputs.mode == 'publish'
+        shell: bash
         run: |
           set -eu
-          # The work directory holds only downloaded bytes. The verifier is taken from the trusted
-          # checkout, never from the download, and the reviewed digests come from the dispatch.
-          node "${GITHUB_WORKSPACE}/scripts/release-candidate-promotion.mjs" \
-            --verify-plan promotion-plan.json \
-            --artifacts candidate \
-            --expect-plan-digest "${PLAN_DIGEST}" \
-            --expect-manifest-sha256 "${CANDIDATE_MANIFEST_SHA256}" \
-            --expect-commit "${SOURCE_COMMIT}" \
-            --expect-version "${RELEASE_VERSION}" \
-            --upload-list-out upload-list.txt
+          node scripts/release-format-policy.mjs --check-stage release-stage --version "${RELEASE_VERSION}"
+          node scripts/release-format-policy.mjs --list-assets --version "${RELEASE_VERSION}" > upload-list.txt
           test -s upload-list.txt
           while IFS= read -r name; do
             [ -n "${name}" ] || continue
             case "${name}" in
               */*|*..*) echo "::error::unsafe asset name: ${name}"; exit 1 ;;
             esac
+            if [ ! -f "release-stage/${name}" ]; then
+              echo "::error::planned asset missing: ${name}"
+              exit 1
+            fi
           done < upload-list.txt
-          echo "verified every planned asset against the reviewed candidate"
+          echo "verified every planned asset against the retained stage"
 
-      - name: Publish the verified bytes
-        working-directory: work
+      - name: Publish the built bytes
+        if: needs.guard.outputs.mode == 'publish'
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
+          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
         run: |
           set -eu
           export GH_REPO="${GITHUB_REPOSITORY}"
-          tag="v${RELEASE_VERSION}"
-          if gh release view "${tag}" >/dev/null 2>&1; then
-            echo "::error::release ${tag} already exists; this pipeline never overwrites or merges assets. Inspect it and resolve by hand."
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "::error::release ${RELEASE_TAG} already exists; this pipeline never overwrites or merges assets. Inspect it and resolve by hand."
             exit 1
           fi
           args=()
           while IFS= read -r name; do
             [ -n "${name}" ] || continue
-            args+=("candidate/${name}")
+            args+=("release-stage/${name}")
           done < upload-list.txt
           if [ "${#args[@]}" -eq 0 ]; then
-            echo "::error::the promotion plan approved no publishable asset"
+            echo "::error::the format policy approved no publishable asset"
             exit 1
           fi
-          gh release create "${tag}" "${args[@]}" \
+          flags=()
+          if [ "${PRERELEASE}" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "${RELEASE_TAG}" "${args[@]}" \
             --title "EnvHarbor Community ${RELEASE_VERSION}" \
-            --notes-file candidate/RELEASE-NOTES.md \
-            --verify-tag
+            --notes-file release-stage/RELEASE-NOTES.md \
+            --target "${SOURCE_COMMIT}" \
+            --verify-tag \
+            "${flags[@]}"

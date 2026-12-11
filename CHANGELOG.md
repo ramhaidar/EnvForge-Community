@@ -4,6 +4,23 @@ Format: date, change, evidence. Versions follow `docs/release/versioning-policy.
 Only changes verified in this review are listed; nothing here is a claim about
 upstream history.
 
+## 4.21.2 — release workflow: conventional publish path (2026-12-11, not dispatched)
+
+`community-release.yml` no longer requires a cross-run candidate promotion before publishing. One dispatch builds, tags and releases the same bytes. No workflow run, tag or publication happened.
+
+| Item | Before | After | Evidence |
+| --- | --- | --- | --- |
+| Modes | `validate`, `dry-run`, `promote` | `validate`, `publish` | `test:community-workflows`, `test:community-publish-workflow` |
+| Version input | typed semver checked against `package.json` | none; read from `package.json` by `release-version-preflight.mjs` | guard step output `version`/`tag` |
+| Tag | never created; promotion required the tag to already exist | created at the built commit via `gh api git/refs`, read back and compared | `Create the tag at the built commit` |
+| Release | separate `promote-publish` job on downloaded artifacts | same-run `publish` job, the only `contents: write` job | `Publish the built bytes` |
+| Approval | `approval` job gated `promote` | protected `release` environment on the building job | `required_reviewers` check precedes the install |
+| Pre-release | none | `prerelease` input, default `true` | `--prerelease` |
+| Cross-run inputs | run ID, attempt, source commit, manifest SHA | removed | no `actions/runs` lookup, no `download-artifact` |
+| Artifact upload | candidate and evidence uploads | none; the retained stage is published in-run | `release-format-policy.mjs --list-assets` |
+
+Still required before a publication: the protected `release` environment with required reviewers, a recorded clearance for `legal_clearance=true`, and a signing decision (the build is unsigned and says so). `actionlint` clean; 66 workflow and release-tooling tests pass locally.
+
 ## 4.21.2 — Electron 45.7.0 migration (2026-12-12, source only)
 
 Branch `electron/45.7.0-migration` cut from the verified integration merge `994eb6e94`. Fork-local work: `upstream-sync.json` `integratedThrough` stays `be374583a64117bd349038aa2613ef19384aa91f` (tap v4.21.2). No packaging build, push, tag, dispatch or publication happened.

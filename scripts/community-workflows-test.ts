@@ -103,17 +103,20 @@ test('inputs are mapped to environment variables before the shell sees them', ()
   const guard = doc.jobs.guard
   const step = guard.steps.find((s: any) => s.id === 'validate')
   assert.ok(step, 'the input validation step must exist')
-  assert.match(step.run, /\$\{INPUT_VERSION\}/)
-  for (const key of ['INPUT_VERSION', 'INPUT_MODE', 'INPUT_LEGAL']) {
+  assert.match(step.run, /\$\{INPUT_MODE\}/)
+  for (const key of ['INPUT_MODE', 'INPUT_LEGAL', 'INPUT_PRERELEASE']) {
     assert.ok(step.env?.[key], `${key} must be provided through env`)
   }
   assert.equal(step.env?.INPUT_APPROVAL, undefined, 'approval input strings must not be used')
 })
 
-test('the release version is validated against an explicit supported format', () => {
+test('the release version comes from package.json and the shared preflight owns the format', () => {
   const { text, doc } = load('community-release.yml')
-  assert.match(doc.env.SUPPORTED_VERSION_REGEX, /\\\./)
-  assert.match(text, /grep -Eq "\$\{SUPPORTED_VERSION_REGEX\}"/)
+  const inputs = triggers(doc).workflow_dispatch.inputs
+  assert.equal(inputs.version, undefined, 'package.json is the only version source')
+  assert.match(text, /node -p "require\('\.\/package\.json'\)\.version"/)
+  assert.match(text, /node scripts\/release-version-preflight\.mjs --version "\$\{declared\}"/)
+  assert.doesNotMatch(text, /SUPPORTED_VERSION_REGEX/, 'the accepted format has one owner: the preflight script')
 })
 
 test('CI is read-only, secret-free, linted and installs from the locked tree', () => {
@@ -161,7 +164,7 @@ test('the toolchain is provisioned before Yarn is used', () => {
 
 test('the build runs every required suite before packaging', () => {
   const { text, doc } = load('community-release.yml')
-  const buildSteps = doc.jobs.build.steps.map((s: any) => s.run ?? '').join('\n')
+  const buildSteps = doc.jobs.publish.steps.map((s: any) => s.run ?? '').join('\n')
   const required = [
     'yarn test:community',
     'yarn test:plugin-policy',
@@ -203,72 +206,82 @@ test('the build runs every required suite before packaging', () => {
   assert.match(ci, /yarn test:community-release-artifacts\b/)
 })
 
-test('the source commit and tag identity are established and checked', () => {
+test('the source commit is the built commit and the tag is created at it', () => {
   const { text, doc } = load('community-release.yml')
-  const identity = doc.jobs.build.steps.find((s: any) => s.id === 'identity')
+  const identity = doc.jobs.publish.steps.find((s: any) => s.id === 'identity')
   assert.ok(identity, 'an identity step must exist')
   assert.match(identity.run, /git rev-parse HEAD/)
-  assert.match(identity.run, /refs\/tags\/\$\{tag\}\^\{commit\}/)
-  // Absence is recorded, not fatal: validate and dry-run run before the tag exists, and only
-  // the publication job requires the exact tag on the remote.
-  assert.match(identity.run, /tag_state="absent"/)
-  assert.match(identity.run, /tag_state="verified"/)
-  assert.match(text, /The tag \$\{tag\} does not exist on the remote\. This pipeline never creates tags/)
+  assert.match(identity.run, /refs\/tags\/\$\{RELEASE_TAG\}\^\{commit\}/)
   assert.match(identity.run, /resolves to/)
   assert.match(text, /source_commit:/, 'the source revision must be recorded in evidence')
-  assert.doesNotMatch(text, /git tag\s/, 'the pipeline must never create a tag')
-  assert.doesNotMatch(text, /git push/, 'the pipeline must never push')
+
+  // The tag is created by the run, at the commit the run built, and never forced or moved.
+  assert.match(text, /-f ref="refs\/tags\/\$\{RELEASE_TAG\}"/)
+  assert.match(text, /-f sha="\$\{SOURCE_COMMIT\}"/)
+  assert.match(text, /--target "\$\{SOURCE_COMMIT\}"/)
+  assert.doesNotMatch(text, /git push/, 'the remote ref is created through the API, not a pushed credential')
+  assert.doesNotMatch(text, /--force\b/, 'an existing tag is refused, never rewritten')
+  assert.doesNotMatch(text, /git tag -f/, 'an existing tag is refused, never rewritten')
 })
 
-test('release workflow is manual-only with a protected environment approval gate before binary upload', () => {
+test('release workflow is manual-only with a protected environment gate before any binary exists', () => {
   const { text, doc } = load('community-release.yml')
   assert.deepEqual(Object.keys(triggers(doc)), ['workflow_dispatch'])
   const inputs = triggers(doc).workflow_dispatch.inputs
   assert.equal(inputs.owner_approval, undefined, 'owner_approval input string must not substitute for environment protection')
   assert.ok(inputs.legal_clearance, 'legal_clearance input is required')
-  assert.match(text, /validate and dry-run must not claim legal_clearance/)
+  assert.match(text, /validate must not claim legal_clearance/)
 
-  const approval = doc.jobs.approval
-  assert.ok(approval, 'approval job must exist before build')
-  assert.equal(approval.environment, 'release')
-  assert.match(approval.if, /needs\.guard\.outputs\.mode == 'promote'/, 'approval must gate promote')
-  assert.doesNotMatch(String(approval.if), /publish/, 'no same-run publication mode may exist')
-  assert.deepEqual([...doc.jobs.build.needs].sort(), ['guard'])
-  assert.match(doc.jobs.build.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
+  // The environment sits on the one job that builds, so approval is granted before the first
+  // dependency is installed and before any executable exists on the runner.
+  assert.equal(doc.jobs.publish.environment, 'release')
+  const steps = doc.jobs.publish.steps as any[]
+  const gate = steps.findIndex((s) => String(s.run ?? '').includes('required_reviewers'))
+  const install = steps.findIndex((s) => String(s.run ?? '').includes('yarn deps:install'))
+  assert.ok(gate >= 0 && gate < install, 'the environment proof must precede the install')
+  assert.deepEqual([...doc.jobs.publish.needs].sort(), ['guard'])
+  assert.match(doc.jobs.publish.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
 })
 
-test('a dry run exists and cannot publish', () => {
+test('validate mode exists and cannot tag or publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
-  assert.deepEqual(modes, ['validate', 'dry-run', 'promote'])
-  assert.equal(doc.jobs.publish, undefined, 'the same-run publish job must not exist')
-  const buildScripts = doc.jobs.build.steps.map((s: any) => s.run ?? '').join('\n')
-  assert.doesNotMatch(buildScripts, /gh release/, 'the build job must never publish')
+  assert.deepEqual(modes, ['validate', 'publish'])
+  const steps = doc.jobs.publish.steps as any[]
+  const publishing = steps.filter((s) => {
+    const run = String(s.run ?? '')
+    return run.includes('git/refs') || run.includes('gh release create')
+  })
+  assert.equal(publishing.length, 2, 'only tag creation and release creation can write')
+  for (const step of publishing) {
+    assert.match(String(step.if), /needs\.guard\.outputs\.mode == 'publish'/)
+  }
 })
 
-test('build job has no write scope, no secrets, and no signing identity', () => {
+test('only the publishing job may write, and it consumes no repository secret', () => {
   const { doc } = load('community-release.yml')
-  const build = doc.jobs.build
-  assert.equal(build.permissions?.contents, 'read')
-  const serialised = JSON.stringify(build)
-  assert.doesNotMatch(serialised, /secrets\./, 'the build job must not consume secrets')
-  assert.doesNotMatch(serialised, /GH_TOKEN|CSC_LINK|SIGNPATH|api-token/)
+  assert.equal(doc.jobs.guard.permissions?.contents, 'read')
+  const publish = doc.jobs.publish
+  assert.equal(publish.permissions?.contents, 'write')
+  const serialised = JSON.stringify(publish.steps)
+  assert.doesNotMatch(serialised, /secrets\./, 'the job token is the only credential')
+  assert.doesNotMatch(serialised, /CSC_LINK|SIGNPATH|api-token/)
 })
 
-test('promote-publish is gated, proves the environment protects it, and is the only writer', () => {
+test('the publish job is gated, proves the environment protects it, and is the only writer', () => {
   const { doc } = load('community-release.yml')
-  const publish = doc.jobs['promote-publish']
-  assert.deepEqual([...publish.needs].sort(), ['approval', 'guard', 'promote-verify'])
+  const publish = doc.jobs.publish
+  assert.deepEqual([...publish.needs].sort(), ['guard'])
   assert.equal(publish.environment, 'release')
   assert.equal(publish.permissions?.contents, 'write')
-  // Promotion is the only write-scoped path; every producer and verifier stays read-only.
+  // This is the only write-scoped path; the guard stays read-only.
   const writers = Object.entries<any>(doc.jobs)
     .filter(([, job]) => job.permissions?.contents === 'write')
     .map(([name]) => name)
     .sort()
-  assert.deepEqual(writers, ['promote-publish'])
+  assert.deepEqual(writers, ['publish'])
   for (const name of Object.keys(doc.jobs)) {
-    if (name === 'promote-publish') continue
+    if (name === 'publish') continue
     assert.equal(doc.jobs[name].permissions?.contents, 'read', `${name} must stay read-only`)
   }
   const text = publish.steps.map((s: any) => s.run ?? '').join('\n')
@@ -281,47 +294,35 @@ test('promote-publish is gated, proves the environment protects it, and is the o
   )
 })
 
-test('publication re-verifies the reviewed bytes and attaches exactly the planned assets', () => {
+test('publication re-verifies the built bytes and attaches exactly the planned assets', () => {
   const { doc } = load('community-release.yml')
-  const publish = doc.jobs['promote-publish']
+  const publish = doc.jobs.publish
   const steps = publish.steps as any[]
-  const verifyIndex = steps.findIndex((s) => (s.run ?? '').includes('--verify-plan'))
+  const verifyIndex = steps.findIndex((s) => (s.run ?? '').includes('--list-assets'))
+  const stageIndex = steps.findIndex((s) => (s.run ?? '').includes('--check-stage release-stage'))
+  const tagIndex = steps.findIndex((s) => s.name === 'Create the tag at the built commit')
   const releaseIndex = steps.findIndex((s) => (s.run ?? '').includes('gh release create'))
-  assert.ok(verifyIndex >= 0, 'the writer must re-verify the promotion plan itself')
-  assert.ok(releaseIndex > verifyIndex, 'the plan and its bytes must be verified before publishing')
+  assert.ok(verifyIndex >= 0, 'the writer must re-verify the stage itself')
+  assert.ok(stageIndex >= 0 && stageIndex < tagIndex, 'the stage is proven before a tag points at it')
+  assert.ok(verifyIndex > tagIndex, 'the assets are re-listed after tagging')
+  assert.ok(releaseIndex > tagIndex, 'the tag exists before the release names it')
   const verifyRun = String(steps[verifyIndex].run)
-  assert.match(verifyRun, /--expect-plan-digest "\$\{PLAN_DIGEST\}"/)
-  assert.match(verifyRun, /--expect-manifest-sha256 "\$\{CANDIDATE_MANIFEST_SHA256\}"/)
-  assert.match(verifyRun, /--expect-commit "\$\{SOURCE_COMMIT\}"/)
-  assert.match(verifyRun, /--upload-list-out upload-list\.txt/, 'the publishable set is recomputed')
+  assert.match(verifyRun, /--check-stage release-stage --version "\$\{RELEASE_VERSION\}"/)
+  assert.match(verifyRun, /--list-assets --version "\$\{RELEASE_VERSION\}" > upload-list\.txt/, 'the publishable set is recomputed')
   const releaseRun = String(steps[releaseIndex].run)
-  assert.match(releaseRun, /candidate\/\$\{name\}/, 'the writer attaches the planned names only')
+  assert.match(releaseRun, /release-stage\/\$\{name\}/, 'the writer attaches the planned names only')
   assert.match(releaseRun, /--verify-tag/)
   assert.match(releaseRun, /already exists; this pipeline never overwrites or merges assets/)
   assert.doesNotMatch(releaseRun, /--clobber/)
 })
 
-test('candidate retention and evidence are separate uploads and never include a held format', () => {
-  const { doc } = load('community-release.yml')
-  const uploads = (doc.jobs.build.steps as any[]).filter(
-    (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
-  )
-  assert.equal(uploads.length, 2, 'the candidate and the evidence are uploaded by different steps')
-  const candidate = uploads.find((s) => s.with.name === 'envharbor-windows-unsigned')
-  const evidence = uploads.find((s) => s.with.name === 'envharbor-release-evidence')
-  assert.ok(candidate, 'the retained candidate upload must exist')
-  assert.ok(evidence, 'the text evidence upload must exist')
-  assert.match(
-    String(candidate.if),
-    /needs\.guard\.outputs\.mode == 'dry-run' && steps\.admission\.outputs\.allow_candidate_storage == 'true'/
-  )
-  assert.match(String(evidence.if), /allow_candidate_storage != 'true' && steps\.admission\.outputs\.allow_evidence == 'true'/)
-  const candidatePaths = String(candidate.with.path)
-  assert.equal(candidatePaths.trim(), 'release-stage/', 'the staged retained set is uploaded as one directory')
-  assert.equal(String(evidence.with.path).trim(), 'release-stage-evidence/', 'the evidence upload is the text stage')
+test('no workflow artifact carries a binary and the stage is the only distribution set', () => {
+  const { doc, text } = load('community-release.yml')
+  assert.equal(text.includes('actions/upload-artifact'), false, 'a public artifact is distribution')
+  assert.equal(text.includes('actions/download-artifact'), false, 'the bytes never travel between runs')
 
   // No filename list may live in YAML: the stage script derives it from the canonical policy.
-  const buildSteps = jobSteps(doc, 'build')
+  const buildSteps = jobSteps(doc, 'publish')
   const stageStep = buildSteps.find((s) => typeof s.run === 'string' && s.run.includes('scripts/release-candidate-stage.mjs'))
   assert.ok(stageStep && stageStep.run, 'the staging step must exist')
   const policyStep = buildSteps.find((s) => typeof s.run === 'string' && s.run.includes('--check-stage'))
@@ -329,10 +330,8 @@ test('candidate retention and evidence are separate uploads and never include a 
   assert.match(String(policyStep.run), /--check-stage release-stage/)
   assert.doesNotMatch(String(policyStep.run), /check-directory release-community/, 'the raw build tree is not the distribution set')
   const yaml = readFileSync('.github/workflows/community-release.yml', 'utf8')
-  assert.doesNotMatch(candidatePaths, /Portable/, 'the held portable binary must never be retained')
-  assert.doesNotMatch(candidatePaths, /\.zip/, 'the blocked extractable zip must never be retained')
-  assert.doesNotMatch(String(evidence.with.path), /Portable|\.exe/, 'the evidence upload is text only')
-  assert.doesNotMatch(yaml, /candidate\/EnvHarbor-Community-Portable/, 'the held portable is never published')
+  assert.doesNotMatch(yaml, /release-stage\/EnvHarbor-Community-Portable/, 'the held portable is never published')
+  assert.doesNotMatch(yaml, /\*\*\.exe|release-stage\/\*/, 'no wildcard may widen the published set')
 })
 
 test('no upstream identity, signing service, or feed remains in automation', () => {
@@ -365,7 +364,7 @@ function runNodeScript(script: string, args: string[], env: Record<string, strin
 
 test('the requested version is compared with package.json before anything is installed', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'build')
+  const steps = jobSteps(doc, 'publish')
   const preflight = indexOfStep(steps, 'release-version-preflight.mjs')
   const install = indexOfStep(steps, 'yarn deps:install')
   assert.ok(preflight >= 0, 'the build must run the version preflight script')
@@ -396,24 +395,25 @@ test('the preflight rejects a malformed version and a missing argument', () => {
   assert.equal(missing.status, 1)
 })
 
-test('promotion re-checks the remote tag against the candidate commit before creating the release', () => {
+test('the tag is created at the built commit before the release names it', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'promote-publish')
-  const remote = indexOfStep(steps, 'git ls-remote')
+  const steps = jobSteps(doc, 'publish')
+  const tag = indexOfStep(steps, 'git/refs')
   const publish = indexOfStep(steps, 'gh release create')
-  assert.ok(remote >= 0, 'the publishing job must read the remote tag')
+  assert.ok(tag >= 0, 'the publishing job must create the tag')
   assert.ok(publish >= 0)
-  assert.ok(remote < publish, 'the remote tag must be verified before publication')
-  assert.match(steps[remote].run ?? '', /SOURCE_COMMIT/)
+  assert.ok(tag < publish, 'the tag must exist before the release is created')
+  assert.match(steps[tag].run ?? '', /SOURCE_COMMIT/)
+  assert.match(steps[publish].run ?? '', /--verify-tag/)
 })
 
 test('publication attaches the planned names, never a wildcard', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'promote-publish')
+  const steps = jobSteps(doc, 'publish')
   const publish = steps.find((s) => (s.run ?? '').includes('gh release create'))
   assert.ok(publish?.run)
   assert.doesNotMatch(publish.run, /\.\/\*|\*\.exe/, 'no wildcard arguments')
-  assert.match(publish.run, /candidate\/\$\{name\}/, 'the reviewed upload list decides the asset set')
+  assert.match(publish.run, /release-stage\/\$\{name\}/, 'the policy upload list decides the asset set')
   assert.doesNotMatch(publish.run, /EnvHarbor-Community-Portable/, 'the held portable stays out')
 })
 
@@ -611,7 +611,7 @@ const LIBVIPS_SOURCE = 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
 
 test('the release workflow invokes the canonical full-release command, not binary-only packaging', () => {
   const { doc } = load('community-release.yml')
-  const steps = doc.jobs.build.steps as any[]
+  const steps = doc.jobs.publish.steps as any[]
   const build = steps.find((s) => s.run === 'yarn build:win:community:release')
   assert.ok(build, 'clean runners must execute the full-release command')
   assert.equal(build.if, undefined)
@@ -649,7 +649,7 @@ test('Rust capture uses the locked dependency graph and checks reviewed identity
 
 test('the native corresponding-source bundle is checksummed and staged', () => {
   const { doc } = load('community-release.yml')
-  const buildSteps = jobSteps(doc, 'build')
+  const buildSteps = jobSteps(doc, 'publish')
   const checksumStep = buildSteps.find(
     (s) => s.name === 'Record the complete build checksums (internal, includes held formats)'
   )
@@ -667,15 +667,9 @@ test('the native corresponding-source bundle is checksummed and staged', () => {
   assert.match(String(stageStep.run), /--stage release-stage/)
 
   const upload = buildSteps.find(
-    (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
+    (s) => String(s.run ?? '').includes('--check-stage release-stage')
   )
-  assert.ok(upload, 'the build must upload artifacts')
-  const uploadPath = String((upload as { with?: { path?: string } }).with?.path).trim()
-  assert.equal(
-    uploadPath,
-    'release-stage/',
-    'the upload set is the assembled stage, not a filename list in YAML'
-  )
+  assert.ok(upload, 'the assembled stage must be checked against the policy')
 })
 
 test('the native corresponding-source bundle is required by the policy and published', () => {
@@ -683,12 +677,12 @@ test('the native corresponding-source bundle is required by the policy and publi
   const policy = readFileSync('scripts/release-format-policy.mjs', 'utf8')
   assert.ok(policy.includes(NATIVE_SOURCE), 'the policy must require the native source bundle')
   assert.ok(policy.includes(LIBVIPS_SOURCE), 'the policy must require the libvips source bundle')
-  const publish = doc.jobs['promote-publish']
+  const publish = doc.jobs.publish
   const releaseStep = (publish.steps as any[]).find((s) => (s.run ?? '').includes('gh release create'))
   assert.ok(releaseStep, 'the release step must exist')
   assert.ok(
-    String(releaseStep.run).includes('candidate/${name}'),
-    'the native source bundle is attached through the reviewed upload list'
+    String(releaseStep.run).includes('release-stage/${name}'),
+    'the native source bundle is attached through the policy upload list'
   )
   assert.ok(
     !String(releaseStep.run).includes('RELEASE_VERSION}-Portable'),

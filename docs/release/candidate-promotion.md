@@ -1,6 +1,8 @@
 # Candidate digest promotion
 
-Publication must attach the exact bytes that were packaged and qualified. `community-release.yml` never rebuilds during promotion; what it has to express is "promote the bytes from this specific authorized run, after review, without trusting the newest artifact". This document describes the implemented rule and the one architecture decision that still blocks a live run.
+Superseded for publication. `community-release.yml` no longer uses cross-run promotion: `publish` mode builds, tags the built commit and releases those bytes in one run, so a run ID, attempt and reviewed manifest are no longer required before a release. The mechanism below still exists in `scripts/release-candidate-*.mjs` with its tests, and nothing in the release workflow calls it.
+
+Publication must attach the exact bytes that were packaged and qualified. This document describes the superseded rule and the one architecture decision that blocked a live run under it.
 
 Nothing here is legal advice, and a workflow boolean is not evidence of rights.
 
