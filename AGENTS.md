@@ -9,7 +9,7 @@ Permanent rules for anyone - human or agent - changing this repository. Read thi
 Environment Management Tool built with Electron and Vue 3. Services run natively; Docker is not a
 requirement.
 
-- **Version**: 4.21.1
+- **Version**: 4.21.2
 - **Electron**: 39.8.10
 - **Licence**: BSD-3-Clause (see `LICENSE`; metadata aligned to it by owner decision on 2026-12-11)
 - **Upstream**: FlyEnv by Pengfei Xu, <https://github.com/xpf0000/FlyEnv>. This fork is not endorsed
@@ -30,6 +30,12 @@ requirement.
    `E:\EnvHarbor-builds\candidate-22`, `E:\EnvHarbor-builds\source-22` and every other surviving
    candidate directory. A reorganized working tree is not the tree that produced candidate 22, and
    it must never be described as it.
+5. Before any FlyEnv upstream update, upstream provenance investigation or release preparation tied
+   to an upstream update, read `.codex/skills/envharbor-upstream-sync/SKILL.md`, then the canonical
+   checkpoint `docs/development/upstream-sync.json` and its procedure
+   `docs/development/upstream-sync.md`. The checkpoint, not `package.json`, says which upstream
+   commits are integrated. A successful integration appends its history entry and advances
+   `integratedThrough` in the same reviewed change set.
 
 ## Architecture
 
@@ -116,6 +122,8 @@ corepack yarn test:community     # main local regression set
 corepack yarn test:plugin-policy # plugin admission gate; CI requires it
 corepack yarn check:repo-layout  # read-only layout check
 corepack yarn test:repo-layout   # fixture tests for the layout checker
+corepack yarn check:upstream-sync --verify-git  # upstream provenance record and ancestry
+corepack yarn test:upstream-sync                # fixture tests for that validator
 ```
 
 Production packaging entrypoints (`build:win:community`, `build:win:community:release`, the ZIP

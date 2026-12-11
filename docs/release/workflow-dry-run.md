@@ -95,3 +95,39 @@ recorded in `docs/release/qualification/ci-qualification.md`.
   run until the owner creates it with required reviewers (Settings > Environments >
   New environment `release` > Required reviewers). Verify it afterwards with
   `gh api repos/<owner>/<repo>/environments/release`.
+
+## v4.21.2 release plan (prepared, not executed)
+
+The pipeline shape is unchanged; the 4.21.2 integration adds provenance admission and
+removes the wildcard upload. The inputs are `version` (must equal `package.json`, so
+`4.21.2`), `mode` and `legal_clearance`.
+
+| Choice | Meaning | State for 4.21.2 |
+| --- | --- | --- |
+| `mode=validate` | builds and validates, never uploads | the only mode anyone may run without clearance |
+| `mode=dry-run` | may upload the unsigned artifacts, refuses `legal_clearance=true` | not run |
+| `mode=publish` | creates the release; needs `legal_clearance=true` and the `release` environment approval | blocked: no clearance |
+
+The artifact set is fixed at build time and is the same in every mode:
+`EnvHarbor-Community-Setup-4.21.2.exe` and `EnvHarbor-Community-Portable-4.21.2.exe`,
+the two pinned source archives (`EnvHarbor-Community-libvips-8.18.7-source.tar.gz`,
+`EnvHarbor-Community-native-source-8.18.7.tar.gz`), `SHA256SUMS.txt`, `LICENSE`,
+`THIRD_PARTY_NOTICES.md`, `license-inventory.md`, `sbom.spdx.json` and
+`release-evidence.txt`, plus `RELEASE-NOTES.md` and `known-issues.md` on the release job.
+The extractable ZIP is not a release asset: it is assembled and validated locally and the
+publish job refuses to reuse an assembler output that was not produced from the
+hash-verified Portable. The upload step names the two executables explicitly and sets
+`if-no-files-found: error`, so a build that produces a different name fails instead of
+uploading nothing.
+
+Two admission checks must pass before any artifact leaves the runner. The preflight job
+now runs the repository-layout check and
+`node scripts/check-upstream-sync.mjs --verify-git --require-tag v<version>` against a
+full-history checkout, so a tree whose `docs/development/upstream-sync.json` does not
+describe the requested upstream tag cannot build. `scripts/release-upload-admission.mjs`
+keeps deciding whether binaries may leave at all.
+
+What is still missing before a 4.21.2 build is meaningful: the runner has never executed
+`community-release.yml` for any version, the protected `release` environment does not
+exist, the Windows signing decision is unmade, and no rights clearance exists. A `validate`
+run on a fork branch is the cheapest next evidence and does not require any of them.

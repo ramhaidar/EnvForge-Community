@@ -65,6 +65,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          # The provenance check proves ancestry from local objects, so it needs real history.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -92,6 +94,15 @@ jobs:
           set -eu
           git diff --exit-code -- yarn.lock
           node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='39.8.10'){process.exit(1)}"
+      - name: Repository layout and upstream provenance
+        shell: bash
+        run: |
+          set -eu
+          yarn check:repo-layout
+          yarn test:repo-layout
+          base="v$(node -p "require('./package.json').version.split('-')[0]")"
+          yarn check:upstream-sync --verify-git --require-tag "${base}"
+          yarn test:upstream-sync
       - name: Community policy and branding
         run: yarn test:community
       - name: Plugin policy and archive admission

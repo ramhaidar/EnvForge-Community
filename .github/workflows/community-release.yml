@@ -188,6 +188,17 @@ jobs:
           REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
         run: node scripts/release-version-preflight.mjs --version "${REQUESTED_VERSION}"
 
+      # Offline layout and provenance admission. The ancestry proof needs real objects, so it
+      # fails on a checkout that cannot see them instead of reporting itself verified.
+      - name: Verify upstream provenance and repository layout
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          set -eu
+          node scripts/check-repository-layout.mjs
+          node scripts/check-upstream-sync.mjs --verify-git --require-tag "v${REQUESTED_VERSION%%-*}"
+
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -224,6 +235,11 @@ jobs:
           set -eu
           git diff --exit-code -- yarn.lock
           node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='${EXPECTED_ELECTRON}'){process.exit(1)}"
+
+      - name: Required test - repository layout and upstream provenance
+        run: |
+          yarn test:repo-layout
+          yarn test:upstream-sync
 
       - name: Required test - community aggregate
         run: yarn test:community
@@ -354,7 +370,8 @@ jobs:
         with:
           name: envharbor-windows-unsigned
           path: |
-            release-community/*.exe
+            release-community/EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe
+            release-community/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe
             release-community/EnvHarbor-Community-libvips-8.18.7-source.tar.gz
             release-community/EnvHarbor-Community-native-source-8.18.7.tar.gz
             release-community/SHA256SUMS.txt

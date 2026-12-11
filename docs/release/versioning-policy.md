@@ -1,7 +1,9 @@
 # Versioning Policy — Proposal
 
-Status: **proposal, not applied**. `package.json` still reads `4.21.1` and was not
-changed; version bumps need the owner's approval.
+Status: **proposal, not applied**. The suffix scheme below is not adopted; version bumps need the
+owner's approval. The numeric base is no longer inferred from `package.json` alone: the verified
+upstream commit for it lives in `docs/development/upstream-sync.json`, and a version bump that does
+not advance that record fails `corepack yarn check:upstream-sync`.
 
 ## The problem
 
