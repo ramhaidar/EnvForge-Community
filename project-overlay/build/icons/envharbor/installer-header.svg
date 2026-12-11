@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="150" height="57" viewBox="0 0 150 57" role="img" aria-label="EnvHarbor NSIS header">
-<title>EnvHarbor NSIS header</title>
-<rect width="150" height="57" fill="#FFFFFF"/><g transform="translate(7 8) scale(.42)"><rect x="2" y="2" width="92" height="92" rx="21" fill="#0B192C"/><g transform="translate(9 6) scale(.975)"><g fill="none" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 42V15H31V38H49V15H65V42" stroke="#55D6CF"/><path d="M15 49L40 63L65 49" stroke="#55D6CF"/><path d="M15 61L40 74L65 61" stroke="#3784EA"/></g></g></g><text x="53" y="26" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#0B192C" >EnvHarbor</text><text x="53" y="42" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569" >Community</text>
-</svg>
