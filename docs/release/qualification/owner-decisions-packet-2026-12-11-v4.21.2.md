@@ -103,16 +103,43 @@ Still open, and still blocking `mode=publish`:
 | `electron` | 39.8.10 | 12 | `ELECTRON_UPGRADE=NO`; no 39.x fix exists, see the recommendation below |
 | inherited advisories | see record | 314 records / 17 modules | `shell-quote` 1.9.0 is critical but dev-only via `concurrently` and exact-pinned by it; `@xmldom/xmldom`, `dompurify`, `zod`, `minimatch`, `glob`, `css-what`, `uuid`, `compression`, `@vue/server-renderer`, `extract-zip`, `ip`, `private-ip`, `postcss-selector-parser` each need a consumer upgrade or a decision, and none is in the upstream delta |
 
+## 2b. First clean-runner validation (2026-12-11)
+
+Pushed one ref, `integration/flyenv-v4.21.2` at `ca7544375e4e5f60af0302770e795f1891257529`, with an explicit refspec and no follow-tags; `git ls-remote` confirmed the remote SHA. Dispatched exactly one `workflow_dispatch` run: `community-release.yml`, `version=4.21.2`, `mode=validate`, `legal_clearance=false`, run [48744021487](https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/48744021487), attempt 1. Event, workflow path, head branch and head SHA match the reviewed revision; the publish-only approval and publish jobs were skipped, so nothing was uploaded.
+
+| Runner step | Result |
+| --- | --- |
+| Input and approval gate | PASS |
+| Checkout, source commit and tag resolution | PASS |
+| Version matches `package.json` (4.21.2) | PASS |
+| Upstream provenance and repository layout | PASS |
+| Toolchain (node 24, go 1.27.4, yarn 1.22.22) | PASS |
+| Frozen install from the locked tree | PASS |
+| `yarn electron:install` on a clean runner | PASS |
+| Lockfile and Electron unchanged after install | PASS |
+| Required tests: layout/provenance, community, plugin policy, host store, helper contract, branding, release artifact validator | PASS |
+| Required test - Windows regressions | **FAIL** |
+| Plugin lifecycle harness, SBOM, packaging, evidence, checksums, admission, upload | not run (job stopped) |
+
+First failure, from `scripts/windows-git-bash-test.ts` in `yarn test:windows-git-bash`: `FAIL: reversed PATH priority` (assertion at line 146), exit 1. The failing step's log is retained with the run. The fixture is unchanged in the outbound range (`git log origin/master..HEAD -- scripts/windows-git-bash-test.ts` is empty), so this is not Electron- or dependency-induced; every other Windows regression in the same step ran after it and never started.
+
+The fixture root is the hosted runner temp directory, which here is the 8.3 alias `C:\Users\RUNNER~1\AppData\Local\Temp` with a hostile character set in the fixture name (`[路径] ' $`). Two mechanisms remain candidates and are not separated by the evidence captured: the alias form compared against a canonical path, or the PowerShell-syntax `.flyenv` quoting of `'`/`$` surviving the bash autoload parse. Locally the same fixture passes, so the difference is environmental.
+
+Minimal correction proposal (not applied, requires a new push and a second dispatch): make the fixture deterministic by creating it under `mkdtemp` in a real (non-8.3) temp root, keeping the hostile characters in a subdirectory, and comparing `command -v` output against `realpath` of both sides instead of the literal unix form. That preserves every existing assertion; it must be followed by one local `yarn test:windows-git-bash` run and the workflow tests before any further dispatch.
+
 ## 3. What is still not proven
 
-- **Runner execution**: `community-release.yml` has never run on GitHub Actions for any
-  version, so the new provenance gate and the native toolchain there are unproven.
+- **Runner execution**: `community-release.yml` ran once on GitHub Actions for 4.21.2 in
+  validate mode (run 48744021487) and stopped at the Windows regressions step, so the
+  provenance gate, the clean-runner toolchain and clean-runner packaging remain unproven
+  end to end. See §2b.
 - **No 4.21.2 artifact**: `LOCAL_PACKAGING_BUILD=NO` was honoured, so nothing was packaged
   from this source. The 22nd candidate in `E:\EnvHarbor-builds\candidate-22` is 4.21.1
   source and remains the newest packaged binary.
-- **Rights**: preparing a release is not redistribution rights. `LEGAL_CLEARANCE`,
-  `PUBLICATION_AUTHORIZED`, `TAG`, `CI_DISPATCH` and `PUSH` are all still false; the
-  verdict stays **BLOCKED FOR PUBLIC RELEASE** and the acceptance matrix does not move
+- **Rights**: preparing a release is not redistribution rights. `LEGAL_CLEARANCE` and
+  `PUBLICATION_AUTHORIZED` remain false, as do `TAG` and `PR_CREATE`; the source-only
+  branch push and one validate dispatch were granted by the 2026-12-11 prompt. The verdict
+  stays **BLOCKED FOR PUBLIC RELEASE** and the acceptance matrix does not move
   (85 rows — 70 PASS, 4 NOT RUN, 10 BLOCKED, 1 ACCEPTED unsigned, 0 FAIL).
 
 ## 4. Decisions needed
