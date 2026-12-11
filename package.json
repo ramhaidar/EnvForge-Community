@@ -106,6 +106,7 @@
     "test:redis-config-relocation": "tsx --test scripts/redis-config-relocation-test.ts",
     "test:redis-process-ownership": "tsx --test scripts/redis-process-ownership-test.ts",
     "test:redis-windows-start": "tsx --test scripts/redis-windows-start-test.ts",
+    "test:redis-port-collision": "tsx --test scripts/redis-port-collision-test.ts",
     "test:redis-start-host-proof": "tsx scripts/redis-start-host-proof.ts",
     "test:redis-start-notice-ui": "tsx scripts/redis-start-notice-ui-test.ts",
     "test:startup-group-validation": "tsx --test scripts/startup-group-validation-test.ts scripts/archive-tool-test.ts scripts/native-compliance-test.ts scripts/native-source-bundle-test.ts scripts/community-zip-distribution-test.ts",
