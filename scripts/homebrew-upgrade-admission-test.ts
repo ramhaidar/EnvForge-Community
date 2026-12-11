@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { HomebrewOperationCoordinator } from '../src/main/core/HomebrewOperationCoordinator'
 import type { BrewFormulaSnapshot } from '../src/fork/module/Brew/UpgradeTypes'
+
+// The coordinator compares a resolved path against a rack with the platform separator, so a
+// POSIX-only literal describes no rack on Windows. The fixture root is host-native and need
+// not exist: a missing alias resolves and is still classified.
+const fixtureRoot = resolve(tmpdir(), 'envharbor-homebrew-admission')
+const prefix = join(fixtureRoot, 'homebrew')
+const cellar = join(prefix, 'Cellar')
+const phpRack = join(cellar, 'php')
+const unrelatedRack = join(fixtureRoot, 'another', 'Cellar')
 let running = [
   {
     module: 'php',
     item: {
-      bin: '/opt/homebrew/Cellar/php/8.5.7/bin/php',
-      path: '/opt/homebrew/Cellar/php/8.5.7',
+      bin: join(phpRack, '8.5.7', 'bin', 'php'),
+      path: join(phpRack, '8.5.7'),
       version: '8.5.7',
       enable: true,
       run: true,
@@ -19,15 +30,15 @@ let running = [
 ]
 const snapshot = {
   identity: {
-    bin: '/opt/homebrew/bin/brew',
-    prefix: '/opt/homebrew',
-    cellar: '/opt/homebrew/Cellar',
+    bin: join(prefix, 'bin', 'brew'),
+    prefix,
+    cellar,
     arch: 'arm64'
   },
   formula: 'homebrew/core/php',
   fingerprint: 'v1',
-  affectedRacks: ['/opt/homebrew/Cellar/php'],
-  kegs: ['/opt/homebrew/Cellar/php/8.5.7'],
+  affectedRacks: [phpRack],
+  kegs: [join(phpRack, '8.5.7')],
   eligible: true
 } as BrewFormulaSnapshot
 let executed = 0
@@ -54,7 +65,7 @@ await assert.rejects(c.beginUpgrade(p.previewId), /changed/)
 const p2 = await c.prepareUpgrade('php', 'homebrew/core/php')
 const other = {
   module: 'php',
-  item: { ...running[0].item, bin: '/opt/homebrew/Cellar/php@8.3/8.3.1/bin/php' }
+  item: { ...running[0].item, bin: join(cellar, 'php@8.3', '8.3.1', 'bin', 'php') }
 }
 running.push(other)
 await assert.rejects(c.beginUpgrade(p2.previewId, false), /other running Homebrew services/)
@@ -65,7 +76,7 @@ c.cancelPending(cleaning.operationId)
 const preservePreview = await c.prepareUpgrade('php', 'homebrew/core/php')
 const accepted = await c.beginUpgrade(preservePreview.previewId)
 assert.throws(() => c.assertStart('php', running[0].item), /Homebrew/)
-assert.doesNotThrow(() => c.assertStart('php', { bin: '/another/Cellar/php/8.5.7/bin/php' }))
+assert.doesNotThrow(() => c.assertStart('php', { bin: join(unrelatedRack, 'php', '8.5.7', 'bin', 'php') }))
 assert.throws(() => c.assertStart('php', {}), /Homebrew/)
 await assert.rejects(c.beginUpgrade(p2.previewId))
 assert.equal((await c.execute(accepted.operationId)).outcome, 'failed')
@@ -85,10 +96,10 @@ assert.equal((await result).outcome, 'succeeded')
 assert.doesNotThrow(() => c.assertStart('php', {}))
 assert.equal(await c.execute(op.operationId), await result)
 assert.equal(executed, 1)
-snapshot.affectedRacks.push('/opt/homebrew/Cellar/mariadb')
+snapshot.affectedRacks.push(join(cellar, 'mariadb'))
 const database = {
   module: 'mariadb',
-  item: { ...previewItem(), bin: '/opt/homebrew/Cellar/mariadb/11.8.4/bin/mariadbd' }
+  item: { ...previewItem(), bin: join(cellar, 'mariadb', '11.8.4', 'bin', 'mariadbd') }
 }
 const afterDatabaseStops = await c.prepareUpgrade('php', 'php')
 running = [database]
@@ -140,7 +151,10 @@ const uncertain = new HomebrewOperationCoordinator({
   running: () => [
     {
       module: 'php',
-      item: { ...previewItem(), bin: '/opt/homebrew/opt/nonexistent-flyenv-fixture/sbin/php-fpm' }
+      item: {
+        ...previewItem(),
+        bin: join(prefix, 'opt', 'nonexistent-flyenv-fixture', 'sbin', 'php-fpm')
+      }
     }
   ],
   run: async () => {
@@ -255,7 +269,7 @@ for (const action of ['install', 'uninstall'] as const) {
   assert.doesNotThrow(() => owner.assertStart('php', services[0].item))
   wait = false
   services = [
-    { module: 'php', item: { bin: '/another/Cellar/php/8.5/bin/php', pid: '456' } },
+    { module: 'php', item: { bin: join(unrelatedRack, 'php', '8.5', 'bin', 'php'), pid: '456' } },
     { module: 'dns', item: {} },
     { module: 'ftp-srv', item: {} }
   ]
