@@ -77,7 +77,7 @@
           "renderer-operation-boundaries asserts the fork's AGENTS.md boundary rules in the fork's wording instead of upstream's sentences; the rules covered are the same and the fork section is longer."
         ],
         "deferred": [
-          "Dependency bumps carried by the release: tar 8.0.2, vite 6.4.5, ip-address 10.7.7, brace-expansion 1.1.22/2.1.8/5.1.2, js-yaml 3.15.2, plus the engines bump from >=18.0.0 to ^22.17.0 || >=24.2.0. package.json dependency ranges and yarn.lock stay byte-identical to the pre-merge tree, and Electron stays 39.8.10. With the upstream ranges in place the frozen install fails with 'Your lockfile needs to be updated, but yarn was run with --frozen-lockfile'; with the fork ranges yarn deps:install exits 0."
+          "Dependency ranges carried by the release and held back: tar ^7.5.19 -> ^8.0.2, vite ^6.4.3 -> ^6.4.5, and the engines.node policy range. package.json dependency ranges, engines and yarn.lock stay byte-identical to the pre-merge tree, and Electron stays 39.8.10. With the upstream ranges in place the frozen install fails with 'Your lockfile needs to be updated, but yarn was run with --frozen-lockfile'; with the fork ranges yarn deps:install exits 0. Both bumps are security remediations, so the exception dependency-bumps-deferred carries the per-package inventory (resolved version, requested version, advisories, compatibility, future action). ip-address, js-yaml and brace-expansion are vulnerable in this tree but are NOT part of this upstream delta; they are listed as observations there so no later reader assumes otherwise."
         ],
         "excluded": [
           "Upstream release automation: .github/workflows/release.yml and .github/scripts/prepare-release.rb.",
@@ -95,11 +95,104 @@
     {
       "id": "dependency-bumps-deferred",
       "scope": "v4.21.2",
-      "subject": "Dependency ranges and yarn.lock",
+      "subject": "Dependency ranges, engines and yarn.lock",
       "material": false,
-      "reason": "The 2026-12-11 update brief holds LOCKFILE_UPDATE=NO and DEPENDENCY_UPGRADES=NO. The deferred bumps are patch or major updates of dev and utility packages that no accepted upstream change requires, and the engines range is a policy change rather than a code dependency. Taking the upstream ranges while yarn.lock stays frozen makes yarn deps:install fail at the frozen-lockfile check; keeping the fork ranges installs cleanly and preserves the Electron 39.8.10 pin the packaged candidates were built from.",
+      "materialScope": "Not material to the source integration: no accepted upstream change imports an API that tar or vite changed, and the fork keeps its own engines policy. Material to the publish decision: both resolved versions carry published advisories, so this entry blocks publish mode until remediated.",
+      "reason": "The 2026-12-11 owner decision holds DEPENDENCY_UPDATE=NO and LOCKFILE_UPDATE=NO. Taking the upstream ranges while yarn.lock stays frozen makes yarn deps:install fail at the frozen-lockfile check; keeping the fork ranges installs cleanly and preserves the Electron 39.8.10 pin. The deferral is a scheduling decision, not a judgement that the bumps are worthless: the tar and vite bumps are security remediations.",
       "disposition": "deferred",
-      "followUp": "Take the same upstream bumps in a dedicated dependency change with its own lockfile regeneration and packaged qualification."
+      "followUp": "Revisit on every later upstream sync even though this entry predates the checkpoint. Remediate in one dedicated dependency change: bump tar and vite to at least the versions below in the same commit that regenerates yarn.lock, then re-run deps:install, test:community, the release suites and a packaged qualification. Do not close this entry by pointing at a newer upstream checkpoint; close it only when yarn.lock records the fixed versions.",
+      "inventory": [
+        {
+          "package": "tar",
+          "kind": "devDependency (build and packaging tooling)",
+          "rangeInTree": "^7.5.19",
+          "resolvedInTree": "7.5.22",
+          "upstreamRequests": "^8.0.2",
+          "changeType": "major",
+          "reasonDeferred": "major rewrite of extraction and path reservation; needs a lockfile regeneration that the brief withholds, plus its own qualification",
+          "security": {
+            "applicable": true,
+            "reportedBy": "corepack yarn audit --json (npm advisory database), run 2026-12-11 on this tree",
+            "uniqueAdvisories": 23,
+            "severities": "22 high, 1 moderate",
+            "resolvedVersionAffected": true,
+            "patchedIn": ">=8.0.0 (one advisory also satisfied by >=7.5.24, two only by >=8.0.2)",
+            "examples": "symlink/linkpath containment bypasses, PAX header injection and forgery, uncaught-exception and unbounded-memory denial of service"
+          },
+          "compatibility": "tar 8 is a major release; the release scripts call tar programmatically (scripts/assemble-community-zip.ts, native-source assembly), so the entry API and default strictness must be re-read before bumping",
+          "futureAction": "bump to ^8.0.2 or later together with the lockfile, then re-qualify release packaging"
+        },
+        {
+          "package": "vite",
+          "kind": "devDependency (renderer build tooling)",
+          "rangeInTree": "^6.4.3",
+          "resolvedInTree": "6.4.3",
+          "upstreamRequests": "^6.4.5",
+          "changeType": "patch",
+          "reasonDeferred": "carried by the same lockfile freeze as tar; not separable while LOCKFILE_UPDATE=NO",
+          "security": {
+            "applicable": true,
+            "reportedBy": "corepack yarn audit --json (npm advisory database), run 2026-12-11 on this tree",
+            "uniqueAdvisories": 5,
+            "severities": "1 high, 3 moderate, 1 low",
+            "resolvedVersionAffected": true,
+            "patchedIn": ">=6.4.4",
+            "examples": "launch-editor argument escaping and existsSync bypass on Windows, arbitrary editor-flag command execution, dev-server fs.allow traversal, cross-origin script execution through custom middleware"
+          },
+          "compatibility": "patch release inside the same minor; the renderer build and dev server are the only consumers",
+          "futureAction": "bump to ^6.4.5 or later together with the lockfile"
+        },
+        {
+          "package": "engines.node",
+          "kind": "package.json policy field",
+          "rangeInTree": ">=18.0.0",
+          "resolvedInTree": ">=18.0.0 (a policy range rather than a resolved package version)",
+          "upstreamRequests": "^22.17.0 || >=24.2.0",
+          "changeType": "policy",
+          "reasonDeferred": "not a dependency graph change; adopting it narrows the supported Node range for contributors without any code change to justify it here",
+          "security": { "applicable": false, "note": "no advisory; an engines range is not a vulnerability surface" },
+          "compatibility": "CI pins Node 24 and Electron 39 ships Node 22, so the upstream range is satisfiable; adopting it is a contributor-facing policy decision",
+          "futureAction": "decide together with the dependency change"
+        }
+      ],
+      "observations": [
+        {
+          "package": "ip-address",
+          "resolvedInTree": "10.7.2",
+          "reportedBy": "corepack yarn audit",
+          "advisories": 1,
+          "severity": "moderate",
+          "patchedIn": ">=10.7.4",
+          "relationToThisDelta": "not part of the 133368e29..be374583a package.json delta; recorded so a later sync does not assume it was integrated"
+        },
+        {
+          "package": "js-yaml",
+          "resolvedInTree": "3.15.1 and 4.3.1",
+          "reportedBy": "corepack yarn audit",
+          "advisories": 1,
+          "severity": "high",
+          "patchedIn": ">=3.15.2",
+          "relationToThisDelta": "not part of the upstream delta for this release"
+        },
+        {
+          "package": "brace-expansion",
+          "resolvedInTree": "1.1.18, 2.1.4, 5.0.9",
+          "reportedBy": "corepack yarn audit",
+          "advisories": 3,
+          "severity": "2 high, 1 moderate",
+          "patchedIn": ">=2.1.5 / >=2.1.6 / >=2.1.7 depending on the advisory",
+          "relationToThisDelta": "not part of the upstream delta for this release"
+        },
+        {
+          "package": "electron",
+          "resolvedInTree": "39.8.10",
+          "reportedBy": "corepack yarn audit",
+          "advisories": 12,
+          "severity": "5 high, 4 moderate, 3 low",
+          "patchedIn": ">=41.10.4 and >=42.11.x; no 39.x fix exists",
+          "relationToThisDelta": "held by the standing ELECTRON_UPGRADE=NO owner policy, not by this integration; recorded so the pin is never mistaken for a clean security state"
+        }
+      ]
     },
     {
       "id": "upstream-release-automation-excluded",

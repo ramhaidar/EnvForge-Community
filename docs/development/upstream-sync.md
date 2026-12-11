@@ -53,6 +53,19 @@ The upstream tag is never imported into this repository's release namespace and 
 
 A fetched ref, a pending merge, an open conflict, a version bump, a green CI run or a release tag is not an integration. If a material upstream change is excluded or deferred, the checkpoint stays where it is and the attempt is recorded in the existing handoff. Intentional fork adaptations and equivalent changes may still be verified; undocumented missing changes may not.
 
+## Deferred changes stay deferred until the lockfile says otherwise
+
+A recorded exception is a commitment, not a footnote. `dependency-bumps-deferred` carries an `inventory` of every dependency the checkpoint passed over (resolved version in this tree, version upstream asked for, reason, advisory status, compatibility risk, required future action) and an `observations` list of vulnerable packages that are *not* part of the upstream delta, so a later reader cannot mistake one for the other.
+
+Rules for a later sync:
+
+1. Read the inventory before planning the update. A deferred entry does not expire because the checkpoint advanced; it expires only when `yarn.lock` records the fixed version.
+2. Never mark the entry resolved because a newer upstream release moved past it. Check the resolved version, not the tag.
+3. If the entry records `security.applicable: true`, treat it as an open release blocker until the resolved version is at or above `security.patchedIn`, and say so in the release documents rather than in a commit message only.
+4. When the deferred work is finally done, delete or supersede the exception entry in the same commit that regenerates `yarn.lock`, and record the new resolved versions in the history entry's `accepted` list.
+
+The 2026-12-11 state of that inventory: `tar` resolved 7.5.22 against 23 advisories patched at 8.0.0/8.0.2, `vite` resolved 6.4.3 against 5 advisories patched at 6.4.4, both deferred by owner decision while `LOCKFILE_UPDATE=NO`. `electron` carries 12 advisories with no 39.x fix and is held by the standing `ELECTRON_UPGRADE=NO` policy. These are recorded here because a checkpoint that only proves which upstream commits were merged would otherwise read as a clean security state.
+
 ## Registry notes
 
 `refs/upstream-releases/flyenv/*` are local-only refs created by the fetch above. They are not pushed and are not part of the release namespace. The repository also still carries the historical lightweight upstream tags inherited from the original clone (`v4.8.*` through `v4.21.2`); `v4.21.2` there points at FlyEnv's commit, not at an EnvHarbor release. A future EnvHarbor release tag with the same name would have to replace it deliberately, with owner authority.

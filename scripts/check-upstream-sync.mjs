@@ -215,6 +215,36 @@ export function evaluateRecord(record, { packageVersion, requireTag } = {}) {
     if (typeof item.material !== 'boolean')
       errors.push(`${label}.material: expected true or false; a material exception blocks the checkpoint`)
     if (!isText(item.followUp)) errors.push(`${label}.followUp: expected the next step`)
+    if (item.disposition === 'deferred') {
+      const inventory = item.inventory
+      if (!Array.isArray(inventory) || !inventory.length) {
+        errors.push(`${label}.inventory: a deferred exception needs one entry per deferred package`)
+      } else {
+        for (const [position, held] of inventory.entries()) {
+          const where = `${label}.inventory[${position}]`
+          if (!isObject(held)) {
+            errors.push(`${where}: expected an object`)
+            continue
+          }
+          for (const field of ['package', 'resolvedInTree', 'upstreamRequests', 'futureAction'])
+            if (!isText(held[field])) errors.push(`${where}.${field}: expected a value`)
+          if (!isObject(held.security) || typeof held.security.applicable !== 'boolean')
+            errors.push(`${where}.security.applicable: expected true or false after checking advisories`)
+          else if (held.security.applicable === true && !isText(held.security.patchedIn))
+            errors.push(`${where}.security.patchedIn: an applicable advisory needs the fixed version`)
+        }
+      }
+      if (item.observations !== undefined) {
+        if (!Array.isArray(item.observations)) errors.push(`${label}.observations: expected an array`)
+        else
+          for (const [position, seen] of item.observations.entries()) {
+            const where = `${label}.observations[${position}]`
+            if (!isObject(seen)) errors.push(`${where}: expected an object`)
+            else if (!isText(seen.package) || !isText(seen.relationToThisDelta))
+              errors.push(`${where}: expected package and relationToThisDelta, so a reader can tell it apart from the deferred delta`)
+          }
+      }
+    }
   }
 
   for (const [index, entry] of history.entries()) {
