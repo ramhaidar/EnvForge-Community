@@ -1,5 +1,7 @@
 # Release Acceptance Matrix — EnvForge Community 4.21.1
 
+The community distribution was renamed to **EnvHarbor Community** on 2026-12-10. This file keeps its original title because every row below records an EnvForge-named build; EnvHarbor evidence is source-level only and is marked as such in its own section.
+
 This is the single authoritative acceptance record. `ACCEPTANCE.md`,
 `docs/qa/acceptance-matrix.md`, and `docs/release/release-gates.md` point here.
 
@@ -10,6 +12,28 @@ Status vocabulary: **PASS** · **FAIL** · **BLOCKED** (prerequisite unavailable
 Every row names the method that produced its result. A row without a real result is
 never marked PASS. The totals below are counted from the rows in this file; a row that
 is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
+
+## EnvHarbor rebrand evidence — 2026-12-10 (source only, no packaged build)
+
+No binary was built in this pass, so none of these rows is a packaged-binary claim and the 85-row totals below are unchanged. Each row names the suite that produced it; all counts are measured on the working tree described in `FINAL-REPORT.md` §0.24.
+
+| Subject | Evidence | Status |
+|---|---|---|
+| Identity contract and About attribution line | source read; `test:community-branding` 9/9 | PASS (source) |
+| Community assets: ladder, ICO frames, installer BMPs, tray, About tile | `test:community-branding-assets` 11/11 on the bundle-verified files (`sha256sum -c` 45/45) | PASS (source) |
+| Community vs official asset separation | same suite, both directions; official `build/icon.ico`, `build/icons/*`, `static/32x32@*` untouched | PASS (source) |
+| Generator after rename | `yarn test:envharbor-icons` produced a complete set from the vectors; shipped files restored byte-identical | PASS (source) |
+| Data-root names and deny lists | `test:smoke-runtime-root` 4/4, `test:community-data-isolation` 8/8 | PASS (source) |
+| `ENVHARBOR_COMMUNITY_DATA_ROOT` primary, `ENVFORGE_` alias, conflict rejection | `test:community-runtime-root` 3/3 | PASS (source) |
+| Preserved compatibility contracts (Redis conf name, image locks, host markers, safe-output markers, native manifests, plugin IDs) | `test:community-host-store` 27/27, `test:redis-process-ownership` 8/8, `test:redis-config-relocation` 5/5, image suites inside `test:community` | PASS (source) |
+| Locale branding with no upstream name leaks | `test:community-locale-branding` 5/5 over 34 locale directories | PASS (source) |
+| Release artifact naming rules | `test:community-release-artifacts` 25/25, `test:community-zip` 46/46, `test:community-workflows` 33/33, `test:release-safety` 12/12 | PASS (source) |
+| Migration tool on disposable data | `test:community-migration` 12/12 | PASS (source) |
+| EnvHarbor executable, installer, portable, ZIP | no packaging build was run | NOT RUN |
+| Packaged branding: shell icon, installer graphics, tray, About panel | requires a packaged EnvHarbor build | NOT RUN |
+| Migration of a real installation with real services | procedure written, never executed against real data | NOT RUN |
+| Workflow syntax lint (`actionlint`) | binary not installed on this host | NOT RUN |
+| EnvHarbor name clearance | provisional name only; no legal opinion | BLOCKED |
 
 ## Current values for row 4.8 — 2026-12-10 (build 21 packaged proof)
 

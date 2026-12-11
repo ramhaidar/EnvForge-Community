@@ -1353,3 +1353,58 @@ Branding: both executables report `ProductName` `EnvForge Community`, `CompanyNa
 ### §0.23.5 Effect on the verdict
 
 Verdict unchanged: **BLOCKED FOR PUBLIC RELEASE**, because the outstanding rows are legal and environment gates, not this work. Row 4.8 moves to **PASS**, so the matrix totals are now **85 rows — 70 PASS, 4 NOT RUN, 10 BLOCKED, 1 ACCEPTED (unsigned), 0 FAIL**; `test:community-workflows` passes 33/33 with the reconciled counts. Candidate preservation: builds 15, 19 and 20 re-verified byte-identical; 16, 17 and 18 remain MISSING / NOT REVERIFIABLE, which neither qualifies nor disqualifies candidate 21. No commit, push, tag, dispatch, upload or publication was performed; `LEGAL_CLEARANCE` and `PUBLICATION_AUTHORIZED` are false, and no build 22 is started.
+
+## §0.24 2026-12-10 — EnvHarbor Community rebrand, source-qualified only
+
+This pass renames the community identity from EnvForge Community to EnvHarbor Community in the working tree. It produces **no binary**: no packaging build, no commit, no push, no tag, no dispatch, no upload, no publication. Nothing here changes a packaged-binary claim; every EnvHarbor statement below is source-level or test-level.
+
+### §0.24.1 Source state
+
+HEAD `17f4805db5c593a8cfeebebdda558284a073789b`, branch `master`, 13 commits ahead of the build-21 source commit `5db15714922d5c8230f376bbf3cc899f0c9317ab`. Working tree for this pass: 54 modified tracked files, 20 deletions (the legacy community asset files), 1 rename (`scripts/generate-envforge-icons.ts` → `scripts/generate-envharbor-icons.ts`), 12 untracked paths; tracked diff `55 files changed, 619 insertions(+), 397 deletions(-)` before the documentation and migration additions in this section. The provenance rule from §0.23.1 still holds: build 21 is the commit plus its modified and untracked files, and the tree measured here is a later tree, not build 21.
+
+### §0.24.2 Identity applied
+
+Short `EnvHarbor`; full `EnvHarbor Community`; wordmark `EnvHarbor / COMMUNITY EDITION`; tagline `Your stack. Your harbor.`; description `Local development environment manager`; executable `EnvHarbor.exe`; `appId` `org.envharbor.community`; publisher `EnvHarbor Community contributors`; installed user data `%APPDATA%\EnvHarbor-Community`; portable data `EnvHarbor-Community-Data`; environment prefix `ENVHARBOR_`. Version 4.21.1 and Electron 39.8.10 are unchanged (`yarn.lock` sha256 `5de3efc426b49a6e…`, identical to the build-21 checkout). The About panel reads verbatim `EnvHarbor Community — based on FlyEnv; not endorsed by upstream.`
+
+Classification follows `docs/legal/branding-migration-map.md`: class A (user-facing brand) and class B (packaging and release naming) were replaced; class C compatibility identifiers were preserved verbatim — Redis ownership configuration `envforge-app-redis-<major>.conf`, image lock and recovery lock names, host-block markers, `scripts/lib/safe-output.ts` build markers, the native compliance and vendor manifests (`envforge-native-compliance/v1`, `envforge-libvips-corresponding-source/v1`, `envforge-native-corresponding-source/v1`, `envforge-rust-vendor/v1`, `envforge-captured-vendor`), and the plugin schema and IDs; class D (upstream and third-party) and class E (historical evidence, including every build artifact name and hash in §0.1–§0.23) were left untouched. The two community data-root overrides are now `ENVHARBOR_COMMUNITY_DATA_ROOT` (primary) and `ENVFORGE_COMMUNITY_DATA_ROOT` (deprecated alias); conflicting normalized values are rejected and the portable precedence is unchanged.
+
+### §0.24.3 Tests run in this pass
+
+All counts measured on this working tree, 2026-12-10.
+
+| Suite | Result |
+|---|---|
+| `test:community` (full) | 415 tests, 415 pass, 0 fail |
+| `test:plugin-policy` | 71 pass, 0 fail |
+| `test:native-compliance` | 68 pass, 0 fail |
+| `test:deps-install` | 27 pass, 0 fail |
+| `test:community-workflows` | 33 pass, 0 fail |
+| `test:community-release-artifacts` | 25 pass, 0 fail |
+| `test:community-zip` | 46 pass, 0 fail |
+| `test:release-safety` | 12 pass, 0 fail |
+| `test:community-branding` | 9 pass, 0 fail |
+| `test:community-branding-assets` | 11 pass, 0 fail |
+| `test:community-locale-branding` | 5 pass, 0 fail (34 locale directories enumerated dynamically) |
+| `test:community-runtime-root` | 3 pass, 0 fail (includes the alias and conflict cases) |
+| `test:smoke-runtime-root` | 4 pass, 0 fail |
+| `test:community-data-isolation` | 8 pass, 0 fail |
+| `test:community-migration` | 12 pass, 0 fail (disposable temporary roots only) |
+| `test:community-host-store` | 27 pass, 0 fail |
+| `test:redis-process-ownership` | 8 pass, 0 fail |
+| `test:redis-config-relocation` | 5 pass, 0 fail |
+| `test:startup-documents` | pass |
+| `test:community-build-entrypoint` / `test:community-helper-build` / `test:community-updater-isolation` | 2 / 1 / 2 pass, 0 fail |
+
+`tsc --noEmit` reports 53 errors against the 54-error baseline recorded in §0.23; no error line falls on a line this pass changed (the three touched files that appear in the list carry pre-existing findings on untouched lines: the `productionConfig.files` spread, the `.mjs` import and implicit `any`s in the deps-install test, and an unused `mkdirSync` import). `git diff --check` is clean. `actionlint` is **NOT RUN**: the binary is not installed on this host, so workflow syntax rests on `test:community-workflows`, which reads and asserts the workflow files but does not parse them the way actionlint does.
+
+### §0.24.4 Assets and generator
+
+The supplied bundle was verified before use (`sha256sum -c SHA256SUMS.txt`, 45/45 OK; ICO = 7 PNG frames 16–256; installer BMPs 150×57 and 164×314 at 24 bpp) and its nine raster families plus two SVG masters were copied to `build/icons/envharbor/`, `static/envharbor/` and `src/render/assets/envharbor-256.png`. `yarn test:envharbor-icons` (the renamed Sharp generator) was executed once and produced a complete ladder, ICO and About tile from the vectors, which proves the generator path still works after the rename; the shipped files were then restored from the verified copies and confirmed byte-identical (`diff -r`, `cmp`), and the asset suite passes 11/11 on the restored bytes. The legacy community-only asset directories were deleted after the last reference moved; the official `build/icon.ico`, `build/icons/*` and `static/32x32@*` are untouched, which the asset suite asserts in both directions.
+
+### §0.24.5 Data migration
+
+The rebrand changes the default data directory names, so an existing community install starts from an empty root. `scripts/community-data-migration.ts` is a developer-side, opt-in, dry-run-by-default copy with `docs/guide/community-data-migration.md`; it never moves or merges, verifies every copied byte by SHA-256, writes a `MIGRATION.json` manifest, and refuses a non-legacy source name, an unrelated source, an official or legacy destination, overlapping paths, a populated destination, and any interaction with a configured override root. Its 12 tests run on disposable directories. **Migrating a real installation with real services is NOT RUN** and is not claimed; it stays an acceptance task for the first packaged EnvHarbor build.
+
+### §0.24.6 Effect on the verdict
+
+Verdict unchanged: **BLOCKED FOR PUBLIC RELEASE**. The matrix totals do not move (§0.23.5 still applies: 85 rows — 70 PASS, 4 NOT RUN, 10 BLOCKED, 1 ACCEPTED (unsigned), 0 FAIL) because this pass produced no packaged EnvHarbor binary and closed no open row. Explicitly not claimed: no EnvHarbor executable, installer, portable or ZIP exists; no packaged branding, tray, installer graphic or About line has been seen in a running EnvHarbor build; `EnvHarbor` remains a provisional name without trademark clearance; the licence inconsistency recorded in `docs/release/license-inventory.md` is unchanged; and `BUILD_22`, `COMMIT`, `PUSH`, `REMOTE_RENAME`, `CI_DISPATCH`, `TAG` and `PUBLICATION` were not performed.
