@@ -100,4 +100,39 @@ Measured again with `yarn audit --json` against the qualification snapshot: the 
 | `ip` 1.1.9, `private-ip` 3.0.2 | `ftp-srv`, `tangerine>dohdec` | GHSA-2p57-rm9w-gvfp, GHSA-9h3q-32c7-r533 | shipped helpers for the FTP server and the DoH resolver; exposure depends on whether a user enables those services | no fixed release (`<0.0.0`) | blocks unless disabled-by-default is demonstrated and the residual is accepted |
 | `postcss-selector-parser` 6.0.10, `minimatch` 3/5/9/10, `glob` 6/7, `css-what` 6.2.2, `uuid` 3.4.0 | `@tailwindcss/typography`, eslint and vue-tsc, `@electron/asar`/rimraf/yamljs, cheerio, `ftp-srv` | GHSA-rj75-hqrm-r3gf, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, GHSA-c6wh-w8c3-cv3g, GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff, GHSA-w5hq-g745-h8pq | build and dev tooling only; no shipped code path | needs consumer majors (`minimatch` 11, `glob` 14, `css-what` 8.1, `uuid` 11) | does not block the binary; schedule with the next lockfile pass |
 
-The only row that is both shipped and attacker-influenced is `dompurify`; it is the single prioritised remediation. One proposal, not started: bump `monaco-editor` to a release whose `dompurify` pin is ≥3.5.0, or vendor a project sanitiser with an explicit allowlist, then re-run the renderer tests and the packaged chat smoke. `zod` needs one reachability measurement (is the MCP server started in a packaged session?) before it can be accepted or scheduled.
+*One proposal, not started: bump `monaco-editor` to a release whose `dompurify` pin is ≥3.5.0, or vendor a project sanitiser with an explicit allowlist, then re-run the renderer tests and the packaged chat smoke. `zod` needs one reachability measurement (is the MCP server started in a packaged session?) before it can be accepted or scheduled.*
+
+## Dispositions after the targeted pass (2026-12-11, revised)
+
+Measured against the shipped payload of the private 4.21.2 candidate (asar at `resources/app.asar`, unpacked natives at `resources/app.asar.unpacked`) and the OSV records for the exact resolved versions. Each row is a decision, not a count.
+
+### dompurify: corrected reachability
+
+Two different copies exist and they must not be conflated.
+
+| copy | where it lives | version | decision |
+| --- | --- | --- | --- |
+| npm package, the one the application imports | `node_modules/dompurify` inside the shipped asar; `DOMPurify.version = "3.5.0"` | 3.5.0 | **not affected**: the app's only sanitisation call is `src/render/util/NodeFn.ts` `DOMPurify.sanitize(html)` on the output of the `md.render` IPC call, and it resolves to this copy |
+| monaco's vendored sanitizer | compiled into `dist/render/static/js/monaco-editor.*.js`, banner `DOMPurify 3.2.7`, source `monaco-editor/esm/vs/base/browser/dompurify/dompurify.js` | 3.2.7 | **open**: shipped bytes, but reachable only through monaco's own markdown rendering |
+
+monaco 0.55.1 declares `dompurify: 3.2.7` in its manifest yet its ESM imports `./dompurify/dompurify.js`, not the package. A lockfile resolution or a root bump therefore cannot remove the vulnerable copy, and none was applied. Confirmed by search: the monaco chunk carries the 3.2.7 banner while the only `DOMPurify.version` assignments in the payload are 3.5.0.
+
+No monaco release reaches 3.5.0: 0.57.0 pins 3.4.15 and 0.58.0 (current stable) pins 3.4.17, so a consumer update would still leave `GHSA-hrxw-jjj6-2g2j` (HIGH, fixed only in 3.5.0) and `GHSA-qm7q-q8h9-jg8q` (fixed in 3.4.18). Disposition: **open, blocked upstream**. Recommended decision: keep monaco's markdown surfaces fed only by repository-owned schema text (true today: `src/render/util/Editor.ts` registers language contributions and no hover provider; content comes from local config files), and re-test when monaco ships a release whose vendored copy is ≥3.5.0. A written owner acceptance is required if a binary is published before then; nothing was accepted here.
+
+### zod: fixed by a narrow resolution
+
+The packaged payload shipped two copies: `node_modules/@modelcontextprotocol/sdk/node_modules/zod` 4.4.3 (used by the MCP SDK) and `node_modules/zod` 3.25.76 (pulled by `@ayonli/jsext`). OSV: `GHSA-mrhx-c7xc-m3w5` (CVE-2023-54404) is fixed in 4.6.6 and has no fix in the 3.x line; it is memory exhaustion while validating an unbounded array, reachable only by a caller that can submit tool arguments.
+
+Applied: `resolutions["@modelcontextprotocol/sdk/zod"] = "^4.6.7"`, within the SDK's own declared range (`^3.25 || ^4.0`). Lockfile diff is four lines, the resolved copy is 4.6.7, `@ayonli/jsext` keeps its nested 3.25.76. Evidence: 9 suites pass, `tsc --noEmit` holds at 54 diagnostics with none mentioning zod or the SDK, commit `117958503` on `security/zod-4.6.7-4.21.2`.
+
+Residual: `jsext`'s 3.25.76 remains open with no fix available, and no runtime import of `@ayonli/jsext` exists in `src`, `plugins` or `scripts`; it is declared in `dependencies` without a caller. Not suppressed: it needs either removal of the dependency or an upstream backport. Separately, the MCP server binds `127.0.0.1` with a bearer token and denies non-loopback origins, so the pre-fix exposure required a token holder on the same machine.
+
+### tar, ip, private-ip
+
+| package | resolved copies | evidence | disposition |
+| --- | --- | --- | --- |
+| `tar` | root 8.1.7 (dev); nested 7.5.24 under `app-builder-lib` and `node-gyp` | no `tar` import exists in `src`, `scripts` or `plugins`; archives are the Electron and node-headers distributions | **not applicable to the shipped runtime**, build-only; a consumer-major bump is required upstream, no action taken |
+| `ip` 1.1.9 | root, shipped | `ftp-srv` is the declared consumer; the FTP server is an opt-in feature | **open**: no fixed release; exposure requires enabling that service against untrusted clients |
+| `private-ip` 3.0.2 | root, shipped | `tangerine` DoH resolver | **open**: no fixed release; the SSRF-style risk applies only when that resolver runs on attacker-chosen hosts |
+
+Neither `ip` nor `private-ip` is accepted: the decision needs either a demonstrated disabled-by-default proof for both features or a written owner risk acceptance.

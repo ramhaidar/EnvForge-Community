@@ -195,12 +195,13 @@ Packaged evidence measured on this candidate, current Windows account, disposabl
 | --- | --- | --- |
 | Branding and version | PASS | window title `EnvHarbor Community`; About reads `EnvHarbor Community Version 4.21.2` with `based on FlyEnv; not endorsed by upstream`; metadata ProductName/ProductVersion 4.21.2 on both installers |
 | Installer install and uninstall | PASS | silent `/S` install exit 0 into `%LOCALAPPDATA%\Programs\EnvHarbor` (293 files, 651 MB), window opened, uninstall `/S` exit 0 removed the directory and left both data roots intact |
-| Portable launch | PASS (with limitation) | extracts to `D:\Mise\temp\EnvHarbor-Community-Portable-4.21.2` and runs; it ignores `ENVHARBOR_COMMUNITY_DATA_ROOT` and uses `%APPDATA%\EnvHarbor-Community`, so portable data-root redirection is not available |
-| Upgrade preservation, relocation with spaces/Unicode, independent roots per format | NOT RUN | no 4.21.1 → 4.21.2 upgrade was performed in this pass; relocation was not re-driven |
+| Portable launch, spaces and Unicode | PASS | copied to `D:\Mise\temp\b23 reloc ünï`, launched from there: userData and runtime root both resolved to `EnvHarbor-Community-Data` beside the executable; the env override is superseded by `PORTABLE_EXECUTABLE_DIR` by contract, so the earlier "ignores the override" reading was wrong; `%APPDATA%\EnvHarbor-Community` was not written during that run and no official root appeared |
+| Upgrade 4.21.1 → 4.21.2 | PARTIAL | candidate-22 Setup 4.21.1 silent install exit 0 (`4.21.1.0`), runtime root populated; Setup 4.21.2 installed over it exit 0 (`4.21.2.0`, 293 files); `dump.rdb`, `redis8.conf`, `user.json` byte-identical before/after, both Redis runtimes still present, no FlyEnv roots; the intermediate 4.21.1 launch reading 4.21.2-written state dropped sidebar module visibility, so downgrade-then-upgrade compatibility is not proven |
 | Redis 8.12.2 and 7.4.11 | PASS | both installed from the Service tab; GUI start, `PING`/`SET`/`GET`/`SAVE`, GUI stop, GUI restart reloaded the stored key; starting the second version replaced the first through the single-instance safeguard |
 | Occupied-port modal | PASS | unrelated listener on 6379 produced `Redis Port 6379 In Use`, naming the port and quoting `bind: Address already in use`; `Open Redis Configuration` opened the real `redis-8.conf`, a save to `port 6380` recovered the start on 6380 while the unrelated listener kept 6379 |
-| Sharp, Capturer, packaged ConPTY | NOT RUN | the floating control opens the AI assistant; no compression, capture or terminal surface was reached in the bounded navigation, so nothing is claimed |
-| Credential migration under 45.7.0 | NOT RUN | no synthetic encrypted credential from the 4.21.1 candidate exists yet; the step needs a disposable 4.21.1 profile plus its `Local State` key state before an upgrade read-back can be attempted |
+| Sharp and packaged ConPTY | PASS (module) | shipped `app.asar.unpacked` sharp under Electron 45.7.0: 64×32 PNG → 16×8 JPEG, metadata decoded, source buffer unchanged; shipped `node-pty` spawned real `cmd.exe`, `PTY_OK` returned with exit code 7 propagated, `ver` returned 10.0.26100.1742 exit 0 |
+| Sharp GUI workflow, Capturer, feedback export, plugin panel, GUI terminal | NOT RUN | no surface reached in bounded navigation; the floating control opens the AI assistant |
+| Credential migration under 45.7.0 | BLOCKED | `safeStorage` is used only for plugin install secrets and plugin installation needs a trusted HTTPS endpoint; a direct round trip would not be application-path evidence |
 | Standard-user / UAC | NOT RUN | every result above is on the current administrator account; no disposable standard-user VM exists |
 
 ## 8. Owner decision table
@@ -238,3 +239,25 @@ Recommendation: do not choose a format yet. If a binary must be published before
 ## 10. What this pass did not do
 
 No push, dispatch, tag, upload, release, settings change or visibility change. No dependency change, no lockfile change, no Electron change. `integratedThrough` was not advanced. The remote still points at `9a833eea2`, and the local documentation commit stays local.
+
+## 11. Security dispositions after the targeted pass
+
+Four dispositions, each with the evidence behind it. Nothing is accepted on the owner's behalf; a row marked *open* still needs a decision.
+
+| item | state | evidence | what remains |
+| --- | --- | --- | --- |
+| App-level sanitizer (`src/render/util/NodeFn.ts` → `DOMPurify.sanitize`) | **fixed** | the shipped asar carries `node_modules/dompurify` 3.5.0 and the payload's only `DOMPurify.version` assignments are 3.5.0 | nothing |
+| monaco's vendored sanitizer (3.2.7, inlined into the monaco renderer chunk) | **open, blocked upstream** | banner `DOMPurify 3.2.7` in `dist/render/static/js/monaco-editor.*.js`; monaco 0.57.0 pins 3.4.15, 0.58.0 pins 3.4.17, neither reaches the 3.5.0 fix for `GHSA-hrxw-jjj6-2g2j`; a lockfile override cannot reach vendored code | wait for a monaco release whose vendored copy is ≥3.5.0, then re-run the editor checks; otherwise a written acceptance for shipping it |
+| MCP SDK zod | **fixed** | `resolutions["@modelcontextprotocol/sdk/zod"] = "^4.6.7"` inside the SDK's own `^3.25 || ^4.0` range; resolved copy 4.6.7; 9 suites and `tsc` unchanged; commit `117958503` | the follow-up revision needs its own CI run and a new candidate before any packaging claim |
+| `@ayonli/jsext`'s nested zod 3.25.76, `ip` 1.1.9, `private-ip` 3.0.2 | **open** | zod 3.x has no fix for `GHSA-mrhx-c7xc-m3w5` and nothing imports `@ayonli/jsext`; `ip`/`private-ip` have no fixed release and serve the opt-in FTP and DoH features | remove the unused dependency, or an upstream backport; and either prove both services are disabled by default or accept the residual in writing |
+
+## 12. Artifact promotion path (proposal only)
+
+No pipeline was implemented. The shape a future authorized change would take:
+
+1. take the reviewed revision that clears the gates above, run the community release workflow once with `mode=validate`, and record the run id and the built digests;
+2. keep that candidate plus a manifest of full hashes and provenance, exactly as this pass did for `E:/EnvHarbor-builds/qualification-4.21.2-9a833eea2`;
+3. qualify those bytes (the packaged rows in this packet), not a rebuild;
+4. at approval time, promote the same digests into the release assets and verify them before attaching, instead of rebuilding inside the publish job.
+
+Today the workflow rebuilds in the publish job, so step 4 is the one piece that needs a separately authorized workflow edit. It is described here only. No upload, tag or publication happened, and none is implied.
