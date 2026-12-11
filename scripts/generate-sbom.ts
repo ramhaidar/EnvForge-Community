@@ -154,7 +154,7 @@ These are not covered by the table above and need their own notices.
 
 | Component | How it ships | License status |
 | --- | --- | --- |
-| Electron ${'39.8.10'} runtime | bundled by electron-builder | MIT for Electron; Chromium/third-party notices ship as \`LICENSE.electron.txt\` and \`LICENSES.chromium.html\` inside the packaged output |
+| Electron ${'45.7.0'} runtime | bundled by electron-builder | MIT for Electron; Chromium/third-party notices ship as \`LICENSE.electron.txt\` and \`LICENSES.chromium.html\` inside the packaged output |
 | Go helper (\`flyenv-helper.exe\`) | built from \`src/helper-go\` in this repository | inherits the repository license, BSD-3-Clause |
 | Sharp / libvips binaries | \`asarUnpack\` node_modules | Sharp is Apache-2.0; bundled libvips is LGPL-3.0-or-later — redistribution obligations are not satisfied by a license file alone |
 | Bundled plugins (\`plugins/*\`) | installed into the app | declared per-plugin in each plugin manifest; some carry no explicit license |

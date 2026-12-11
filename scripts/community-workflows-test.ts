@@ -127,6 +127,11 @@ test('CI is read-only, secret-free, linted and installs from the locked tree', (
     /go install "github\.com\/rhysd\/actionlint\/cmd\/actionlint@v\$\{ACTIONLINT_VERSION\}"/
   )
   assert.match(text, /yarn deps:install/, 'CI must install through the repository-owned wrapper')
+  assert.match(
+    text,
+    /yarn electron:install/,
+    'Electron 42 removed the postinstall download, so CI must provision the runtime binary explicitly'
+  )
   assert.doesNotMatch(
     text,
     /(^|\n)\s*yarn install(\s|$)/,
@@ -149,7 +154,7 @@ test('the toolchain is provisioned before Yarn is used', () => {
     'corepack must be provisioned at a pinned version'
   )
   assert.match(text, /corepack prepare "yarn@\$\{YARN_VERSION\}" --activate/)
-  assert.match(doc.env.EXPECTED_ELECTRON, /^39\.8\.10$/)
+  assert.match(doc.env.EXPECTED_ELECTRON, /^45\.7\.0$/)
   assert.match(doc.env.GO_VERSION, /^1\.27\.4$/)
   assert.match(doc.env.NODE_VERSION, /^24$/)
 })
@@ -400,6 +405,15 @@ test('publication attaches exact version-specific artifacts, never a wildcard', 
 test('installation uses Yarn Classic frozen-lockfile semantics through the repository wrapper', () => {
   const { text } = load('community-release.yml')
   assert.match(text, /yarn deps:install/, 'the release must install through the repository wrapper')
+  assert.match(
+    text,
+    /yarn electron:install/,
+    'Electron 42 removed the postinstall download, so the release must provision the runtime binary explicitly'
+  )
+  assert.ok(
+    text.indexOf('yarn electron:install') > text.indexOf('yarn deps:install'),
+    'the runtime binary is provisioned from the installed package after the install'
+  )
   assert.doesNotMatch(
     text,
     /(^|\n)\s*yarn install(\s|$)/,

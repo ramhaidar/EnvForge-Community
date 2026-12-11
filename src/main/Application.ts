@@ -162,11 +162,12 @@ export default class Application extends EventEmitter {
       // where no system encryption is available.
       // Resolve only when a plugin secret needs encryption/decryption: checking
       // availability itself can prompt for Keychain access on macOS.
-      secretProtect: () =>
-        safeStorage.isEncryptionAvailable()
+      secretProtect: async () =>
+        (await safeStorage.isAsyncEncryptionAvailable())
           ? {
-              encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
-              decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64'))
+              encrypt: async (text) => (await safeStorage.encryptStringAsync(text)).toString('base64'),
+              decrypt: async (data) =>
+                (await safeStorage.decryptStringAsync(Buffer.from(data, 'base64'))).result
             }
           : undefined
     })
