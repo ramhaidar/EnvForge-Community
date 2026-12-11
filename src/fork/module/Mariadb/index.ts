@@ -40,7 +40,7 @@ import { ProcessListByExactPid, fetchLoopbackListeningPids } from '@shared/Proce
 import { StopProcessListFetch } from '@shared/StopProcessList'
 import { parse as iniParse } from 'ini'
 import { Connection, createConnection } from 'mysql2/promise'
-import { format } from 'date-fns'
+import { dumpDatabases } from '../Mysql/DatabaseDump'
 
 const require = createRequire(import.meta.url)
 const { pki, md } = require('node-forge')
@@ -1333,23 +1333,18 @@ datadir=${dataDir}`
       const config = iniParse(content)
       const port = getMariaDBPort(config)
       const password = version?.rootPassword ?? 'root'
-      const error: any = []
-
-      const time = format(new Date(), 'yyyy-MM-dd-HH-mm-ss')
-      for (const database of databases) {
-        const file = join(saveDir, `${database}-backup-${time}.sql`)
-        const cammand = `"${bin}"${mariaDBClientTLSArgs(
-          version.version
-        )} -uroot -p${password} --port=${port} --host="127.0.0.1" --default-character-set=utf8mb4 --single-transaction --skip-add-locks --no-tablespaces ${database} > "${file}"`
-        try {
-          await execPromise(cammand)
-        } catch {
-          // 错误可能回显含密码的 mysqldump argv；只返回固定错误文本。
-          error.push(I18nT('mysql.backupFail', { database, error: 'mysqldump failed' }))
-        }
-      }
-
-      resolve(error)
+      const args = [
+        `--defaults-file=${m}`,
+        ...(supportsMariaDBZeroConfigSSL(version.version) ? ['--skip-ssl-verify-server-cert'] : []),
+        '-uroot',
+        `--port=${port}`,
+        '--host=127.0.0.1',
+        '--default-character-set=utf8mb4',
+        '--single-transaction',
+        '--skip-add-locks',
+        '--no-tablespaces'
+      ]
+      resolve(await dumpDatabases(bin, args, password, databases, saveDir))
     })
   }
 }
