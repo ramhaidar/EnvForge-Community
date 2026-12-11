@@ -11,7 +11,13 @@
     "integrationMode": "merge",
     "integratedAt": "2026-12-11T06:37:47Z",
     "envharborVersion": "4.21.2",
-    "integrationCommits": ["c5b78802ad5255b98702606019f28565340a5ae5"]
+    "integrationCommits": [
+      "c5b78802ad5255b98702606019f28565340a5ae5",
+      "0e1f10c58f10bb79cf719213eb1ada03361065f7",
+      "a43b35ea4d33ab8444a0ad78640aa71534653fa0",
+      "4c967d9b165ab47f748fb50d960d5ebba90b98de",
+      "f68348a2d30b46b07308fb062eae59843abe3fd3"
+    ]
   },
   "history": [
     {
@@ -41,7 +47,13 @@
       "integratedAt": "2026-12-11T06:37:47Z",
       "recordedAt": "2026-12-11T06:57:00Z",
       "envharborVersion": "4.21.2",
-      "integrationCommits": ["c5b78802ad5255b98702606019f28565340a5ae5"],
+      "integrationCommits": [
+        "c5b78802ad5255b98702606019f28565340a5ae5",
+        "0e1f10c58f10bb79cf719213eb1ada03361065f7",
+        "a43b35ea4d33ab8444a0ad78640aa71534653fa0",
+        "4c967d9b165ab47f748fb50d960d5ebba90b98de",
+        "f68348a2d30b46b07308fb062eae59843abe3fd3"
+      ],
       "delta": {
         "commits": 22,
         "files": 121,
