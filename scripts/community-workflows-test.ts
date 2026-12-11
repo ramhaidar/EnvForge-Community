@@ -209,7 +209,11 @@ test('the source commit and tag identity are established and checked', () => {
   assert.ok(identity, 'an identity step must exist')
   assert.match(identity.run, /git rev-parse HEAD/)
   assert.match(identity.run, /refs\/tags\/\$\{tag\}\^\{commit\}/)
-  assert.match(identity.run, /does not exist\. Create and push it yourself/)
+  // Absence is recorded, not fatal: validate and dry-run run before the tag exists, and only
+  // the publication job requires the exact tag on the remote.
+  assert.match(identity.run, /tag_state="absent"/)
+  assert.match(identity.run, /tag_state="verified"/)
+  assert.match(text, /The tag \$\{tag\} does not exist on the remote\. This pipeline never creates tags/)
   assert.match(identity.run, /resolves to/)
   assert.match(text, /source_commit:/, 'the source revision must be recorded in evidence')
   assert.doesNotMatch(text, /git tag\s/, 'the pipeline must never create a tag')
@@ -222,24 +226,22 @@ test('release workflow is manual-only with a protected environment approval gate
   const inputs = triggers(doc).workflow_dispatch.inputs
   assert.equal(inputs.owner_approval, undefined, 'owner_approval input string must not substitute for environment protection')
   assert.ok(inputs.legal_clearance, 'legal_clearance input is required')
-  assert.match(text, /dry-run must not claim legal_clearance/)
+  assert.match(text, /validate and dry-run must not claim legal_clearance/)
 
   const approval = doc.jobs.approval
   assert.ok(approval, 'approval job must exist before build')
   assert.equal(approval.environment, 'release')
-  assert.match(approval.if, /needs\.guard\.outputs\.mode == 'publish'/, 'approval must gate publish')
   assert.match(approval.if, /needs\.guard\.outputs\.mode == 'promote'/, 'approval must gate promote')
-  assert.deepEqual([...doc.jobs.build.needs].sort(), ['approval', 'guard'])
+  assert.doesNotMatch(String(approval.if), /publish/, 'no same-run publication mode may exist')
+  assert.deepEqual([...doc.jobs.build.needs].sort(), ['guard'])
   assert.match(doc.jobs.build.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
 })
 
 test('a dry run exists and cannot publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
-  assert.deepEqual(modes, ['validate', 'dry-run', 'publish', 'promote'])
-  const publish = doc.jobs.publish
-  assert.match(publish.if, /needs\.guard\.outputs\.mode == 'publish'/)
-  assert.match(publish.if, /needs\.approval\.result == 'success'/)
+  assert.deepEqual(modes, ['validate', 'dry-run', 'promote'])
+  assert.equal(doc.jobs.publish, undefined, 'the same-run publish job must not exist')
   const buildScripts = doc.jobs.build.steps.map((s: any) => s.run ?? '').join('\n')
   assert.doesNotMatch(buildScripts, /gh release/, 'the build job must never publish')
 })
@@ -253,20 +255,22 @@ test('build job has no write scope, no secrets, and no signing identity', () => 
   assert.doesNotMatch(serialised, /GH_TOKEN|CSC_LINK|SIGNPATH|api-token/)
 })
 
-test('publish job is gated, proves the environment protects it, and is the only writer', () => {
+test('promote-publish is gated, proves the environment protects it, and is the only writer', () => {
   const { doc } = load('community-release.yml')
-  const publish = doc.jobs.publish
-  assert.deepEqual([...publish.needs].sort(), ['approval', 'build', 'guard'])
+  const publish = doc.jobs['promote-publish']
+  assert.deepEqual([...publish.needs].sort(), ['approval', 'guard', 'promote-verify'])
   assert.equal(publish.environment, 'release')
   assert.equal(publish.permissions?.contents, 'write')
-  // The same-run publish job and the promote-publish job are the only write-scoped jobs;
-  // every producer and verifier stays read-only.
+  // Promotion is the only write-scoped path; every producer and verifier stays read-only.
   const writers = Object.entries<any>(doc.jobs)
     .filter(([, job]) => job.permissions?.contents === 'write')
     .map(([name]) => name)
     .sort()
-  assert.deepEqual(writers, ['promote-publish', 'publish'])
-  assert.equal(doc.jobs['promote-verify'].permissions?.contents, 'read')
+  assert.deepEqual(writers, ['promote-publish'])
+  for (const name of Object.keys(doc.jobs)) {
+    if (name === 'promote-publish') continue
+    assert.equal(doc.jobs[name].permissions?.contents, 'read', `${name} must stay read-only`)
+  }
   const text = publish.steps.map((s: any) => s.run ?? '').join('\n')
   assert.match(text, /gh api "repos\/\$\{GITHUB_REPOSITORY\}\/environments\/release"/)
   assert.match(text, /required_reviewers/, 'an unprotected environment must fail the job')
@@ -277,52 +281,58 @@ test('publish job is gated, proves the environment protects it, and is the only 
   )
 })
 
-test('publication re-verifies checksums and attaches every required asset', () => {
+test('publication re-verifies the reviewed bytes and attaches exactly the planned assets', () => {
   const { doc } = load('community-release.yml')
-  const publish = doc.jobs.publish
-  const text = publish.steps.map((s: any) => s.run ?? '').join('\n')
-  assert.match(text, /sha256sum -c SHA256SUMS\.txt/, 'checksums must be re-verified')
-  for (const asset of [
-    'SHA256SUMS.txt',
-    'LICENSE',
-    'THIRD_PARTY_NOTICES.md',
-    'license-inventory.md',
-    'sbom.spdx.json',
-    'release-evidence.txt',
-    'known-issues.md',
-    'EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
-    '--notes-file artifacts/RELEASE-NOTES.md',
-    'EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe',
-    'EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe'
-  ]) {
-    assert.ok(text.includes(asset), `${asset} must be attached to the release`)
-  }
-  assert.match(text, /--verify-tag/)
+  const publish = doc.jobs['promote-publish']
+  const steps = publish.steps as any[]
+  const verifyIndex = steps.findIndex((s) => (s.run ?? '').includes('--verify-plan'))
+  const releaseIndex = steps.findIndex((s) => (s.run ?? '').includes('gh release create'))
+  assert.ok(verifyIndex >= 0, 'the writer must re-verify the promotion plan itself')
+  assert.ok(releaseIndex > verifyIndex, 'the plan and its bytes must be verified before publishing')
+  const verifyRun = String(steps[verifyIndex].run)
+  assert.match(verifyRun, /--expect-plan-digest "\$\{PLAN_DIGEST\}"/)
+  assert.match(verifyRun, /--expect-manifest-sha256 "\$\{CANDIDATE_MANIFEST_SHA256\}"/)
+  assert.match(verifyRun, /--expect-commit "\$\{SOURCE_COMMIT\}"/)
+  assert.match(verifyRun, /--upload-list-out upload-list\.txt/, 'the publishable set is recomputed')
+  const releaseRun = String(steps[releaseIndex].run)
+  assert.match(releaseRun, /candidate\/\$\{name\}/, 'the writer attaches the planned names only')
+  assert.match(releaseRun, /--verify-tag/)
+  assert.match(releaseRun, /already exists; this pipeline never overwrites or merges assets/)
+  assert.doesNotMatch(releaseRun, /--clobber/)
 })
 
-test('the uploaded artifact set includes the notices, SBOM and evidence', () => {
+test('candidate retention and evidence are separate uploads and never include a held format', () => {
   const { doc } = load('community-release.yml')
-  const upload = doc.jobs.build.steps.find(
-    (s: any) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
+  const uploads = (doc.jobs.build.steps as any[]).filter(
+    (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
   )
-  assert.ok(upload, 'the build must upload artifacts')
-  const paths = upload.with.path as string
-  for (const file of [
-    'release-community/EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe',
-    'release-community/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe',
-    'release-community/EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
-    'release-community/SHA256SUMS.txt',
-    'release-community/LICENSE',
-    'release-community/THIRD_PARTY_NOTICES.md',
-    'release-community/license-inventory.md',
-    'release-community/sbom.spdx.json',
-    'release-community/release-evidence.txt',
-    'release-community/RELEASE-NOTES.md'
-  ]) {
-    assert.ok(paths.includes(file), `${file} must be uploaded`)
-  }
-  assert.doesNotMatch(paths, /\*\.exe/, 'no executable wildcard may enter the upload')
-  assert.equal(upload.with['if-no-files-found'], 'error')
+  assert.equal(uploads.length, 2, 'the candidate and the evidence are uploaded by different steps')
+  const candidate = uploads.find((s) => s.with.name === 'envharbor-windows-unsigned')
+  const evidence = uploads.find((s) => s.with.name === 'envharbor-release-evidence')
+  assert.ok(candidate, 'the retained candidate upload must exist')
+  assert.ok(evidence, 'the text evidence upload must exist')
+  assert.match(
+    String(candidate.if),
+    /needs\.guard\.outputs\.mode == 'dry-run' && steps\.admission\.outputs\.allow_candidate_storage == 'true'/
+  )
+  assert.match(String(evidence.if), /allow_candidate_storage != 'true' && steps\.admission\.outputs\.allow_evidence == 'true'/)
+  const candidatePaths = String(candidate.with.path)
+  assert.equal(candidatePaths.trim(), 'release-stage/', 'the staged retained set is uploaded as one directory')
+  assert.equal(String(evidence.with.path).trim(), 'release-stage-evidence/', 'the evidence upload is the text stage')
+
+  // No filename list may live in YAML: the stage script derives it from the canonical policy.
+  const buildSteps = jobSteps(doc, 'build')
+  const stageStep = buildSteps.find((s) => typeof s.run === 'string' && s.run.includes('scripts/release-candidate-stage.mjs'))
+  assert.ok(stageStep && stageStep.run, 'the staging step must exist')
+  const policyStep = buildSteps.find((s) => typeof s.run === 'string' && s.run.includes('--check-stage'))
+  assert.ok(policyStep && policyStep.run, 'the staged set must be checked against the policy')
+  assert.match(String(policyStep.run), /--check-stage release-stage/)
+  assert.doesNotMatch(String(policyStep.run), /check-directory release-community/, 'the raw build tree is not the distribution set')
+  const yaml = readFileSync('.github/workflows/community-release.yml', 'utf8')
+  assert.doesNotMatch(candidatePaths, /Portable/, 'the held portable binary must never be retained')
+  assert.doesNotMatch(candidatePaths, /\.zip/, 'the blocked extractable zip must never be retained')
+  assert.doesNotMatch(String(evidence.with.path), /Portable|\.exe/, 'the evidence upload is text only')
+  assert.doesNotMatch(yaml, /candidate\/EnvHarbor-Community-Portable/, 'the held portable is never published')
 })
 
 test('no upstream identity, signing service, or feed remains in automation', () => {
@@ -386,25 +396,25 @@ test('the preflight rejects a malformed version and a missing argument', () => {
   assert.equal(missing.status, 1)
 })
 
-test('publish re-checks the remote tag against the built commit before creating the release', () => {
+test('promotion re-checks the remote tag against the candidate commit before creating the release', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'publish')
+  const steps = jobSteps(doc, 'promote-publish')
   const remote = indexOfStep(steps, 'git ls-remote')
   const publish = indexOfStep(steps, 'gh release create')
-  assert.ok(remote >= 0, 'the publish job must read the remote tag')
+  assert.ok(remote >= 0, 'the publishing job must read the remote tag')
   assert.ok(publish >= 0)
   assert.ok(remote < publish, 'the remote tag must be verified before publication')
   assert.match(steps[remote].run ?? '', /SOURCE_COMMIT/)
 })
 
-test('publication attaches exact version-specific artifacts, never a wildcard', () => {
+test('publication attaches the planned names, never a wildcard', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'publish')
+  const steps = jobSteps(doc, 'promote-publish')
   const publish = steps.find((s) => (s.run ?? '').includes('gh release create'))
   assert.ok(publish?.run)
-  assert.doesNotMatch(publish.run, /\.\/\*\.exe/, 'no wildcard executable arguments')
-  assert.match(publish.run, /EnvHarbor-Community-Setup-\$\{RELEASE_VERSION\}\.exe/)
-  assert.match(publish.run, /EnvHarbor-Community-Portable-\$\{RELEASE_VERSION\}\.exe/)
+  assert.doesNotMatch(publish.run, /\.\/\*|\*\.exe/, 'no wildcard arguments')
+  assert.match(publish.run, /candidate\/\$\{name\}/, 'the reviewed upload list decides the asset set')
+  assert.doesNotMatch(publish.run, /EnvHarbor-Community-Portable/, 'the held portable stays out')
 })
 
 test('installation uses Yarn Classic frozen-lockfile semantics through the repository wrapper', () => {
@@ -430,73 +440,67 @@ test('installation uses Yarn Classic frozen-lockfile semantics through the repos
   assert.doesNotMatch(wrapper, /--ignore-scripts/, 'dependency lifecycle scripts must keep running')
 })
 
-test('a build-only mode exists and never uploads executables', () => {
+test('a build-only mode exists and never retains or publishes binaries', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
   assert.ok(modes.includes('validate'), 'a build-and-validate mode must be selectable')
   const result = runNodeScript('scripts/release-upload-admission.mjs', [], {
     RELEASE_MODE: 'validate',
-    REPO_VISIBILITY: 'private',
-    LEGAL_CLEARANCE: 'false',
-    ENV_APPROVAL_GRANTED: 'false'
+    REPO_VISIBILITY: 'private'
   })
   assert.equal(result.status, 0)
-  assert.match(result.stdout, /allow_binaries=false/)
+  assert.match(result.stdout, /allow_candidate_storage=false/)
+  assert.match(result.stdout, /allow_evidence=false/)
 })
 
-test('binary upload admission fails closed when visibility is unknown', () => {
+test('retention admission fails closed when visibility is unknown', () => {
   const result = runNodeScript('scripts/release-upload-admission.mjs', [], {
-    RELEASE_MODE: 'publish',
-    REPO_VISIBILITY: 'unknown',
-    LEGAL_CLEARANCE: 'true',
-    ENV_APPROVAL_GRANTED: 'true'
+    RELEASE_MODE: 'dry-run',
+    REPO_VISIBILITY: 'unknown'
   })
   assert.equal(result.status, 1, 'an unknown visibility must abort the run')
   assert.match(result.stderr, /visibility/, 'the abort must name the visibility it could not read')
-  assert.doesNotMatch(result.stdout, /allow_binaries=true/, 'an unknown visibility never allows binaries')
+  assert.doesNotMatch(result.stdout, /allow_candidate_storage=true/, 'an unknown visibility never retains binaries')
 })
 
-test('public binaries need protected-environment approval and clearance; private dry-runs do not', () => {
-  const denied = runNodeScript('scripts/release-upload-admission.mjs', [], {
+test('a public repository never retains binaries; restricted storage does', () => {
+  const publicRun = runNodeScript('scripts/release-upload-admission.mjs', [], {
     RELEASE_MODE: 'dry-run',
-    REPO_VISIBILITY: 'public',
-    LEGAL_CLEARANCE: 'false',
-    ENV_APPROVAL_GRANTED: 'false'
+    REPO_VISIBILITY: 'public'
   })
-  assert.equal(denied.status, 0, 'a refusal is not a crash')
-  assert.match(denied.stdout, /allow_binaries=false/)
+  assert.equal(publicRun.status, 0, 'a refusal is not a crash')
+  assert.match(publicRun.stdout, /allow_candidate_storage=false/)
+  assert.match(publicRun.stdout, /allow_evidence=true/, 'the text evidence may still travel')
+  assert.match(publicRun.stdout, /candidate_retention_refused/, 'the refusal names the prerequisite')
+  assert.doesNotMatch(publicRun.stdout, /allow_candidate_storage=true/)
 
-  const privateOk = runNodeScript('scripts/release-upload-admission.mjs', [], {
-    RELEASE_MODE: 'dry-run',
-    REPO_VISIBILITY: 'private',
-    LEGAL_CLEARANCE: 'false',
-    ENV_APPROVAL_GRANTED: 'false'
+  for (const visibility of ['private', 'internal']) {
+    const restricted = runNodeScript('scripts/release-upload-admission.mjs', [], {
+      RELEASE_MODE: 'dry-run',
+      REPO_VISIBILITY: visibility
+    })
+    assert.equal(restricted.status, 0)
+    assert.match(restricted.stdout, /allow_candidate_storage=true/)
+    assert.match(restricted.stdout, /retained_formats=installer,source-archive,evidence/)
+    assert.doesNotMatch(restricted.stdout, /portable-exe/, 'the held portable is never retained')
+  }
+})
+
+test('retention admission refuses a publication mode and cannot be unlocked by a boolean', () => {
+  const publishMode = runNodeScript('scripts/release-upload-admission.mjs', [], {
+    RELEASE_MODE: 'publish',
+    REPO_VISIBILITY: 'public'
   })
-  assert.match(privateOk.stdout, /allow_binaries=true/)
+  assert.equal(publishMode.status, 1, 'no same-run publication mode may reach this gate')
+  assert.match(publishMode.stderr, /unknown mode/)
 
   const cleared = runNodeScript('scripts/release-upload-admission.mjs', [], {
-    RELEASE_MODE: 'publish',
+    RELEASE_MODE: 'dry-run',
     REPO_VISIBILITY: 'public',
     LEGAL_CLEARANCE: 'true',
     ENV_APPROVAL_GRANTED: 'true'
   })
-  assert.match(cleared.stdout, /allow_binaries=true/)
-
-  const unapproved = runNodeScript('scripts/release-upload-admission.mjs', [], {
-    RELEASE_MODE: 'publish',
-    REPO_VISIBILITY: 'public',
-    LEGAL_CLEARANCE: 'true',
-    ENV_APPROVAL_GRANTED: 'false'
-  })
-  assert.match(unapproved.stdout, /allow_binaries=false/)
-
-  const uncleared = runNodeScript('scripts/release-upload-admission.mjs', [], {
-    RELEASE_MODE: 'publish',
-    REPO_VISIBILITY: 'public',
-    LEGAL_CLEARANCE: 'false',
-    ENV_APPROVAL_GRANTED: 'true'
-  })
-  assert.match(uncleared.stdout, /allow_binaries=false/)
+  assert.match(cleared.stdout, /allow_candidate_storage=false/, 'a clearance claim alone never unlocks a public artifact')
 })
 
 test('every run step that expands a shell variable declares a POSIX shell', () => {
@@ -603,6 +607,7 @@ test('the acceptance totals match the matrix rows and the verdict', () => {
 })
 
 const NATIVE_SOURCE = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
+const LIBVIPS_SOURCE = 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
 
 test('the release workflow invokes the canonical full-release command, not binary-only packaging', () => {
   const { doc } = load('community-release.yml')
@@ -642,42 +647,52 @@ test('Rust capture uses the locked dependency graph and checks reviewed identity
   assert.match(capture, /sha256File\(sourceLock\) !== lockHash/)
 })
 
-test('the native corresponding-source bundle is checksummed and uploaded', () => {
+test('the native corresponding-source bundle is checksummed and staged', () => {
   const { doc } = load('community-release.yml')
-  const build = doc.jobs.build
-  const checksumStep = (build.steps as any[]).find(
-    (s) => s.name === 'Checksums over the final artifacts'
+  const buildSteps = jobSteps(doc, 'build')
+  const checksumStep = buildSteps.find(
+    (s) => s.name === 'Record the complete build checksums (internal, includes held formats)'
   )
-  assert.ok(checksumStep, 'the checksum step must exist')
+  assert.ok(checksumStep && checksumStep.run, 'the internal complete checksum step must exist')
   assert.ok(
     String(checksumStep.run).includes(NATIVE_SOURCE),
-    'the native source bundle must be covered by SHA256SUMS.txt'
+    'the native source bundle must be covered by the internal SHA256SUMS.txt'
   )
 
-  const upload = (build.steps as any[]).find(
+  const stageStep = buildSteps.find(
+    (s) => typeof s.run === 'string' && s.run.includes('scripts/release-candidate-stage.mjs')
+  )
+  assert.ok(stageStep && stageStep.run, 'the retained stage must be assembled from the policy')
+  assert.match(String(stageStep.run), /--source release-community/)
+  assert.match(String(stageStep.run), /--stage release-stage/)
+
+  const upload = buildSteps.find(
     (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/upload-artifact@')
   )
   assert.ok(upload, 'the build must upload artifacts')
-  assert.ok(
-    String(upload.with.path).includes(`release-community/${NATIVE_SOURCE}`),
-    'the native source bundle must be uploaded'
+  const uploadPath = String((upload as { with?: { path?: string } }).with?.path).trim()
+  assert.equal(
+    uploadPath,
+    'release-stage/',
+    'the upload set is the assembled stage, not a filename list in YAML'
   )
 })
 
-test('the native corresponding-source bundle is a required and attached release asset', () => {
+test('the native corresponding-source bundle is required by the policy and published', () => {
   const { doc } = load('community-release.yml')
-  const publish = doc.jobs.publish
-  const verifyStep = (publish.steps as any[]).find((s) => (s.run ?? '').includes('sha256sum -c'))
-  assert.ok(verifyStep, 'the checksum verification step must exist')
-  assert.ok(
-    String(verifyStep.run).includes(NATIVE_SOURCE),
-    'the native source bundle must be a required asset before publication'
-  )
+  const policy = readFileSync('scripts/release-format-policy.mjs', 'utf8')
+  assert.ok(policy.includes(NATIVE_SOURCE), 'the policy must require the native source bundle')
+  assert.ok(policy.includes(LIBVIPS_SOURCE), 'the policy must require the libvips source bundle')
+  const publish = doc.jobs['promote-publish']
   const releaseStep = (publish.steps as any[]).find((s) => (s.run ?? '').includes('gh release create'))
   assert.ok(releaseStep, 'the release step must exist')
   assert.ok(
-    String(releaseStep.run).includes(`artifacts/${NATIVE_SOURCE}`),
-    'the native source bundle must be attached to the release'
+    String(releaseStep.run).includes('candidate/${name}'),
+    'the native source bundle is attached through the reviewed upload list'
+  )
+  assert.ok(
+    !String(releaseStep.run).includes('RELEASE_VERSION}-Portable'),
+    'the held portable binary is never attached'
   )
 })
 

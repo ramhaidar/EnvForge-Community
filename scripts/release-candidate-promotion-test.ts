@@ -11,6 +11,7 @@ import {
   verifyCandidate,
   WORKFLOW_PATH
 } from './release-candidate-promotion.mjs'
+import { requiredAssetNames } from './release-format-policy.mjs'
 
 const COMMIT = '9a833eea2d1cb894c914e094402866fcaef697eb'
 const CHECKPOINT = 'be374583a64117bd349038aa2613ef19384aa91f'
@@ -30,7 +31,6 @@ type Fixture = {
 
 const baseFiles = (): Array<{ name: string; format: string; bytes: Buffer }> => [
   { name: `EnvHarbor-Community-Setup-${VERSION}.exe`, format: 'installer', bytes: Buffer.from('setup-bytes') },
-  { name: `EnvHarbor-Community-${VERSION}-win-unpacked.zip`, format: 'zip', bytes: Buffer.from('zip-bytes') },
   { name: 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz', format: 'source-archive', bytes: Buffer.from('libvips') },
   { name: 'EnvHarbor-Community-native-source-8.18.7.tar.gz', format: 'source-archive', bytes: Buffer.from('native') },
   { name: 'SHA256SUMS.txt', format: 'evidence', bytes: Buffer.from('sums') },
@@ -64,7 +64,6 @@ const makeManifest = () => {
     approvals: {
       formats: {
         installer: approval(),
-        zip: approval(),
         'source-archive': approval(),
         evidence: approval()
       },
@@ -132,6 +131,21 @@ test('accepts a fully approved candidate and reports the exact bytes to promote'
     assert.equal(plan.candidateManifestSha256, fixture.manifestSha256)
     assert.match(result.planDigest ?? '', /^[0-9a-f]{64}$/)
     assert.deepEqual(plan.held, [])
+    // The extractable ZIP has no release-qualified assembly path, so it is not part of the
+    // approved set and is not required to exist. Only retained, publishable formats travel.
+    for (const name of [
+      `EnvHarbor-Community-Setup-${VERSION}.exe`,
+      'EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
+      'EnvHarbor-Community-native-source-8.18.7.tar.gz'
+    ]) {
+      assert.ok(plan.publishable.includes(name), `${name} must be publishable`)
+    }
+    assert.equal(plan.publishable.some((name: string) => name.endsWith('.zip')), false)
+    assert.equal(plan.publishable.some((name: string) => name.includes('Portable')), false)
+    assert.deepEqual(
+      plan.assets.map((asset: any) => asset.name).sort(),
+      [...requiredAssetNames(VERSION)].sort()
+    )
   } finally {
     fixture.cleanup()
   }
@@ -313,6 +327,42 @@ test('holds the self-extracting portable until its replacement obligation is dem
   }
 })
 
+test('refuses the canonical extractable ZIP name while its format stays blocked', () => {
+  const fixture = makeFixture((manifest, files) => {
+    const name = `EnvHarbor-Community-${VERSION}-win64-portable.zip`
+    const bytes = Buffer.from('zip-bytes')
+    manifest.assets = [...manifest.assets, { name, format: 'zip', size: bytes.length, sha256: sha256(bytes) }]
+    manifest.approvals.formats.zip = approval()
+    files.push({ name, bytes })
+  })
+  try {
+    const result = verify(fixture)
+    assert.ok(result.reasons.includes('format_blocked:zip'))
+    assert.equal(result.plan, null)
+  } finally {
+    fixture.cleanup()
+  }
+})
+
+test('refuses an approved ZIP under a renamed asset, which is not the same format', () => {
+  const fixture = makeFixture((manifest, files) => {
+    // Renaming the old archive does not make it policy-approved: the name is unknown, so the
+    // asset is not allowlisted and the required required formats still have to be present.
+    const name = `EnvHarbor-Community-${VERSION}-win64-extractable.zip`
+    const bytes = Buffer.from('renamed-zip')
+    manifest.assets = [...manifest.assets, { name, format: 'zip', size: bytes.length, sha256: sha256(bytes) }]
+    manifest.approvals.formats.zip = approval()
+    files.push({ name, bytes })
+  })
+  try {
+    const reasons = verify(fixture).reasons
+    assert.ok(reasons.some((reason: string) => reason.startsWith('asset_format_not_allowlisted:')))
+    assert.ok(reasons.some((reason: string) => reason.startsWith('asset_name_not_in_policy:')) || reasons.some((reason: string) => reason.startsWith('asset_format_not_allowlisted:')))
+  } finally {
+    fixture.cleanup()
+  }
+})
+
 test('refuses promotion when rights are not cleared', () => {
   const fixture = makeFixture((manifest) => {
     manifest.approvals.rights = { cleared: false, reference: '' }
@@ -363,16 +413,28 @@ test('refuses promotion without an explicit owner authorization', () => {
   }
 })
 
-test('refuses a candidate without the extractable zip or the corresponding sources', () => {
+test('refuses a candidate without the required corresponding sources', () => {
   const fixture = makeFixture((manifest) => {
     manifest.assets = manifest.assets.filter(
-      (asset: any) => asset.format !== 'zip' && asset.name !== 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
+      (asset: any) => asset.name !== 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
     )
   })
   try {
     const reasons = verify(fixture).reasons
-    assert.ok(reasons.includes('extractable_zip_missing'))
     assert.ok(reasons.includes('required_asset_missing:EnvHarbor-Community-libvips-8.18.7-source.tar.gz'))
+  } finally {
+    fixture.cleanup()
+  }
+})
+
+test('refuses a candidate without the installer', () => {
+  const fixture = makeFixture((manifest) => {
+    manifest.assets = manifest.assets.filter((asset: any) => asset.format !== 'installer')
+  })
+  try {
+    const reasons = verify(fixture).reasons
+    assert.ok(reasons.includes('required_format_missing:installer'))
+    assert.ok(reasons.includes(`required_asset_missing:EnvHarbor-Community-Setup-${VERSION}.exe`))
   } finally {
     fixture.cleanup()
   }

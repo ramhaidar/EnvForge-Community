@@ -119,6 +119,10 @@ jobs:
         run: yarn test:community-workflows
       - name: Release artifact validator tests
         run: yarn test:community-release-artifacts
+      # The format policy, the stage assembler, the promotion verifier and the promotion workflow
+      # are one contract; CI fails if any of them drifts from the others.
+      - name: Release candidate tooling
+        run: yarn test:release-tooling
       - name: Windows regression sweep
         shell: bash
         run: |

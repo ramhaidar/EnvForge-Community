@@ -17,7 +17,9 @@ export type PromotionPlan = {
   source: { commit: string; version: string; platform: string; upstreamCheckpoint: string }
   candidateManifestSha256: string
   assets: PromotionAsset[]
+  publishable: string[]
   held: string[]
+  formats: string[]
   promotesSameBytes: boolean
 }
 
@@ -46,3 +48,18 @@ export declare const verifyCandidate: (input: {
   expect: PromotionExpectation
   now?: string
 }) => PromotionResult
+
+export type PlanVerification = {
+  ok: boolean
+  reasons: string[]
+  uploadList: string[]
+  planDigest: string
+}
+
+export declare const verifyPlan: (input: {
+  planBuffer: Buffer
+  expectedPlanDigest?: string
+  expectedManifestSha256?: string
+  expect: { commit: string; version: string }
+  artifactsDir: string
+}) => PlanVerification
