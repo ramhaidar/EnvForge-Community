@@ -1,11 +1,11 @@
 {
   "name": "FlyEnv",
   "version": "4.21.1",
-  "description": "EnvForge Community - free, Docker-optional development environment for Windows 11 x64",
+  "description": "Local development environment manager",
   "author": {
-    "name": "EnvForge Community contributors"
+    "name": "EnvHarbor Community contributors"
   },
-  "copyright": "Copyright (c) 2026 EnvForge Community contributors; based on FlyEnv, Copyright (c) 2023 徐鹏飞 (Pengfei Xu)",
+  "copyright": "Copyright (c) 2026 EnvHarbor Community contributors; based on FlyEnv, Copyright (c) 2023 徐鹏飞 (Pengfei Xu)",
   "engines": {
     "node": ">=18.0.0"
   },

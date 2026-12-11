@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { COMMUNITY_PRODUCT_NAME } from '../src/shared/community-data-path'
 
 const root = join(import.meta.dirname, '..')
 const read = (relPath: string) => readFileSync(join(root, relPath), 'utf8')
@@ -36,9 +37,9 @@ test('community data path differs from official FlyEnv data path', async () => {
   assert.notEqual(community, official)
   assert.equal(official, join(WINDOWS_APPDATA, mod.OFFICIAL_USER_DATA_DIR))
   assert.equal(community, join(WINDOWS_APPDATA, mod.COMMUNITY_USER_DATA_DIR))
-  assert.match(community, /EnvForge-Community$/)
+  assert.match(community, /EnvHarbor-Community$/)
   assert.doesNotMatch(community, /FlyEnv/)
-  assert.equal(mod.userDataDirectoryName(true), 'EnvForge-Community')
+  assert.equal(mod.userDataDirectoryName(true), 'EnvHarbor-Community')
 })
 
 test('community data path is stable for the same Windows app-data root', async () => {
@@ -62,18 +63,18 @@ test('community runtime data root differs from official FlyEnv-Data root', async
 
   assert.notEqual(community, official)
   assert.equal(official, join(RUNTIME_BASE, 'FlyEnv-Data'))
-  assert.equal(community, join(RUNTIME_BASE, 'EnvForge-Community-Data'))
-  assert.equal(mod.runtimeDataDirectoryName(true), 'EnvForge-Community-Data')
+  assert.equal(community, join(RUNTIME_BASE, 'EnvHarbor-Community-Data'))
+  assert.equal(mod.runtimeDataDirectoryName(true), 'EnvHarbor-Community-Data')
   assert.equal(mod.runtimeDataDirectoryName(false), 'FlyEnv-Data')
 })
 
 test('community build is detected from the community executable, not the sharing official one', async () => {
   const mod = await loadHelper()
 
-  assert.equal(mod.isCommunityBuild('C:\\Program Files\\EnvForge\\EnvForge.exe'), true)
+  assert.equal(mod.isCommunityBuild('C:\\Program Files\\EnvHarbor\\EnvHarbor.exe'), true)
   assert.equal(mod.isCommunityBuild('C:\\Program Files\\FlyEnv\\FlyEnv.exe'), false)
-  assert.equal(mod.isCommunityBuild('C:\\Program Files\\FlyEnv\\EnvForge.exe'), true)
-  assert.equal(mod.isCommunityBuild('/opt/envforge/EnvForge'), true)
+  assert.equal(mod.isCommunityBuild('C:\\Program Files\\FlyEnv\\EnvHarbor.exe'), true)
+  assert.equal(mod.isCommunityBuild('/opt/envharbor/EnvHarbor'), true)
 })
 
 test('community userData path is set before Launcher and ConfigManager read userData', () => {
@@ -82,7 +83,8 @@ test('community userData path is set before Launcher and ConfigManager read user
   assert.match(index, /community-data-path/, 'index.ts must use the shared community data path helper')
   assert.match(index, /setPath\('userData'/, 'index.ts must set the community userData path')
   assert.match(index, /setPath\('sessionData'/, 'index.ts must set the community sessionData path')
-  assert.match(index, /setName\('EnvForge Community'\)/, 'community app name must be set before loading Launcher')
+  assert.match(index, /setName\(COMMUNITY_PRODUCT_NAME\)/, 'community app name must be set before loading Launcher')
+  assert.equal(COMMUNITY_PRODUCT_NAME, 'EnvHarbor Community', 'the canonical product name must be EnvHarbor Community')
   assert.match(index, /setPath\('logs',\s*path\.join\(communityUserData, 'logs'\)\)/, 'community logs must use the community userData directory')
   assert.doesNotMatch(index, /import\s+Launcher\s+from\s+['"]\.\/Launcher['"]/, 'Launcher must not be statically imported')
   assert.match(index, /await\s+import\(['"]\.\/Launcher['"]\)/, 'Launcher must be dynamically imported after paths are configured')
@@ -131,7 +133,7 @@ test('community startup does not migrate official FlyEnv or PhpWebStudy data', (
   const communityBlock = extractBlock(index, 'if (community)')
   assert.doesNotMatch(
     communityBlock,
-    /FlyEnv-Data|EnvForge-Community-Data/,
+    /FlyEnv-Data|EnvHarbor-Community-Data/,
     'runtime data is resolved in RunPath, not in the userData branch'
   )
   assert.doesNotMatch(communityBlock, /user\.json|plugins\.json/, 'no official config migration')
@@ -153,21 +155,21 @@ test('RunPath uses the community runtime folder instead of the hardcoded FlyEnv-
 
 test('portable community edition resolves userData and runtimeRoot beside PORTABLE_EXECUTABLE_DIR', async () => {
   const mod = await loadHelper()
-  const portableDir = 'D:\\PortableApps\\EnvForge'
+  const portableDir = 'D:\\PortableApps\\EnvHarbor'
   assert.equal(
     mod.resolveEffectiveUserDataPath({
       appDataRoot: WINDOWS_APPDATA,
       community: true,
       portableExecutableDir: portableDir
     }),
-    join(portableDir, 'EnvForge-Community-Data')
+    join(portableDir, 'EnvHarbor-Community-Data')
   )
   assert.equal(
     mod.resolveEffectiveUserDataPath({
       appDataRoot: WINDOWS_APPDATA,
       community: true
     }),
-    join(WINDOWS_APPDATA, 'EnvForge-Community')
+    join(WINDOWS_APPDATA, 'EnvHarbor-Community')
   )
   assert.equal(
     mod.resolveRuntimeRoot({
@@ -176,6 +178,6 @@ test('portable community edition resolves userData and runtimeRoot beside PORTAB
       packaged: true,
       env: { PORTABLE_EXECUTABLE_DIR: portableDir }
     }),
-    join(portableDir, 'EnvForge-Community-Data')
+    join(portableDir, 'EnvHarbor-Community-Data')
   )
 })

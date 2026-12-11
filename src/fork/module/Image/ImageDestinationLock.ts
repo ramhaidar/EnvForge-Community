@@ -362,7 +362,7 @@ export async function acquireDestinationLock(
 
   const existing = parseLockPayload(existingRaw)
   if (!existing) {
-    throw new Error(`Destination lock exists and is not a valid EnvForge lock: "${lockPath}"`)
+    throw new Error(`Destination lock exists and is not a valid EnvHarbor lock: "${lockPath}"`)
   }
 
   if (existing.pid === process.pid) {

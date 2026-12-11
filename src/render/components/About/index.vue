@@ -2,17 +2,17 @@
   <el-card>
     <template #header>
       <div class="flex items-baseline gap-3">
-        <span class="text-2xl">EnvForge Community</span>
+        <span class="text-2xl">EnvHarbor Community</span>
         <span>Version {{ version }}</span>
       </div>
     </template>
     <div class="about-panel">
       <div class="app-info">
         <div class="flex justify-center">
-          <div class="app-icon" :class="{ 'app-icon--envforge': community }" @click.stop="onIconClick"></div>
+          <div class="app-icon" :class="{ 'app-icon--envharbor': community }" @click.stop="onIconClick"></div>
         </div>
         <p class="mt-5">
-          EnvForge Community — based on FlyEnv; not endorsed by upstream.
+          EnvHarbor Community — based on FlyEnv; not endorsed by upstream.
         </p>
       </div>
       <el-row style="padding: 0 20px; margin-top: 30px">

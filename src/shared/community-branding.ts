@@ -1,7 +1,7 @@
 import { isCommunityEdition } from './build-edition'
 
-export const COMMUNITY_BRAND_NAME = 'EnvForge Community'
-export const COMMUNITY_SHORT_NAME = 'EnvForge'
+export const COMMUNITY_BRAND_NAME = 'EnvHarbor Community'
+export const COMMUNITY_SHORT_NAME = 'EnvHarbor'
 
 export function communityMcpServerLabel(community = isCommunityEdition()): string {
   return community ? `${COMMUNITY_SHORT_NAME} MCP Server` : 'FlyEnv MCP Server'
@@ -12,7 +12,7 @@ export function communityMcpAsidePrefix(community = isCommunityEdition()): strin
 }
 
 export function defaultTestHostPrefix(community = isCommunityEdition()): string {
-  return community ? 'envforge' : 'flyenv'
+  return community ? 'envharbor' : 'flyenv'
 }
 
 function replaceBrandWord(

@@ -17,7 +17,7 @@ const buildLocalReport = (data: {
   version: string
 }) =>
   [
-    'EnvForge Community feedback report',
+    'EnvHarbor Community feedback report',
     `Created: ${new Date().toISOString()}`,
     `Version: ${data.version}`,
     `Platform: ${navigator.userAgent}`,

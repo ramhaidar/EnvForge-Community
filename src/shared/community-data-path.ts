@@ -8,14 +8,14 @@ import { admitsPluginRuntimeSmoke } from '../main/plugins/SmokeAdmissionPolicy'
  */
 
 export const OFFICIAL_PRODUCT_NAME = 'FlyEnv'
-export const COMMUNITY_PRODUCT_NAME = 'EnvForge Community'
-export const COMMUNITY_EXECUTABLE_NAME = 'EnvForge'
+export const COMMUNITY_PRODUCT_NAME = 'EnvHarbor Community'
+export const COMMUNITY_EXECUTABLE_NAME = 'EnvHarbor'
 
 export const OFFICIAL_USER_DATA_DIR = 'FlyEnv'
-export const COMMUNITY_USER_DATA_DIR = 'EnvForge-Community'
+export const COMMUNITY_USER_DATA_DIR = 'EnvHarbor-Community'
 
 export const OFFICIAL_RUNTIME_DATA_DIR = 'FlyEnv-Data'
-export const COMMUNITY_RUNTIME_DATA_DIR = 'EnvForge-Community-Data'
+export const COMMUNITY_RUNTIME_DATA_DIR = 'EnvHarbor-Community-Data'
 
 export const COMMUNITY_BUILD_ENV = 'FLYENV_COMMUNITY_BUILD'
 export const SMOKE_MARKER_OWNER = 'plugin-runtime-smoke'

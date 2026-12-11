@@ -101,7 +101,7 @@ class App extends Base {
       if (isCommunityEdition()) {
         reject(
           new Error(
-            'Feedback submission is disabled in EnvForge Community: nothing is sent to the upstream service.'
+            'Feedback submission is disabled in EnvHarbor Community: nothing is sent to the upstream service.'
           )
         )
         return

@@ -13,13 +13,16 @@ import {
   RETAINED_FLYENV_REFERENCES
 } from './fixtures/branding-classification'
 
-test('community branding helpers return EnvForge labels when community=true and FlyEnv when false', () => {
-  assert.equal(communityMcpServerLabel(true), 'EnvForge MCP Server')
+test('community branding helpers return EnvHarbor labels when community=true and FlyEnv when false', () => {
+  assert.equal(communityMcpServerLabel(true), 'EnvHarbor MCP Server')
   assert.equal(communityMcpServerLabel(false), 'FlyEnv MCP Server')
-  assert.equal(communityMcpAsidePrefix(true), 'EnvForge')
+  assert.equal(communityMcpAsidePrefix(true), 'EnvHarbor')
   assert.equal(communityMcpAsidePrefix(false), 'FlyEnv')
-  assert.equal(defaultTestHostPrefix(true), 'envforge')
+  assert.equal(defaultTestHostPrefix(true), 'envharbor')
   assert.equal(defaultTestHostPrefix(false), 'flyenv')
+  // A community label must never leak into the official surface.
+  assert.doesNotMatch(communityMcpServerLabel(false), /EnvHarbor/)
+  assert.doesNotMatch(communityMcpAsidePrefix(false), /EnvHarbor/)
 })
 
 test('applyCommunityBrandingToMessages rewrites targeted user-visible strings only when community=true', () => {
@@ -68,14 +71,14 @@ test('applyCommunityBrandingToMessages rewrites targeted user-visible strings on
   assert.equal(official.menu.app, 'FlyEnv')
 
   const community = applyCommunityBrandingToMessages(sample, true)
-  assert.equal(community.aside.appExit, 'Stop all running services and exit EnvForge Community')
-  assert.equal(community.setup.pluginsDescription, 'Install optional EnvForge Community modules and keep the core app focused.')
-  assert.equal(community.setup.pluginsThirdPartyWarning, 'Third-party plugins are not reviewed by EnvForge Community and can execute native code.')
-  assert.equal(community.setup.moduleOnboarding.description, 'EnvForge Community will show only the related modules. You can change this later in Settings → Modules.')
-  assert.equal(community.mcp.addToClientTip, "Register this EnvForge MCP Server into the selected AI CLI's MCP list.")
-  assert.equal(community.menu.app, 'EnvForge Community')
-  assert.equal(community.menu.quit, 'Quit EnvForge Community')
-  assert.equal(community.feedback.about.thanks.includes('EnvForge Community'), true)
+  assert.equal(community.aside.appExit, 'Stop all running services and exit EnvHarbor Community')
+  assert.equal(community.setup.pluginsDescription, 'Install optional EnvHarbor Community modules and keep the core app focused.')
+  assert.equal(community.setup.pluginsThirdPartyWarning, 'Third-party plugins are not reviewed by EnvHarbor Community and can execute native code.')
+  assert.equal(community.setup.moduleOnboarding.description, 'EnvHarbor Community will show only the related modules. You can change this later in Settings → Modules.')
+  assert.equal(community.mcp.addToClientTip, "Register this EnvHarbor MCP Server into the selected AI CLI's MCP list.")
+  assert.equal(community.menu.app, 'EnvHarbor Community')
+  assert.equal(community.menu.quit, 'Quit EnvHarbor Community')
+  assert.equal(community.feedback.about.thanks.includes('EnvHarbor Community'), true)
 })
 
 test('source components use community branding helpers instead of hardcoded FlyEnv strings', () => {
@@ -117,8 +120,8 @@ test('all real English MCP strings and nested toolDescriptions are branded only 
     )
     assert.match(
       community.mcp[key],
-      /EnvForge/,
-      `mcp.${key} should contain EnvForge branding in community mode`
+      /EnvHarbor/,
+      `mcp.${key} should contain EnvHarbor branding in community mode`
     )
   }
 
@@ -132,8 +135,8 @@ test('all real English MCP strings and nested toolDescriptions are branded only 
     )
     assert.match(
       description,
-      /EnvForge/,
-      `mcp.toolDescriptions.${toolKey} should contain EnvForge branding in community mode`
+      /EnvHarbor/,
+      `mcp.toolDescriptions.${toolKey} should contain EnvHarbor branding in community mode`
     )
   }
 })
@@ -160,28 +163,28 @@ test('audited English locale files preserve technical identifiers and upstream a
   const community = applyCommunityBrandingToMessages(structuredClone(payload), true)
 
   // Classification A: community product identity is branded
-  assert.match(community.base.helperBinaryMissing, /reinstall EnvForge Community/)
-  assert.match(community.base.dataDirectoryRecoveryFailed, /EnvForge Community could not restore/)
-  assert.match(community.base.versionDeleteManual, /managed by EnvForge Community/)
-  assert.equal(community.cron.flyenvTask, 'EnvForge Task')
-  assert.match(community.mysql.savePasswordTips, /stored in EnvForge Community/)
-  assert.match(community.podman.podmanErrorTips, /EnvForge Community cannot invoke it/)
-  assert.match(community.service.linuxFtpUnmanagedRoot, /EnvForge Community's managed service/)
-  assert.equal(community.service.setByApp, 'Environment variables set by EnvForge Community')
-  assert.equal(community.service.setByNoApp, 'Environment variables not set by EnvForge Community')
-  assert.match(community.setup.linuxHelperScope, /EnvForge Community's PID directory/)
-  assert.match(community.setup.windowsElevationMethodTips, /EnvForge Community runs them directly/)
-  assert.match(community.setup.windowsPrivilege.unselected, /EnvForge Community will ask/)
+  assert.match(community.base.helperBinaryMissing, /reinstall EnvHarbor Community/)
+  assert.match(community.base.dataDirectoryRecoveryFailed, /EnvHarbor Community could not restore/)
+  assert.match(community.base.versionDeleteManual, /managed by EnvHarbor Community/)
+  assert.equal(community.cron.flyenvTask, 'EnvHarbor Task')
+  assert.match(community.mysql.savePasswordTips, /stored in EnvHarbor Community/)
+  assert.match(community.podman.podmanErrorTips, /EnvHarbor Community cannot invoke it/)
+  assert.match(community.service.linuxFtpUnmanagedRoot, /EnvHarbor Community's managed service/)
+  assert.equal(community.service.setByApp, 'Environment variables set by EnvHarbor Community')
+  assert.equal(community.service.setByNoApp, 'Environment variables not set by EnvHarbor Community')
+  assert.match(community.setup.linuxHelperScope, /EnvHarbor Community's PID directory/)
+  assert.match(community.setup.windowsElevationMethodTips, /EnvHarbor Community runs them directly/)
+  assert.match(community.setup.windowsPrivilege.unselected, /EnvHarbor Community will ask/)
   assert.equal(
     community.setup.windowsPrivilege.operations.ensureFlyEnvDataDirectory,
-    'Restore EnvForge Community data directory permissions'
+    'Restore EnvHarbor Community data directory permissions'
   )
   assert.equal(
     community.setup.windowsPrivilege.operations.setAutoStartWin,
-    'Update EnvForge Community startup'
+    'Update EnvHarbor Community startup'
   )
-  assert.match(community.versionmanager.brewErrorTips, /EnvForge Community cannot call them/)
-  assert.match(community.versionmanager.brewUpgradeImpact, /outside EnvForge Community/)
+  assert.match(community.versionmanager.brewErrorTips, /EnvHarbor Community cannot call them/)
+  assert.match(community.versionmanager.brewUpgradeImpact, /outside EnvHarbor Community/)
 
   // Classification B & C: upstream URLs, helper binary names, and internal keys remain unchanged
   assert.match(community.appLog.processListFail, /FlyEnv Helper/)
@@ -198,7 +201,7 @@ test('audited English locale files preserve technical identifiers and upstream a
 
   // About attribution & license metadata remain intact
   const aboutVue = readFileSync(resolve('src/render/components/About/index.vue'), 'utf8')
-  assert.match(aboutVue, /EnvForge Community — based on FlyEnv; not endorsed by upstream\./)
+  assert.match(aboutVue, /EnvHarbor Community — based on FlyEnv; not endorsed by upstream\./)
   const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
   assert.equal(pkg.license, 'MIT')
 })
@@ -238,13 +241,13 @@ test('flutter locale strings are community-branded while official messages stay 
   const community = applyCommunityBrandingToMessages({ flutter: structuredClone(flutterEn) }, true)
   assert.equal(
     community.flutter.androidSdkInstallHint,
-    'EnvForge Community does not install the Android SDK automatically. Install the SDK using Android Studio or the official Android command-line tools.'
+    'EnvHarbor Community does not install the Android SDK automatically. Install the SDK using Android Studio or the official Android command-line tools.'
   )
   assert.equal(
     community.flutter.androidSdkAfterInstall,
-    'After installing the SDK, return to EnvForge Community, click Refresh, then use Auto-fix to configure the environment.'
+    'After installing the SDK, return to EnvHarbor Community, click Refresh, then use Auto-fix to configure the environment.'
   )
-  assert.equal(community.flutter.sourceFlyenv, 'EnvForge Community managed SDK')
+  assert.equal(community.flutter.sourceFlyenv, 'EnvHarbor Community managed SDK')
   for (const key of ['androidSdkInstallHint', 'androidSdkAfterInstall', 'sourceFlyenv']) {
     assert.doesNotMatch(
       community.flutter[key],
@@ -263,15 +266,15 @@ test('windows startup permission operations are community-branded while official
   const community = applyCommunityBrandingToMessages({ setup: structuredClone(setupEn) }, true)
   assert.equal(
     community.setup.windowsPrivilege.operations.autoStartEnable,
-    'Enable EnvForge Community startup'
+    'Enable EnvHarbor Community startup'
   )
   assert.equal(
     community.setup.windowsPrivilege.operations.autoStartDisable,
-    'Disable EnvForge Community startup'
+    'Disable EnvHarbor Community startup'
   )
   assert.equal(
     community.setup.windowsPrivilege.operations.setAutoStartWin,
-    'Update EnvForge Community startup'
+    'Update EnvHarbor Community startup'
   )
   assert.ok('autoStartEnable' in community.setup.windowsPrivilege.operations)
   assert.ok('autoStartDisable' in community.setup.windowsPrivilege.operations)
@@ -347,7 +350,7 @@ test('MCP branding stays intact across the whole English MCP namespace', () => {
     false,
     'community MCP messages should not expose FlyEnv branding'
   )
-  assert.match(community.mcp.description, /EnvForge Community/)
-  assert.match(community.mcp.addToClientTip, /EnvForge MCP Server/)
-  assert.match(community.mcp.toolDescriptions.list_services, /EnvForge/)
+  assert.match(community.mcp.description, /EnvHarbor Community/)
+  assert.match(community.mcp.addToClientTip, /EnvHarbor MCP Server/)
+  assert.match(community.mcp.toolDescriptions.list_services, /EnvHarbor/)
 })

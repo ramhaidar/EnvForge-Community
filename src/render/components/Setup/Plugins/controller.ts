@@ -186,7 +186,7 @@ class PluginMarketControllerState {
     if (!isPluginApiSupported(item.apiVersion))
       throw new Error(
         isCommunityEdition()
-          ? 'Update EnvForge Community to install this plugin'
+          ? 'Update EnvHarbor Community to install this plugin'
           : 'Update FlyEnv to install this plugin'
       )
     if (!acknowledged && requiresCommunityPluginAcknowledgement(item, this.acknowledgedSources)) {

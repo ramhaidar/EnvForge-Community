@@ -38,5 +38,5 @@ export const RETAINED_FLYENV_REFERENCES: Record<string, RetainedClassification> 
 
 export const BRANDED_WITHIN_TECHNICAL_MESSAGE: Record<string, string> = {
   'base.helperBinaryMissing':
-    'FlyEnv Helper is missing. Please reinstall EnvForge Community or repair the Helper.'
+    'FlyEnv Helper is missing. Please reinstall EnvHarbor Community or repair the Helper.'
 }

@@ -3,7 +3,12 @@ import path from 'path'
 import { existsSync } from 'node:fs'
 import is from 'electron-is'
 import { isLinux } from '@shared/utils'
-import { isCommunityBuild, resolveEffectiveUserDataPath, validateSmokeFixtureLayout } from '@shared/community-data-path'
+import {
+  COMMUNITY_PRODUCT_NAME,
+  isCommunityBuild,
+  resolveEffectiveUserDataPath,
+  validateSmokeFixtureLayout
+} from '@shared/community-data-path'
 import { admitsPluginRuntimeSmoke } from './plugins/SmokeAdmissionPolicy'
 import { getElectronResourcePath } from './utils/AppRuntimePath'
 
@@ -30,7 +35,7 @@ if (smokeAdmitted) {
       community: true,
       portableExecutableDir: portableDir
     })
-    app.setName('EnvForge Community')
+    app.setName(COMMUNITY_PRODUCT_NAME)
     app.setPath('userData', communityUserData)
     app.setPath('sessionData', communityUserData)
     app.setPath('logs', path.join(communityUserData, 'logs'))

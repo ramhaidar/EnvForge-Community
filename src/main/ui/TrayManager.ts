@@ -53,7 +53,7 @@ export default class TrayManager extends EventEmitter {
     // '32x32.png' never existed, so the tray image was empty. Community builds use
     // their own mark, official builds keep the upstream one.
     const trayIconDir = isCommunityBuild(app.getPath('exe'), process.env, app.isPackaged)
-      ? join(global.__static, 'envforge')
+      ? join(global.__static, 'envharbor')
       : global.__static
     this.normalIcon = nativeImage.createFromPath(join(trayIconDir, '32x32@1x.png'))
     this.activeIcon = nativeImage.createFromPath(join(trayIconDir, '32x32_active@1x.png'))
