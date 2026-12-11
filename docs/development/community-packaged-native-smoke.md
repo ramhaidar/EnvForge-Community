@@ -33,7 +33,7 @@
 | Sharp fixture compression and output validity | NOT RUN | No Sharp UI/Fork-path smoke was run. |
 | Redis module init/start/readiness/loopback/stop/logs | NOT RUN | No module-level Redis check was run. Docker is unavailable; installed native binary is `D:\laragonzo\bin\redis\redis-x64-7.4.0\redis-server.exe`. |
 
-Existing `scripts/community-redis-smoke.md` reports a direct Redis executable test using `Stop-Process`; it does not establish graceful module-level lifecycle, so it is not counted as passing the required integration check.
+Existing `docs/development/community-redis-smoke.md` reports a direct Redis executable test using `Stop-Process`; it does not establish graceful module-level lifecycle, so it is not counted as passing the required integration check.
 
 ## Current Task 4/5 run (2026-12-06)
 

@@ -13,7 +13,7 @@ Packaged-app launch attempt (no test overrides) ended with process exit 1 after 
 
 ## Current Task 8 module integration status (2026-12-06)
 
-Required packaged app Redis module checks (`initConfig`, module start/readiness/loopback, normal module stop and clean process/log verification) were **NOT RUN** in this run. Docker is unavailable. The direct-binary `Stop-Process` smoke below remains process-level evidence only and is not a pass for module lifecycle integration. The packaged native/module integration remains blocked by the local Electron installation failure recorded in `scripts/community-packaged-native-smoke.md`.
+Required packaged app Redis module checks (`initConfig`, module start/readiness/loopback, normal module stop and clean process/log verification) were **NOT RUN** in this run. Docker is unavailable. The direct-binary `Stop-Process` smoke below remains process-level evidence only and is not a pass for module lifecycle integration. The packaged native/module integration remains blocked by the local Electron installation failure recorded in `docs/development/community-packaged-native-smoke.md`.
 
 - Date: 2026-12-06.
 - Docker: `Get-Command docker -ErrorAction SilentlyContinue` returned no command; Docker CLI unavailable in this PowerShell session.

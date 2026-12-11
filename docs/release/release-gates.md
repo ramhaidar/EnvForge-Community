@@ -8,10 +8,10 @@
 
 Runtime finalization evidence (2026-12-07):
 - `corepack yarn plugin:runtime-smoke`: exit 0 (28.58s), all 23 checkpoints passed (19 generic v1 + 4 API 2 dedicated exclusive runtime checkpoints) with atomic JSON `storagePaths` verified in both `install` and `verify` phases.
-- `corepack yarn build:win:community`: exit 0 (105.87s, NSIS + portable x64); artifact hashes recomputed via `Get-FileHash` in `scripts/community-build-smoke.md`.
+- `corepack yarn build:win:community`: exit 0 (105.87s, NSIS + portable x64); artifact hashes recomputed via `Get-FileHash` in `docs/development/community-build-smoke.md`.
 - Packaged & portable `EnvForge Community` startup (`W1`), `node-pty` (`W2`), Sharp (`W3`), and Redis UI Start/Stop + ownership isolation (`W4`, `W8`): PASS. Concurrent official/community (`W5` concurrent) remains NOT RUN pending official binary availability. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
 
-Historical Task 4/5 evidence (2026-12-06): Windows community build and Go helper generation passed; artifact hashes and sizes are recorded in `scripts/community-build-smoke.md`. Local Electron is installed as v39.8.10. Lifecycle suite passes 6/6, but `yarn plugin:runtime-smoke` exits 1 before complete checkpoint validation because storage-path output was not observed. The packaged executable launch attempt exited 1, so packaged node-pty, Sharp UI/Fork, Redis-module lifecycle, and official/community concurrency remain unverified. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
+Historical Task 4/5 evidence (2026-12-06): Windows community build and Go helper generation passed; artifact hashes and sizes are recorded in `docs/development/community-build-smoke.md`. Local Electron is installed as v39.8.10. Lifecycle suite passes 6/6, but `yarn plugin:runtime-smoke` exits 1 before complete checkpoint validation because storage-path output was not observed. The packaged executable launch attempt exited 1, so packaged node-pty, Sharp UI/Fork, Redis-module lifecycle, and official/community concurrency remain unverified. Legal and redistribution gates remain explicitly blocked pending owner/legal review; no licensing fields or notices were changed.
 
 ## Technical gates
 
@@ -29,7 +29,7 @@ Historical Task 4/5 evidence (2026-12-06): Windows community build and Go helper
 - [ ] P2-06 packaged node-pty, Sharp, and Redis module tests pass.
 - [ ] P2-07 About screen identifies community fork accurately.
 - [ ] Official and community apps run concurrently with distinct userData/runtime/plugin paths.
-- [x] Windows 11 x64 clean build succeeds (community unsigned build; see `scripts/community-build-smoke.md`).
+- [x] Windows 11 x64 clean build succeeds (community unsigned build; see `docs/development/community-build-smoke.md`).
 
 ## Legal and distribution gates
 

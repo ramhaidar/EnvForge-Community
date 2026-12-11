@@ -88,7 +88,7 @@
 ## Task 8 build-runner smoke (2026-12-06)
 
 - Updated `package.json` scripts: `build-dev-runner` invokes `esbuild`; `clean:dev` and `clean` invoke `rimraf`, avoiding broken `npx` resolution on this host.
-- `yarn plugin:runtime-smoke`: overall exit 1 after 90 seconds. Checkpoints: `build-dev-runner` passed and emitted `electron/dev-runner.mjs` (291.0kb); Electron runtime launch failed because the local `node_modules/electron` install reports `Electron failed to install correctly`; the smoke harness timed out waiting for its result file. No plugin lifecycle checkpoints were reached. See `scripts/community-packaged-native-smoke.md`.
+- `yarn plugin:runtime-smoke`: overall exit 1 after 90 seconds. Checkpoints: `build-dev-runner` passed and emitted `electron/dev-runner.mjs` (291.0kb); Electron runtime launch failed because the local `node_modules/electron` install reports `Electron failed to install correctly`; the smoke harness timed out waiting for its result file. No plugin lifecycle checkpoints were reached. See `docs/development/community-packaged-native-smoke.md`.
 - Packaged native and Redis module tests were not run; do not count these as verified technical gates.
 
 ## Build identity
