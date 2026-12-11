@@ -69,6 +69,17 @@ Follow the schema in `docs/development/upstream-sync.md`. The canonical JSON rec
 - Run the offline structural validator and full-history Git provenance check on the final candidate. If the checker requires the updated record to verify the target, distinguish provisional fixture/structural validation from final committed provenance. Do not report a shallow checkout as ancestry verified. If final verification fails, do not hand off the checkpoint as complete; keep the incomplete attempt local and restore or correct the pending metadata through a traceable, non-destructive change.
 - Include the exact upstream commit and the separate EnvHarbor source commit in existing release evidence and changelog. Never invent a hash or duplicate the record in a mutable second manifest. If local commits were not authorized, report the proposed changes as pending and request that authority only when necessary.
 
+## 5a. Close a deferral with evidence, not with a tag
+
+A deferred dependency entry is closed only by the resolved graph. Set `disposition: "resolved"` on the exception and add a `resolution` block: `resolvedAt`, `audit` (the exact command and date the advisories were re-checked with), `rangeChanges`, `after` (one entry per closed package with the version the lockfile now resolves and the advisory count left on it) and `residual` (everything that stays open, with the reason). Keep the original `reason`, `followUp` and `inventory`: they are the history of the deferral. Do not delete the entry and do not advance `integratedThrough` for fork-local work.
+
+The validator enforces the shape: a resolved entry with no `resolution` fails, and so does one whose `after` package still reports advisories. Extend the committed-record test so it re-reads `yarn.lock` and `package.json` and compares them with the record; a resolution that is only prose drifts.
+
+Two traps worth knowing before promising a fix:
+
+- `package.json` `resolutions` may be silently ignored. Verify the override in a throwaway directory first: add the dependency at the vulnerable range, add the resolution, install, and read the lockfile. In this repository's Yarn Classic a forced downgrade and an exact-match override both resolved to the newest version inside the requesting range, so the only real levers are declared ranges and consumer upgrades.
+- A caret range that already admits the patched version does not need a range change; it needs a lockfile re-resolution. Say which of the two it is, otherwise the changelog claims a change that never happened.
+
 ## 6. Prepare GitHub Actions, if requested
 
 Use the existing gated community workflows and actual current input contracts. No automatic release on upstream update, no replacement with upstream publishing workflows, no disabled gates or unpinned actions. Use least privilege and keep validators network-free. Where provenance is mandatory, arrange sufficient Git history for the check. A validate-only run must not upload distributable binaries or evidence artifacts when the repository's gate prohibits uploads.
