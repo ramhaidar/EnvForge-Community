@@ -71,6 +71,19 @@ test('accepts the approved root set and canonical records', async () => {
   }
 })
 
+test('accepts the git metadata file a linked worktree uses', async () => {
+  const root = await fixture(['package.json', 'AGENTS.md'])
+  try {
+    await rm(join(root, '.git'), { recursive: true, force: true })
+    await writeFile(join(root, '.git'), 'gitdir: /elsewhere/.git/worktrees/linked\n')
+    const result = parse(root)
+    assert.deepEqual(result.errors, [])
+    assert.equal(result.code, 0)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('fails on an unknown root file and names it', async () => {
   const root = await fixture(['package.json', 'NOTES.md'])
   try {
