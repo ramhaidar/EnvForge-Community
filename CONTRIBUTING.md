@@ -2,15 +2,15 @@
 
 ## Scope of this fork
 
-EnvForge Community is a Windows 11 x64 fork. Pull requests that add macOS or Linux
-distribution under the EnvForge identity are out of scope; the upstream project still
+EnvHarbor Community is a Windows 11 x64 fork. Pull requests that add macOS or Linux
+distribution under the EnvHarbor identity are out of scope; the upstream project still
 supports those platforms. Docker must stay optional: no feature may require it.
 
 ## Ground rules
 
 1. **Do not weaken a security test to make a build green.** If a test fails, fix the
    code or explain why the test encoded a wrong expectation, in the pull request.
-2. **Do not perform a global `FlyEnv` → `EnvForge` replacement.** Branding is applied
+2. **Do not perform a global `FlyEnv` → `EnvHarbor` replacement.** Branding is applied
    through `src/shared/community-branding.ts` and the classification map in
    `scripts/fixtures/branding-classification.ts`. Upstream attribution, official
    licensing text, helper binary names, certificate names, and internal identifiers
@@ -52,4 +52,4 @@ acceptable results; a false `PASS` is not.
 
 Include the artifact name and version, whether you installed or ran the portable exe,
 the affected module, the exact steps, and the log excerpt from
-`EnvForge-Community-Data/logs/`. Redact paths that contain your user name.
+`EnvHarbor-Community-Data/logs/`. Redact paths that contain your user name.

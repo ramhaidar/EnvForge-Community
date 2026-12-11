@@ -1,13 +1,13 @@
 # Portable Build
 
-`EnvForge-Community-Portable-<version>.exe` is a single executable. Everything it
+`EnvHarbor-Community-Portable-<version>.exe` is a single executable. Everything it
 creates stays in a folder beside the executable.
 
 ## How it behaves
 
 | Property | Behaviour |
 | --- | --- |
-| Data root | `EnvForge-Community-Data\` beside the portable exe (`PORTABLE_EXECUTABLE_DIR`) |
+| Data root | `EnvHarbor-Community-Data\` beside the portable exe (`PORTABLE_EXECUTABLE_DIR`) |
 | Writes to `%APPDATA%` | none for application data; the Electron userData directory also moves beside the exe |
 | Installation required | none |
 | Elevation at startup | none |
@@ -15,7 +15,7 @@ creates stays in a folder beside the executable.
 
 Verified in this review: two copies ran concurrently from `D:\tmp\...\A` and
 `D:\tmp\...\B dengan spasi\Copy – Uji` (spaces and a non-ASCII dash in the path).
-Each created its own `EnvForge-Community-Data` and neither read the other's data
+Each created its own `EnvHarbor-Community-Data` and neither read the other's data
 (`docs/release/portable-relocation.md`).
 
 ## Moving it
@@ -54,7 +54,7 @@ hosts entry is written as a separate managed block that leaves other entries alo
 ## Verifying a download
 
 ```powershell
-Get-FileHash .\EnvForge-Community-Portable-4.21.1.exe -Algorithm SHA256
+Get-FileHash .\EnvHarbor-Community-Portable-4.21.1.exe -Algorithm SHA256
 ```
 
 The portable exe is unsigned, like the installer. A matching checksum tells you the

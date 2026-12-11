@@ -4,14 +4,14 @@
 
 | File | What it is |
 | --- | --- |
-| `EnvForge-Community-Setup-<version>.exe` | NSIS installer (choose the install directory) |
-| `EnvForge-Community-Portable-<version>.exe` | single-file portable executable |
+| `EnvHarbor-Community-Setup-<version>.exe` | NSIS installer (choose the install directory) |
+| `EnvHarbor-Community-Portable-<version>.exe` | single-file portable executable |
 | `SHA256SUMS.txt` | checksums published with each release |
 
 Verify a download before running it:
 
 ```powershell
-Get-FileHash .\EnvForge-Community-Setup-4.21.1.exe -Algorithm SHA256
+Get-FileHash .\EnvHarbor-Community-Setup-4.21.1.exe -Algorithm SHA256
 ```
 
 Compare against the published value. A checksum proves the file is the one that was
@@ -27,7 +27,7 @@ or UAC.
 1. Run the installer.
 2. Pick the install directory. A per-user location under `%LOCALAPPDATA%` needs no
    elevation; a shared location prompts for it.
-3. Launch EnvForge Community from the Start menu.
+3. Launch EnvHarbor Community from the Start menu.
 4. The first window asks which technology stacks you want. This only decides which
    modules are shown; it installs nothing and can be changed later in
    Settings → Modules.
@@ -39,8 +39,8 @@ that is a defect — report it.
 
 | Installation type | Data root |
 | --- | --- |
-| Installed | `%APPDATA%\EnvForge-Community` |
-| Portable | `EnvForge-Community-Data\` beside the executable |
+| Installed | `%APPDATA%\EnvHarbor-Community` |
+| Portable | `EnvHarbor-Community-Data\` beside the executable |
 
 The data root holds settings, logs, downloaded runtimes, site definitions, and
 service data. Back it up by copying it while the app is closed.
@@ -61,7 +61,7 @@ elevation when you trigger them; nothing elevates in the background.
 
 ## Uninstalling
 
-Use Windows Settings → Apps → EnvForge Community. The uninstaller removes the
+Use Windows Settings → Apps → EnvHarbor Community. The uninstaller removes the
 program files. Your data root is left in place; delete it yourself if you want a
 clean slate. Running services are stopped first.
 

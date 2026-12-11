@@ -1,7 +1,7 @@
-# EnvForge Community
+# EnvHarbor Community
 
 A free, independent, Docker-optional development environment for Windows 11 x64.
-EnvForge Community is a fork of FlyEnv built for people who want the same local-stack
+EnvHarbor Community is a fork of FlyEnv built for people who want the same local-stack
 tooling without an activation code. It is not affiliated with, endorsed by, or
 sponsored by the FlyEnv project.
 
@@ -11,7 +11,7 @@ sponsored by the FlyEnv project.
 
 ## What it does
 
-EnvForge Community installs and runs local development services and versions
+EnvHarbor Community installs and runs local development services and versions
 alongside each other, with a desktop UI:
 
 - Web servers: Nginx, Apache, Caddy, FrankenPHP
@@ -25,12 +25,12 @@ Docker is optional. Nothing in the app requires it.
 
 ## What is different from upstream
 
-| Area | EnvForge Community | Official FlyEnv |
+| Area | EnvHarbor Community | Official FlyEnv |
 | --- | --- | --- |
 | Activation | No activation code, no trial, no count limits for local features | Licence required for parts of the paid surface |
 | Plugin sources | Community registries install without a FlyEnv licence | Official catalogue authorisation |
 | Update feed | None. The app never checks for updates | Upstream release feed |
-| Branding | Original EnvForge identity | FlyEnv identity |
+| Branding | Original EnvHarbor identity | FlyEnv identity |
 
 Local features are always enabled: `src/shared/community-edition-policy.ts` returns
 `true` for every community feature and ignores licence state by design.
@@ -39,9 +39,9 @@ Local features are always enabled: `src/shared/community-edition-policy.ts` retu
 
 Two Windows x64 artifacts are produced from this repository:
 
-- `EnvForge-Community-Setup-<version>.exe` — NSIS installer
-- `EnvForge-Community-Portable-<version>.exe` — portable executable; all data stays
-  beside the executable in `EnvForge-Community-Data/`
+- `EnvHarbor-Community-Setup-<version>.exe` — NSIS installer
+- `EnvHarbor-Community-Portable-<version>.exe` — portable executable; all data stays
+  beside the executable in `EnvHarbor-Community-Data/`
 
 See [docs/guide/installation.md](docs/guide/installation.md) and
 [docs/guide/portable.md](docs/guide/portable.md).
@@ -95,7 +95,7 @@ and actual clean-runner execution must be verified in qualification.
 ```bash
 yarn test:community        # edition policy, branding, isolation, data paths
 yarn test:plugin-policy    # plugin provenance, redirects, archive admission
-yarn test:envforge-icons   # regenerate the icon ladder from the vectors
+yarn test:envharbor-icons # regenerate the icon ladder from the vectors (`test:envforge-icons` still works)
 ```
 
 `docs/release/release-acceptance-matrix.md` is the authoritative record of what is
@@ -109,4 +109,4 @@ while `LICENSE` is BSD 3-Clause. That is an open owner decision, recorded in
 [docs/release/license-inventory.md](docs/release/license-inventory.md). Third-party
 components and their notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-"EnvForge" is an unregistered project name. No trademark clearance is claimed.
+"EnvHarbor" is a provisional project name. No trademark clearance is claimed.

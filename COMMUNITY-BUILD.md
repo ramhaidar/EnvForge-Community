@@ -1,6 +1,6 @@
-# EnvForge Community
+# EnvHarbor Community
 
-EnvForge Community is an independent community fork. It is not endorsed by, affiliated with, or an official product of FlyEnv or its author, Pengfei Xu. “EnvForge Community” is a provisional working name only; trademark and naming review remains pending. Do not infer endorsement or official support from compatibility or shared upstream code.
+EnvHarbor Community is an independent community fork. It is not endorsed by, affiliated with, or an official product of FlyEnv or its author, Pengfei Xu. “EnvHarbor Community” is a provisional working name only; trademark and naming review remains pending. Do not infer endorsement or official support from compatibility or shared upstream code.
 
 ## License and notices
 
@@ -8,7 +8,7 @@ The upstream repository contains the original copyright and BSD 3-Clause license
 
 ## Separate data
 
-The community app is intended to store its user data under `%APPDATA%\EnvForge-Community`, separate from FlyEnv's user data. Managed runtime data is intended for `EnvForge-Community-Data`, separate from official runtime data. Do not copy official settings, secrets, plugin state, or runtime directories into this build automatically. Confirm the effective paths in a packaged build before relying on isolation.
+The community app is intended to store its user data under `%APPDATA%\EnvHarbor-Community`, separate from FlyEnv's user data. Managed runtime data is intended for `EnvHarbor-Community-Data`, separate from official runtime data. Do not copy official settings, secrets, plugin state, or runtime directories into this build automatically. Confirm the effective paths in a packaged build before relying on isolation.
 
 ## Privacy and services
 
@@ -22,6 +22,6 @@ The application packages its application code and dependencies, plugin source/as
 
 ## Dependency installation
 
-Run `corepack yarn deps:install` instead of a bare `yarn install`. The wrapper runs the same Yarn Classic `--frozen-lockfile` install, keeps every dependency lifecycle script enabled, and adds the `WindowsApp.lib` linker contribution for the install child process only; `@xpf0000/node-window-manager` compiles C++/WinRT code that otherwise fails with LNK2001 on a clean Windows machine. It reuses an initialized Visual Studio developer environment, otherwise initializes the x64 environment from the registered Build Tools installation, and accepts `ENVFORGE_VS_INSTALL_DIR` and `ENVFORGE_WINDOWS_APP_LIB` when detection needs help. It never edits `yarn.lock`, `node_modules`, the package-manager cache or the user environment, and it never publishes or uploads anything.
+Run `corepack yarn deps:install` instead of a bare `yarn install`. The wrapper runs the same Yarn Classic `--frozen-lockfile` install, keeps every dependency lifecycle script enabled, and adds the `WindowsApp.lib` linker contribution for the install child process only; `@xpf0000/node-window-manager` compiles C++/WinRT code that otherwise fails with LNK2001 on a clean Windows machine. It reuses an initialized Visual Studio developer environment, otherwise initializes the x64 environment from the registered Build Tools installation, and accepts `ENVHARBOR_VS_INSTALL_DIR` and `ENVHARBOR_WINDOWS_APP_LIB` when detection needs help; the EnvForge-era `ENVFORGE_*` names still work as deprecated aliases. It never edits `yarn.lock`, `node_modules`, the package-manager cache or the user environment, and it never publishes or uploads anything.
 
 On Windows the same command also needs the Spectre-mitigated MSVC libraries, because `node-pty` sets `SpectreMitigation` in its `binding.gyp`. The Visual Studio component is `Microsoft.VisualStudio.Component.VC.14.51.x86.x64.Spectre` for MSVC 14.51, or `Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre` when following the current default toolset; without it MSBuild fails with MSB8040 on `conpty.vcxproj`. The wrapper checks for `VC\Tools\MSVC\<version>\lib\spectre\x64` before installing and stops with the component ID instead of failing inside MSBuild. Disabling the flag or skipping the module's rebuild is not a supported workaround.

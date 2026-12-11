@@ -1,13 +1,13 @@
 # Troubleshooting
 
-Logs first: `<data root>\logs` (`%APPDATA%\EnvForge-Community\logs` when installed,
-`EnvForge-Community-Data\logs` when portable).
+Logs first: `<data root>\logs` (`%APPDATA%\EnvHarbor-Community\logs` when installed,
+`EnvHarbor-Community-Data\logs` when portable).
 
 ## The app does not start
 
 | Symptom | Check |
 | --- | --- |
-| Window never appears, process exits immediately | start `EnvForge.exe` from a terminal to see stderr; check `logs` for the last session entry |
+| Window never appears, process exits immediately | start `EnvHarbor.exe` from a terminal to see stderr; check `logs` for the last session entry |
 | SmartScreen blocks it | the artifact is unsigned; verify the SHA-256 against the published value before allowing it. Never disable SmartScreen globally |
 | Starts, then closes when the data root is read-only | the app needs write access to its data root; move it to a writable folder |
 
@@ -56,7 +56,7 @@ uses a different binary layout and can pass while the packaged app fails.
 
 ## Language or branding looks wrong
 
-A string that shows the upstream product name where EnvForge is meant is a defect:
+A string that shows the upstream product name where EnvHarbor is meant is a defect:
 the branding allowlist in `src/shared/community-branding.ts` did not cover it. Run
 `yarn test:community-locale-branding` to see the exact locale and key, and report it
 with that output.
