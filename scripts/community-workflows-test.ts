@@ -661,3 +661,14 @@ test('the native corresponding-source bundle is a required and attached release 
     'the native source bundle must be attached to the release'
   )
 })
+
+test('every yarn script invoked by a workflow exists in package.json', () => {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const scripts = pkg.scripts ?? {}
+  const missing: string[] = []
+  for (const name of workflowFiles()) {
+    for (const [, invoked] of load(name).text.matchAll(/^\s*-?\s*yarn\s+([a-z0-9][a-z0-9:_-]*)/gm))
+      if (invoked.includes(':') && !(invoked in scripts)) missing.push(`${name}: ${invoked}`)
+  }
+  assert.deepEqual(missing, [], 'a workflow step would fail with "Command not found"')
+})
