@@ -466,6 +466,6 @@ test('plugin install state is copied byte for byte and the app re-checks it on s
   assert.match(manager, /join\(dirname\(this\.statePath\), '\.plugin-install-secret'\)/)
   assert.match(manager, /assertScannedPluginAllowed/)
   assert.match(manager, /state\.installToken !== token/)
-  assert.match(manager, /enc:\$\{protector\.encrypt\(created\)\}/)
+  assert.match(manager, /enc:\$\{await protector\.encrypt\(created\)\}/)
   assert.match(manager, /const licensed = this\.legacyState && \(await this\.licenseCheck\(\)\.catch\(\(\) => false\)\)/)
 })

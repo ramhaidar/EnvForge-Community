@@ -102,8 +102,8 @@ export type InstalledPlugin = {
 }
 
 type PluginSecretProtection = {
-  encrypt(text: string): string
-  decrypt(data: string): string
+  encrypt(text: string): Promise<string>
+  decrypt(data: string): Promise<string>
 }
 
 export type PluginManagerOptions = {
@@ -113,7 +113,9 @@ export type PluginManagerOptions = {
   stopPluginServices?: (moduleId: string) => Promise<{ stopped: true }>
   recoverPluginRuntime?: (moduleId: string) => Promise<void>
   licenseCheck?: () => Promise<boolean>
-  secretProtect?: PluginSecretProtection | (() => PluginSecretProtection | undefined)
+  secretProtect?:
+    | PluginSecretProtection
+    | (() => PluginSecretProtection | undefined | Promise<PluginSecretProtection | undefined>)
   /** Explicit official registry allowlist for tests. Replaces the fixed default list. */
   officialRegistryUrls?: readonly string[]
   /** Authoritative Electron packaging state; unknown defaults to packaged. */
@@ -739,8 +741,8 @@ export class PluginManager {
    * missing or unreadable secret never skips token verification.
    */
   private installSecret?: string
-  private resolveSecretProtect() {
-    return typeof this.secretProtect === 'function' ? this.secretProtect() : this.secretProtect
+  private async resolveSecretProtect(): Promise<PluginSecretProtection | undefined> {
+    return typeof this.secretProtect === 'function' ? await this.secretProtect() : this.secretProtect
   }
 
   private async getInstallSecret() {
@@ -753,12 +755,12 @@ export class PluginManager {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
     if (existing.startsWith('enc:')) {
-      const protector = this.resolveSecretProtect()
+      const protector = await this.resolveSecretProtect()
       if (!protector) {
         throw new Error('Plugin install secret cannot be decrypted on this installation')
       }
       try {
-        const decrypted = protector.decrypt(existing.slice(4))
+        const decrypted = await protector.decrypt(existing.slice(4))
         if (!decrypted.trim()) throw new Error('Decrypted plugin install secret is empty')
         this.installSecret = decrypted
         return decrypted
@@ -779,8 +781,8 @@ export class PluginManager {
     }
     const created = randomUUID()
     await fs.mkdir(dirname(secretPath), { recursive: true })
-    const protector = this.resolveSecretProtect()
-    const stored = protector ? `enc:${protector.encrypt(created)}` : created
+    const protector = await this.resolveSecretProtect()
+    const stored = protector ? `enc:${await protector.encrypt(created)}` : created
     await fs.writeFile(secretPath, stored, { mode: 0o600, flag: 'wx' })
     this.installSecret = created
     return created
