@@ -85,6 +85,24 @@ future action) so no later sync can read the checkpoint as a clean security stat
 `electron` row is why `ELECTRON_UPGRADE=NO` must be revisited before a public release rather
 than treated as a settled pin.
 
+### 2a.1 Remediated on 2026-12-11 (`security/dependency-remediation-4.21.2`)
+
+The deferral is closed for the range and lockfile part. `tar` ^8.0.2 resolves 8.1.7 (0
+advisories), `vite` ^6.4.5 resolves 6.4.6 (0), `js-yaml` 3.15.3/4.3.3 (0) and `ip-address`
+10.7.7 (0) were re-resolved from ranges that already allowed the patch, and `engines.node` is
+now `^22.17.0 || >=24.2.0`. One deliberate `yarn.lock` regeneration (+28/-23 lines) and a clean
+frozen-lockfile `yarn deps:install` back it. The exception is `disposition: "resolved"` with a
+`resolution` block; the checkpoint is unchanged.
+
+Still open, and still blocking `mode=publish`:
+
+| Item | Resolved | Advisories | Why it is not closed in this pass |
+| --- | --- | --- | --- |
+| `tar` build chain | 7.5.24 | 22 | `app-builder-lib` 26.16.1 requires ^7.5.7 and no release in that line takes tar 8; this toolchain's Yarn Classic ignores `resolutions` (probed), and forcing the major would reach the packaging path with no packaging run to verify it |
+| `brace-expansion` | 1.1.22, 2.1.8, 5.0.9 | 3 | fixed only from 5.0.10, which needs `minimatch` 11 and `glob` 14 - a major upgrade of runtime consumers |
+| `electron` | 39.8.10 | 12 | `ELECTRON_UPGRADE=NO`; no 39.x fix exists, see the recommendation below |
+| inherited advisories | see record | 314 records / 17 modules | `shell-quote` 1.9.0 is critical but dev-only via `concurrently` and exact-pinned by it; `@xmldom/xmldom`, `dompurify`, `zod`, `minimatch`, `glob`, `css-what`, `uuid`, `compression`, `@vue/server-renderer`, `extract-zip`, `ip`, `private-ip`, `postcss-selector-parser` each need a consumer upgrade or a decision, and none is in the upstream delta |
+
 ## 3. What is still not proven
 
 - **Runner execution**: `community-release.yml` has never run on GitHub Actions for any
@@ -99,11 +117,12 @@ than treated as a settled pin.
 
 ## 4. Decisions needed
 
-1. **Dependency remediation (now a security gate).** Decide when `tar` ^8.0.2 and `vite` ^6.4.5
-   land with a regenerated `yarn.lock`. They are deferred by the current brief, but the audit
-   table above shows the deferral keeps 28 advisories open in build tooling. Recommended: one
-   dedicated dependency change before any `mode=publish` run, which also settles the `engines`
-   range and the `electron` 39.8.10 pin in the same package.
+1. ~~**Dependency remediation (now a security gate).**~~ Closed on 2026-12-11 for the range and
+   lockfile part; see 2a.1 for what landed and what remains. The `tar` 7.x build chain,
+   `brace-expansion` and the inherited advisories are still open and still block `mode=publish`.
+   The next dependency decision is whether to authorize a consumer-major pass (`electron-builder`
+   or `@electron/rebuild` to a tar-8 line, `minimatch` 11, `glob` 14) or to accept them with a
+   written rationale for the build pipeline only.
 2. **Push the branch.** `integration/flyenv-v4.21.2` exists only in this worktree. A push is
    what makes the work reviewable and lets `community-release.yml` run in `validate` mode on
    the fork. Recommend authorizing a branch push only, with no tag, no dispatch and no
@@ -113,10 +132,10 @@ than treated as a settled pin.
    gate and the full release command without uploading or publishing. `mode=dry-run` uploads
    unsigned artifacts to the workflow, which is a distribution act; it needs an explicit
    decision separately.
-4. **Dependency debt inventory.** The upstream bumps (`tar` ^8.0.2, `vite` ^6.4.5, the
-   `engines` policy range) are deferred, not rejected; the per-package inventory lives in
-   `dependency-bumps-deferred`, and `ip-address`, `js-yaml`, `brace-expansion` and `electron`
-   are recorded there as observations outside this delta. Decision 1 above is the actionable
-   half of this item.
+4. **Dependency debt inventory.** Updated 2026-12-11: the upstream bumps (`tar` ^8.0.2, `vite`
+   ^6.4.5, the `engines` policy range) are applied and the resolved versions are in the lockfile;
+   the per-package inventory and the remaining exposure live in `dependency-bumps-deferred`
+   (`resolution.after`, `resolution.residual`, `observations`). Decision 1 above is the
+   actionable half of this item.
 5. **Packaging authorization**, if a 4.21.2 binary is wanted before a runner run: that is a
    local build, which the brief withheld. Say so explicitly and it becomes possible.

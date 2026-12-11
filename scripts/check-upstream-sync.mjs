@@ -27,7 +27,7 @@ const VERSION = /^(\d+\.\d+\.\d+)(?:-[0-9a-z.-]+)?$/
 const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 const MODES = new Set(['merge', 'reviewed-patches', 'baseline'])
 const DISPOSITIONS = ['accepted', 'equivalent', 'adapted', 'deferred', 'excluded']
-const EXCEPTION_DISPOSITIONS = new Set(['deferred', 'excluded', 'adapted'])
+const EXCEPTION_DISPOSITIONS = new Set(['deferred', 'excluded', 'adapted', 'resolved'])
 
 function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -211,10 +211,50 @@ export function evaluateRecord(record, { packageVersion, requireTag } = {}) {
     if (!isText(item.subject)) errors.push(`${label}.subject: expected what is deferred or excluded`)
     if (!isText(item.reason)) errors.push(`${label}.reason: expected the reason the checkpoint may still advance`)
     if (!EXCEPTION_DISPOSITIONS.has(item.disposition))
-      errors.push(`${label}.disposition: expected deferred, excluded or adapted, found ${JSON.stringify(item.disposition)}`)
+      errors.push(
+        `${label}.disposition: expected deferred, excluded, adapted or resolved, found ${JSON.stringify(item.disposition)}`
+      )
     if (typeof item.material !== 'boolean')
       errors.push(`${label}.material: expected true or false; a material exception blocks the checkpoint`)
     if (!isText(item.followUp)) errors.push(`${label}.followUp: expected the next step`)
+    if (item.disposition === 'resolved') {
+      const resolution = item.resolution
+      if (!isObject(resolution)) errors.push(`${label}.resolution: a resolved exception needs the evidence that closed it`)
+      else {
+        const where = `${label}.resolution`
+        if (!isText(resolution.resolvedAt)) errors.push(`${where}.resolvedAt: expected when the change landed`)
+        if (!isText(resolution.audit)) errors.push(`${where}.audit: expected the command and date the advisories were re-checked with`)
+        if (!Array.isArray(resolution.after) || !resolution.after.length) {
+          errors.push(`${where}.after: expected one entry per resolved package with its version in the lockfile`)
+        } else {
+          for (const [position, done] of resolution.after.entries()) {
+            const at = `${where}.after[${position}]`
+            if (!isObject(done)) {
+              errors.push(`${at}: expected an object`)
+              continue
+            }
+            for (const field of ['package', 'resolved']) if (!isText(done[field])) errors.push(`${at}.${field}: expected a value`)
+            if (typeof done.advisories !== 'number')
+              errors.push(`${at}.advisories: expected the advisory count left on that version, as a number`)
+          }
+          const stillAffected = resolution.after.filter((done) => isObject(done) && done.advisories > 0)
+          if (stillAffected.length)
+            errors.push(
+              `${where}.after: ${stillAffected.map((done) => done.package).join(', ')} still report advisories, so this cannot be resolved`
+            )
+        }
+        if (resolution.residual !== undefined) {
+          if (!Array.isArray(resolution.residual)) errors.push(`${where}.residual: expected an array, empty when nothing remains`)
+          else
+            for (const [position, left] of resolution.residual.entries()) {
+              const at = `${where}.residual[${position}]`
+              if (!isObject(left)) errors.push(`${at}: expected an object`)
+              else if (!isText(left.package) || !isText(left.detail))
+                errors.push(`${at}: expected package and detail, so the remaining exposure stays visible`)
+            }
+        }
+      }
+    }
     if (item.disposition === 'deferred') {
       const inventory = item.inventory
       if (!Array.isArray(inventory) || !inventory.length) {
@@ -271,7 +311,7 @@ export function evaluateRecord(record, { packageVersion, requireTag } = {}) {
     const citedDispositions = cited.map((id) => exceptions.get(id)?.disposition)
     for (const key of ['deferred', 'excluded']) {
       const items = isObject(last.dispositions) && Array.isArray(last.dispositions[key]) ? last.dispositions[key] : []
-      if (items.length > 0 && !citedDispositions.includes(key))
+      if (items.length > 0 && !citedDispositions.some((disposition) => disposition === key || disposition === 'resolved'))
         errors.push(
           `history[${history.length - 1}].dispositions.${key}: ${items.length} change(s) recorded without a ${key} exception explaining why the checkpoint may advance`
         )
