@@ -140,3 +140,5 @@ job is unchanged. The remaining gates are the Monaco vendored sanitiser, the jse
 `private-ip` advisories, the rights and format decisions, the standard-user VM, the trusted plugin
 endpoint, the protected `release` environment and one final candidate build. Verdict remains
 **BLOCKED FOR PUBLIC RELEASE**.
+
+2026-12-11 (third pass, local only). The DNS resolver defect is fixed in `07e935f96`: UDP and TCP now bind `127.0.0.1` and `::1`, a wildcard bind requires `allowLan: true`, forwarding is limited to A/AAAA with a timeout and non-loopback clients are refused while LAN mode is off; `private-ip` itself stays unpatched, so the advisory is now local-reachability only. Promotion wiring is implemented in `4fbdb3fa7` as a `promote` mode that publishes a previously qualified run without rebuilding, gated on authenticated run metadata, the reviewed candidate manifest digest and the protected environment. No workflow ran, no candidate was rebuilt, and nothing was pushed, tagged, uploaded or published, so the verdict does not move.

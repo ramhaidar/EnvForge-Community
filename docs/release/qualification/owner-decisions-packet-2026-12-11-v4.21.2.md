@@ -264,6 +264,12 @@ Today the workflow rebuilds in the publish job, so step 4 is the one piece that 
 
 ## 13. Release prerequisite closure (2026-12-11, second pass)
 
+### Third pass (2026-12-11, local only)
+
+- DNS binding is fixed in `07e935f96` and tested by `test:dns-network` (15 cases on disposable nonprivileged listeners). `private-ip` and `ip` remain unpatched advisories with local-only reachability recorded, not a clearance.
+- Promotion is wired in `4fbdb3fa7` as a `promote` mode: read-only metadata and manifest verification, then a separate write-scoped job that never builds. Live execution is NOT RUN, so nothing about the environment protection or the cross-run download is proven.
+- Still required from the owner, unchanged in nature: protected `release` environment with reviewers, rights clearance and approved distribution formats (the extractable ZIP is proposed, the Portable EXE stays held), an independent libvips DLL replacement test, a standard-user UAC Windows run, a trusted HTTPS fixture for the plugin and credential migration, and one final candidate built from the reviewed source and qualified by exact digest.
+
 ### Source of truth
 
 - Repository identity `ramhaidar/EnvHarbor-Community`, GitHub repository id `1485756000`.

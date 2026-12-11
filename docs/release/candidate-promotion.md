@@ -89,14 +89,14 @@ the promoted set can be recorded and compared later. Exit 1 prints the reasons a
 travel. `portable-exe` remains held because its replacement mechanism is undemonstrated. This is a
 technical gate, not a legal conclusion.
 
-## What is not implemented
+## Promotion wiring (implemented locally, unexecuted)
 
-- The workflow is unchanged. Wiring the verifier into the `publish` job is a separate, authorized
-  change and needs its own validation; a local edit could not be proven without running the
-  workflow, which this assignment forbids.
-- The planned minimal wiring: keep `guard`, `approval` and `build` exactly as they are; in `publish`,
-  download the artifact by an explicitly recorded run id and attempt, run this verifier against the
-  reviewed digest, and only then attach the verified files. The environment protection check, the
-  remote tag check and the `--verify-tag` refusal stay in place; nothing gains permission to create
-  tags or rebuild.
-- No environment, reviewer, retention or repository setting was created or modified.
+`community-release.yml` now has a `promote` mode that publishes a previously qualified candidate without rebuilding:
+
+- Inputs: `candidate_run_id`, `candidate_run_attempt`, `candidate_source_commit`, `candidate_manifest_sha256`. They are refused outside `promote`, and `promote` requires `legal_clearance` and the protected `release` environment like `publish`.
+- `promote-verify` (read-only: `contents: read`, `actions: read`) reads `repos/{repo}/actions/runs/{id}` and its artifact list through the authenticated API, then `scripts/release-candidate-metadata.mjs` refuses a wrong repository id or name, workflow path, run id, attempt, non-successful or non-dispatch run, wrong source commit, fork or pull-request run, missing or ambiguous artifact, expired artifact, empty artifact and malformed digest. It downloads that run's `envharbor-windows-unsigned` artifact only, and runs this verifier against `docs/release/qualification/candidates/run-<id>.json` and the reviewed manifest digest.
+- `promote-publish` (the only write-scoped promote job) downloads the verified set, proves the environment protection through the API, verifies the remote tag peels to the candidate commit, rechecks `SHA256SUMS.txt` and every file name, and refuses an existing release rather than overwriting or merging assets. `--verify-tag` is kept and `--clobber` is never used.
+- Only formats in `PUBLISHABLE_FORMATS` (`installer`, `source-archive`, `evidence`) are published; the extractable ZIP and the held Portable EXE stay out until their own approvals exist. The upload list is written by `--upload-list-out` so the publishing job never guesses a file name.
+- Partial-publication recovery is manual and non-destructive: a release that already exists stops the job, so an operator inspects it instead of the pipeline clobbering or rebuilding.
+
+What remains unproven: no workflow was executed, so the live GitHub behaviour (cross-run artifact download, environment protection, real API payload shape) is NOT RUN. The `release` environment still has to exist with required reviewers, and rights clearance is still absent, so the path is inert in practice.
