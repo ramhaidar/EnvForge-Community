@@ -15,7 +15,7 @@ Run [48814213980](https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/
 | Error | `::error::release-format-policy: --version must be X.Y.Z`, exit 1 |
 | Cause | pairwise argv parsing: the valueless `--list-assets` consumed `--version` as its value, so the documented invocation never worked |
 | Skipped | `Publish the built bytes`, so nothing was released |
-| Correction | `818b7cfcb`: valueless flags parse; tag guard and tag step are resume-safe; evidence records who created the tag |
+| Correction | `3357985ea`: valueless flags parse; tag guard and tag step are resume-safe; evidence records who created the tag |
 | Tag / release | `v4.21.2` at `13626183f` / absent |
 
 Steps 1-31 of the build job passed, including all required suites, the Electron `45.7.0` assertion, all nine pinned native source downloads and offline verification, SBOM generation and the release build.
