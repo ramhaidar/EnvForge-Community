@@ -12,7 +12,7 @@ Deliberate properties:
 - **Light and dark compatible.** The tile is dark and self-contained, so it does not depend on the surrounding theme. Separate light-surface variants exist for documentation use only.
 - **No confusing similarity.** It is not derived from, traced from, or inspired by the upstream FlyEnv logo, the previous EnvForge mark, or any third-party icon set. The geometry was drawn for this project.
 
-Full palette and usage rules: `DESIGN.md`. Palette tokens: navy `#0B192C`, teal `#55D6CF`, blue `#3784EA`, mist `#F1F5F9`, light-surface text `#0F766E`.
+Full palette and usage rules: `docs/branding/design-system.md`. Palette tokens: navy `#0B192C`, teal `#55D6CF`, blue `#3784EA`, mist `#F1F5F9`, light-surface text `#0F766E`.
 
 ## Files (all committed, all derived from the vectors)
 
@@ -42,7 +42,7 @@ The supplied raster exports were rendered from the vectors with CairoSVG and Pil
 
 The official build keeps `build/icon.ico`, `build/icons/*` and `static/32x32@1x.png`. The community config imports the upstream production config and overrides only these keys, so an upstream build is unaffected (`scripts/community-branding-assets-test.ts` asserts both directions).
 
-The application has no splash window, so no splash asset is produced. The About panel, the tray and the installer graphics are the branded surfaces the app actually shows. Wordmarks, the repository banner and the CSS tokens under the branding kit's `design/` directory are documentation and site material only; they are not shipped inside the executable.
+The application has no splash window, so no splash asset is produced. The About panel, the tray and the installer graphics are the branded surfaces the app actually shows. Wordmarks, the repository banner and the CSS tokens under `docs/branding/assets/` are documentation and site material only; they are not shipped inside the executable.
 
 ## Authorship, licensing and trademark
 
