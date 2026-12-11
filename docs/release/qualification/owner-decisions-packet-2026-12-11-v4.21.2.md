@@ -261,3 +261,53 @@ No pipeline was implemented. The shape a future authorized change would take:
 4. at approval time, promote the same digests into the release assets and verify them before attaching, instead of rebuilding inside the publish job.
 
 Today the workflow rebuilds in the publish job, so step 4 is the one piece that needs a separately authorized workflow edit. It is described here only. No upload, tag or publication happened, and none is implied.
+
+## 13. Release prerequisite closure (2026-12-11, second pass)
+
+### Source of truth
+
+- Repository identity `ramhaidar/EnvHarbor-Community`, GitHub repository id `1485756000`.
+- Chain verified before integration: `9a833eea2` (validated, CI run `48747530979`) -> `1e02a885e` -> `14e169aa9` -> `117958503` (zod) -> `8066b6547` (documentation).
+- Integrated with a non-destructive `--no-ff` merge into `integration/flyenv-v4.21.2`: merge commit `ce9520f35`, both commits reachable, no rebase, reset, force or untracked addition. The remote branch is still `9a833eea2`; nothing was pushed.
+- Version 4.21.2, Electron 45.7.0, upstream checkpoint `be374583a64117bd349038aa2613ef19384aa91f`. Candidate 22 and the private 4.21.2 candidate were re-hashed, not regenerated.
+
+### Practical checks
+
+Shipped native modules under the packaged Electron 45.7.0 runtime: sharp (64x32 PNG to 16x8 JPEG, source unchanged) and node-pty (real `cmd.exe`, `PTY_OK`, exit 7 propagated, `ver` 10.0.26100.1742). Both are module-level PASS and were not repeated.
+
+GUI surfaces could not be reached in the installed 4.21.2 build. The rail lists service modules and AI CLIs only; scrolling it to the end, opening the menu, and clicking both floating controls (one opens the AI assistant) produced no entry for the image-compression page (`src/render/components/Tools/ImageCompress`), the Capturer (a lazily loaded optional runtime in `src/main/core/lazy/OptionalRuntimes.ts`) or the Feedback dialog (`src/render/components/Feedback`). Those three rows stay NOT RUN with that exact blocker, and no feature was added to reach them. The plugin panel stays BLOCKED on the trusted endpoint.
+
+Upgrade evidence stays PARTIAL with the measured byte-identical files; downgrade is recorded as NOT SUPPORTED because 4.21.1 reading 4.21.2-written state dropped module visibility. The portable precedence is settled by the documented contract and was not re-tested. Credential migration stays BLOCKED: an isolated `safeStorage` round trip would not prove the application's install-secret path.
+
+### Security inventory, evidence corrected
+
+- Application sanitizer versus Monaco: the shipped asar carries dompurify 3.5.0 for `src/render/util/NodeFn.ts`; Monaco 0.55.1 vendors 3.2.7 inside its own ESM and that copy is inlined into the Monaco renderer chunk. A lockfile override cannot reach it and none was attempted. No Monaco release reaches 3.5.0 (0.57.0 pins 3.4.15, 0.58.0 pins 3.4.17).
+- `@ayonli/jsext` is not dead weight: the payload has 825 jsext entries and 109 bundles reference it, and its Zod resolves to the root 3.25.76 with no fix in the 3.x line. `require('zod')` sites are confined to jsext and the MCP SDK distribution, so no application bundle imports Zod directly.
+- `private-ip` is reachable once the DNS module is started: `Manager.start` binds UDP and TCP port 53 on `bind` defaulting to `0.0.0.0` and forwards unknown names to `tangerine`, so the host becomes an open resolver feeding attacker-chosen names to the resolver. `ip` is reached through the FTP service module, which is not started at launch.
+- `tar` 7.5.24 remains only in `app-builder-lib` and `node-gyp`; the extracted inputs are the version-pinned Electron distribution and Node headers over HTTPS, so the input is trusted and version-pinned while the residual depends on mirror integrity.
+
+No dependency was upgraded, no lockfile changed in this pass, and no advisory was suppressed or accepted.
+
+### Promotion mechanism
+
+`scripts/release-candidate-promotion.mjs` plus `scripts/release-candidate-promotion-test.ts` (21 passing local tests) verify a candidate manifest bound to repository, run and attempt, source commit, version, platform, upstream checkpoint, per-file size and SHA-256, an explicit distribution-format allowlist, rights, security disposition, protected `release` environment and owner authorization, and refuse on any mismatch, extra or missing file, unsafe name, duplicate, expired candidate or held format. The verifier performs no network access and uploads nothing. `docs/release/candidate-promotion.md` records the schema and the one planned workflow wiring, which was deliberately not applied because it could not be validated without running the workflow.
+
+### The decisions the owner still has to make
+
+| decision | why it blocks publication | exact action or authorization needed | another build required |
+| --- | --- | --- | --- |
+| Monaco's vendored dompurify 3.2.7 | shipped bytes, reachable through Monaco markdown/hover rendering; no Monaco release reaches the 3.5.0 fix | wait for a Monaco release whose vendored copy is 3.5.0 or later and re-run the editor checks, or record a written acceptance naming the mitigation | yes, once a fixed Monaco exists |
+| `@ayonli/jsext` Zod 3.25.76 | shipped and referenced by 109 bundles; no fix in the 3.x line | upstream release on a patched Zod, or a written risk decision after enumerating the reachable decorator call sites | yes, if the dependency moves |
+| `ip` and `private-ip` | no fixed release; DNS module binds `0.0.0.0:53` and forwards arbitrary names to the DoH resolver once started | authorize the minimal production change (bind loopback by default and restrict forwarding), or record a written risk decision | yes, if the code changes |
+| build-chain `tar` 7.5.24 | build supply chain only, inputs version-pinned over HTTPS | include the consumer-major bump in a future authorized lockfile pass | yes, for that pass |
+| licence scope, per-plugin rights, naming clearance | rights are not a technical fact this project can assert | legal review of the fork, the bundled plugin set and the `EnvHarbor` name/artwork; then a written clearance record | no, until formats change |
+| distribution formats | the self-extracting portable cannot demonstrate a replacement mechanism | approve installer plus extractable ZIP for evaluation; keep the portable held | no |
+| LGPL replacement test | obligations depend on the chosen format, not on the licence text | build an independently compiled compatible libvips DLL and swap it into the ZIP tree, then record the run | no app build; a libvips build is required |
+| standard-user qualification | every result here is an administrator account | authorize one disposable standard-user UAC-enabled Windows VM with legitimate media and a separate account; an admin Sandbox does not qualify | no |
+| trusted HTTPS plugin fixture | plugin install and credential migration both need it | authorize one hostname, its certificate trust and its scoped credentials | no |
+| protected `release` environment | publication gate must be real | create or verify the environment with required reviewers; confirm the asset set | no |
+| digest-promotion wiring | publication must attach the qualified bytes | authorize and validate the minimal `publish`-job change described in `candidate-promotion.md` | yes, one CI run to prove it |
+| final candidate | none of the above is proven against the changed source | after the blockers and format decision settle, run one `validate`/`dry-run` build on the exact reviewed revision and qualify those bytes | yes, exactly one |
+| credential migration | blocked on the trusted endpoint | run plugin install, secret write, restart and read-back in a disposable profile once the fixture exists | no |
+
+Verdict unchanged: **BLOCKED FOR PUBLIC RELEASE**.

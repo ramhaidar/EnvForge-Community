@@ -131,3 +131,12 @@ Windows may show a SmartScreen prompt without overstating it.
 
 Until then the artifacts remain a candidate: buildable, testable, and honest about what
 has not been proven.
+
+Update 2026-12-11: the reviewed Zod correction and its documentation were integrated locally with
+a `--no-ff` merge (`ce9520f35`) and the remote still sits at `9a833eea2`, so no claim from run
+`48747530979` or from the private candidate transfers to that revision. A local digest-promotion
+verifier with 21 tests now refuses an unapproved candidate before publication, but the `publish`
+job is unchanged. The remaining gates are the Monaco vendored sanitiser, the jsext and `ip` /
+`private-ip` advisories, the rights and format decisions, the standard-user VM, the trusted plugin
+endpoint, the protected `release` environment and one final candidate build. Verdict remains
+**BLOCKED FOR PUBLIC RELEASE**.

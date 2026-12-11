@@ -125,7 +125,7 @@ The packaged payload shipped two copies: `node_modules/@modelcontextprotocol/sdk
 
 Applied: `resolutions["@modelcontextprotocol/sdk/zod"] = "^4.6.7"`, within the SDK's own declared range (`^3.25 || ^4.0`). Lockfile diff is four lines, the resolved copy is 4.6.7, `@ayonli/jsext` keeps its nested 3.25.76. Evidence: 9 suites pass, `tsc --noEmit` holds at 54 diagnostics with none mentioning zod or the SDK, commit `117958503` on `security/zod-4.6.7-4.21.2`.
 
-Residual: `jsext`'s 3.25.76 remains open with no fix available, and no runtime import of `@ayonli/jsext` exists in `src`, `plugins` or `scripts`; it is declared in `dependencies` without a caller. Not suppressed: it needs either removal of the dependency or an upstream backport. Separately, the MCP server binds `127.0.0.1` with a bearer token and denies non-loopback origins, so the pre-fix exposure required a token holder on the same machine.
+Residual: `jsext`'s 3.25.76 remains open with no fix available and it is **not** dead weight: the packaged asar carries 825 `@ayonli/jsext` entries and 109 bundles reference `@ayonli/jsext`, with its own `zod` resolved from the root copy. The earlier "no runtime import exists" wording described only a search of `src`, `plugins` and `scripts` and is withdrawn as proof of absence. The `require('zod')` sites in the payload are confined to `@ayonli/jsext` (decorators) and the MCP SDK distribution (including its example files), so no application bundle imports Zod directly. Not suppressed: the 3.x line has no fix, and closing this needs either a jsext release on a patched Zod or a written owner risk decision after the reachable call sites are enumerated. Separately, the MCP server binds `127.0.0.1` with a bearer token and denies non-loopback origins, so the pre-fix exposure required a token holder on the same machine.
 
 ### tar, ip, private-ip
 
@@ -135,4 +135,12 @@ Residual: `jsext`'s 3.25.76 remains open with no fix available, and no runtime i
 | `ip` 1.1.9 | root, shipped | `ftp-srv` is the declared consumer; the FTP server is an opt-in feature | **open**: no fixed release; exposure requires enabling that service against untrusted clients |
 | `private-ip` 3.0.2 | root, shipped | `tangerine` DoH resolver | **open**: no fixed release; the SSRF-style risk applies only when that resolver runs on attacker-chosen hosts |
 
-Neither `ip` nor `private-ip` is accepted: the decision needs either a demonstrated disabled-by-default proof for both features or a written owner risk acceptance.
+Neither `ip` nor `private-ip` is accepted: default-off is not the same as unreachable, so the module defaults were read in source.
+
+- `ip` is consumed by `ftp-srv`, which is a dedicated service module (`src/main/core/ForkWorkerPolicy.ts`, `HomebrewOperationCoordinator.ts`). The module is not started at launch; its exposure begins when a user starts the FTP service.
+- `private-ip` is reached through `tangerine` in the DNS module (`src/fork/module/DNS/index.ts`). `Manager.start` binds UDP and TCP on port 53 at `bind` defaulting to `0.0.0.0` and forwards any name not in the local hosts map to `tangerine.resolve`, so once the DNS module is started the host is an open resolver on every interface and the DoH resolver processes attacker-chosen names. That is a real path from the network to `private-ip`, not merely an optional feature.
+- Closing it needs a production change (bind `127.0.0.1` by default, or restrict forwarding to configured domains), which this assignment forbids. Recommended decision: record it as a material advisory with the smallest proposed fix above; an owner risk decision is the alternative.
+
+### Build chain: trust and verification
+
+`tar` 7.5.24 is reached only through `app-builder-lib` and `node-gyp`, which extract (a) the pinned Electron distribution fetched from the project's Electron mirror and (b) Node headers fetched for the pinned Node version. Neither path accepts a user-supplied archive or URL at build time; the archives are named by version and downloaded over HTTPS. That makes the extracted input trusted and version-pinned rather than attacker-influenced, which is why the row is not application-reachable. It is not called harmless: an unverified mirror response would still be extracted by the vulnerable parser, so the residual depends on mirror integrity and is recorded as a build-supply-chain item that a future lockfile pass should remove.
