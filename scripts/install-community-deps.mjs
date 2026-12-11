@@ -15,9 +15,23 @@ import { fileURLToPath } from 'node:url'
 
 export const WINDOWS_APP_LIB = 'WindowsApp.lib'
 export const INSTALL_ARGS = Object.freeze(['install', '--frozen-lockfile'])
-export const RECURSION_ENV = 'ENVFORGE_DEPS_INSTALL_ACTIVE'
-export const VS_INSTALL_DIR_ENV = 'ENVFORGE_VS_INSTALL_DIR'
-export const WINDOWS_APP_LIB_ENV = 'ENVFORGE_WINDOWS_APP_LIB'
+export const RECURSION_ENV = 'ENVHARBOR_DEPS_INSTALL_ACTIVE'
+export const VS_INSTALL_DIR_ENV = 'ENVHARBOR_VS_INSTALL_DIR'
+export const WINDOWS_APP_LIB_ENV = 'ENVHARBOR_WINDOWS_APP_LIB'
+/** EnvForge-era names, still honoured when the EnvHarbor name is unset. */
+export const LEGACY_ENV_ALIASES = Object.freeze({
+  [RECURSION_ENV]: 'ENVFORGE_DEPS_INSTALL_ACTIVE',
+  [VS_INSTALL_DIR_ENV]: 'ENVFORGE_VS_INSTALL_DIR',
+  [WINDOWS_APP_LIB_ENV]: 'ENVFORGE_WINDOWS_APP_LIB'
+})
+
+/** Reads an EnvHarbor setting, falling back to its deprecated EnvForge alias only when blank. */
+export function readEnv(env, name) {
+  const primary = getEnv(env, name)
+  if (primary !== undefined && String(primary).trim() !== '') return primary
+  const legacy = LEGACY_ENV_ALIASES[name]
+  return legacy ? getEnv(env, legacy) : primary
+}
 
 export class DepsInstallError extends Error {
   constructor(message) {
@@ -109,7 +123,7 @@ export function resolveSpectreLibs(env, { existsSync = fsExistsSync } = {}) {
 
 /** Locate the x64 Windows Runtime umbrella import library. */
 export function resolveWindowsAppLib(env, { existsSync = fsExistsSync } = {}) {
-  const override = getEnv(env, WINDOWS_APP_LIB_ENV)
+  const override = readEnv(env, WINDOWS_APP_LIB_ENV)
   if (override && existsSync(override)) return override
 
   const candidates = []
@@ -148,7 +162,7 @@ export function vcvarsCandidates(env) {
   const fromInstallRoot = (root) => {
     if (root) candidates.push(path.win32.join(root, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat'))
   }
-  fromInstallRoot(getEnv(env, VS_INSTALL_DIR_ENV))
+  fromInstallRoot(readEnv(env, VS_INSTALL_DIR_ENV))
   fromInstallRoot(getEnv(env, 'VSINSTALLDIR'))
   const vcInstallDir = getEnv(env, 'VCINSTALLDIR')
   if (vcInstallDir) {
@@ -353,7 +367,7 @@ export function planInstall(options = {}) {
 /** Run the frozen-lockfile install with the computed environment. Returns the real exit status. */
 export function runDepsInstall(options = {}) {
   const env = options.env ?? process.env
-  if (getEnv(env, RECURSION_ENV) === '1') {
+  if (readEnv(env, RECURSION_ENV) === '1') {
     throw new DepsInstallError(
       'Refusing to recurse: the dependency installer is already active. The wrapper must not be wired to the package install lifecycle; invoke it as yarn deps:install.'
     )

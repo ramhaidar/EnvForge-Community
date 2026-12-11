@@ -97,7 +97,19 @@ test('WindowsApp.lib is resolved from the Windows SDK layout when LIB is not pop
 test('an explicit WindowsApp.lib override wins and a missing library is reported', () => {
   const override = 'E:\\sdk\\WindowsApp.lib'
   const existsSync = winExports({ [override]: override })
+  assert.equal(resolveWindowsAppLib({ ENVHARBOR_WINDOWS_APP_LIB: override }, { existsSync }), override)
+  // The EnvForge name still works as a deprecated alias, but the EnvHarbor name wins.
   assert.equal(resolveWindowsAppLib({ ENVFORGE_WINDOWS_APP_LIB: override }, { existsSync }), override)
+  assert.equal(
+    resolveWindowsAppLib(
+      {
+        ENVFORGE_WINDOWS_APP_LIB: 'E:\\stale\\WindowsApp.lib',
+        ENVHARBOR_WINDOWS_APP_LIB: override
+      },
+      { existsSync }
+    ),
+    override
+  )
   assert.equal(resolveWindowsAppLib({ LIB: SDK_LIB }, { existsSync: () => false }), null)
 })
 
@@ -225,7 +237,7 @@ test('the explicit Build Tools location is initialized through its vcvars64.bat'
   const plan = planInstall({
     platform: 'win32',
     arch: 'x64',
-    env: { ENVFORGE_VS_INSTALL_DIR: VS_DIR },
+    env: { ENVHARBOR_VS_INSTALL_DIR: VS_DIR },
     existsSync: winExports({
       [VCVARS]: VCVARS,
       [path.win32.join(SDK_LIB, WINDOWS_APP_LIB)]: SDK_LIB,
@@ -269,7 +281,7 @@ test('a missing Visual Studio Build Tools installation is an actionable failure'
     (error: Error) =>
       /Visual Studio Build Tools/.test(error.message) &&
       /C\+\+/.test(error.message) &&
-      /ENVFORGE_VS_INSTALL_DIR/.test(error.message)
+      /ENVHARBOR_VS_INSTALL_DIR/.test(error.message)
   )
 })
 
