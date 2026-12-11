@@ -52,6 +52,7 @@
     "test:helper:admin": "yarn run test:helper:contract && yarn run test:helper:go:admin && yarn run test:helper:go:vet:admin",
     "test:helper": "yarn run test:helper:contract && yarn run test:helper:go && yarn run test:helper:go:vet",
     "deps:install": "node scripts/install-community-deps.mjs",
+    "electron:install": "node node_modules/electron/install.js",
     "postinstall": "patch-package && electron-builder install-app-deps",
     "plugin:dev": "tsx scripts/plugin-runner.ts dev",
     "plugin:build": "tsx scripts/plugin-builder.ts",

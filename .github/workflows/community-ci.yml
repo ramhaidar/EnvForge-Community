@@ -88,6 +88,10 @@ jobs:
       # native dependency child process only, then runs the same frozen-lockfile install.
       - name: Install dependencies from the locked tree
         run: yarn deps:install
+      # Electron 42 removed the package postinstall download, so the runtime binary the smoke
+      # preflight and the builder need is provisioned explicitly from the installed package.
+      - name: Provision the Electron runtime binary
+        run: yarn electron:install
       - name: Confirm the install did not change the lockfile or Electron
         shell: bash
         run: |
