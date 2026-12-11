@@ -13,6 +13,13 @@ Every row names the method that produced its result. A row without a real result
 never marked PASS. The totals below are counted from the rows in this file; a row that
 is neither PASS nor NOT APPLICABLE makes the verdict "not ready".
 
+The 2026-12-11 upstream FlyEnv v4.21.2 integration changes no row: it moved the source
+to `be374583a64117bd349038aa2613ef19384aa91f` (merge `c5b78802a`) and produced no
+artifact, so every row still describes the 22nd candidate built from `7d5b26a5`. The
+integration's own evidence is the suite results and the provenance check recorded in
+`docs/release/final-verdict.md`, `docs/release/qualification/FINAL-REPORT.md` and
+`CHANGELOG.md`, not an acceptance row.
+
 ## EnvHarbor rebrand evidence — 2026-12-10 (source only, no packaged build)
 
 No binary was built in this pass, so none of these rows is a packaged-binary claim and the 85-row totals below are unchanged. Each row names the suite that produced it; all counts are measured on the working tree described in `FINAL-REPORT.md` §0.24.

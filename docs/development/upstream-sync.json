@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "upstreamRepository": "https://github.com/xpf0000/FlyEnv.git",
+  "envharborRepository": "https://github.com/ramhaidar/EnvHarbor.git",
+  "recordPath": "docs/development/upstream-sync.json",
+  "procedurePath": "docs/development/upstream-sync.md",
+  "integratedThrough": {
+    "tag": "v4.21.2",
+    "commit": "be374583a64117bd349038aa2613ef19384aa91f",
+    "annotatedTagObject": null,
+    "integrationMode": "merge",
+    "integratedAt": "2026-12-11T06:37:47Z",
+    "envharborVersion": "4.21.2",
+    "integrationCommits": ["c5b78802ad5255b98702606019f28565340a5ae5"]
+  },
+  "history": [
+    {
+      "previousUpstreamCommit": null,
+      "targetUpstreamTag": "v4.21.1",
+      "targetUpstreamCommit": "133368e290f945c35d6464f17880f66890f91920",
+      "integrationMode": "baseline",
+      "integratedAt": null,
+      "recordedAt": "2026-12-11T06:57:00Z",
+      "envharborVersion": "4.21.1",
+      "integrationCommits": [],
+      "baselineNote": "Baseline established retroactively from Git ancestry, not from the package version. 133368e29 is the fork's last integrated upstream commit (merge-base with upstream/master before this update) and sits 43 upstream commits past the v4.21.1 tag commit 64f2915cc7c63e3b04e8e08b90b34f38bb2cc21d, so package.json 4.21.1 did not describe the integrated range. No tag points at 133368e29.",
+      "dispositions": {
+        "accepted": ["Every upstream commit reachable from 133368e29 and its ancestors is part of the fork's linear history."],
+        "equivalent": [],
+        "adapted": [],
+        "deferred": [],
+        "excluded": []
+      },
+      "exceptions": []
+    },
+    {
+      "previousUpstreamCommit": "133368e290f945c35d6464f17880f66890f91920",
+      "targetUpstreamTag": "v4.21.2",
+      "targetUpstreamCommit": "be374583a64117bd349038aa2613ef19384aa91f",
+      "integrationMode": "merge",
+      "integratedAt": "2026-12-11T06:37:47Z",
+      "recordedAt": "2026-12-11T06:57:00Z",
+      "envharborVersion": "4.21.2",
+      "integrationCommits": ["c5b78802ad5255b98702606019f28565340a5ae5"],
+      "delta": {
+        "commits": 22,
+        "files": 121,
+        "comparison": "git diff 133368e290f945c35d6464f17880f66890f91920 be374583a64117bd349038aa2613ef19384aa91f"
+      },
+      "dispositions": {
+        "accepted": [
+          "Homebrew: keep or clean old formula versions (CleanupOldVersions.vue, UpgradeController/UpgradeDialog/brew index, Brew/UpgradeCatalog, Brew/UpgradeTypes, HomebrewOperationCoordinator, ForkManager keepOldVersions plumbing, cleanup action guarded by a catalog fingerprint and a Cellar identity check).",
+          "MySQL/MariaDB: backup hardening through Mysql/DatabaseDump.ts (MYSQL_PWD instead of argv passwords, --defaults-file, staged --result-file, database-name validation, fixed failure text).",
+          "PostgreSQL: attributable startup diagnosis (Postgresql/startupDiagnosis.ts, dedicated pg.log read, netsh exclusion-range hint).",
+          "frpc plugin: host config editor reuse, localized FRP client workflows, plugin locale files, plugin version 0.4.9.",
+          "plugins/registry.json: pinned checksum refresh for the official plugins.",
+          "Locale keys for appLog and versionmanager across the shipped languages.",
+          "Upstream tests: postgresql-startup-diagnosis, Homebrew upgrade suites, renderer operation boundaries."
+        ],
+        "equivalent": [],
+        "adapted": [
+          "Conflict resolution kept the fork's AGENTS.md, README.md and package.json description, author and copyright; upstream's copies of those files were not taken.",
+          "package.json version 4.21.2 is taken from the upstream release; the fork keeps its own engines range and metadata.",
+          "The .github version-build workflow changes are not applied because the fork deleted those workflows on purpose; the two community workflows stay canonical.",
+          "renderer-operation-boundaries asserts the fork's AGENTS.md boundary rules in the fork's wording instead of upstream's sentences; the rules covered are the same and the fork section is longer."
+        ],
+        "deferred": [
+          "Dependency bumps carried by the release: tar 8.0.2, vite 6.4.5, ip-address 10.7.7, brace-expansion 1.1.22/2.1.8/5.1.2, js-yaml 3.15.2, plus the engines bump from >=18.0.0 to ^22.17.0 || >=24.2.0. package.json dependency ranges and yarn.lock stay byte-identical to the pre-merge tree, and Electron stays 39.8.10. With the upstream ranges in place the frozen install fails with 'Your lockfile needs to be updated, but yarn was run with --frozen-lockfile'; with the fork ranges yarn deps:install exits 0."
+        ],
+        "excluded": [
+          "Upstream release automation: .github/workflows/release.yml and .github/scripts/prepare-release.rb.",
+          "Upstream README.md, AGENTS.md and RELEASE_NOTES.md documentation changes."
+        ]
+      },
+      "exceptions": [
+        "dependency-bumps-deferred",
+        "upstream-release-automation-excluded",
+        "upstream-docs-excluded"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "dependency-bumps-deferred",
+      "scope": "v4.21.2",
+      "subject": "Dependency ranges and yarn.lock",
+      "material": false,
+      "reason": "The 2026-12-11 update brief holds LOCKFILE_UPDATE=NO and DEPENDENCY_UPGRADES=NO. The deferred bumps are patch or major updates of dev and utility packages that no accepted upstream change requires, and the engines range is a policy change rather than a code dependency. Taking the upstream ranges while yarn.lock stays frozen makes yarn deps:install fail at the frozen-lockfile check; keeping the fork ranges installs cleanly and preserves the Electron 39.8.10 pin the packaged candidates were built from.",
+      "disposition": "deferred",
+      "followUp": "Take the same upstream bumps in a dedicated dependency change with its own lockfile regeneration and packaged qualification."
+    },
+    {
+      "id": "upstream-release-automation-excluded",
+      "scope": "v4.21.2",
+      "subject": ".github release automation",
+      "material": false,
+      "reason": "The fork releases through .github/workflows/community-ci.yml and community-release.yml under a protected environment. Importing upstream's release workflow or its version-build workflows would add an ungated publication path.",
+      "disposition": "excluded",
+      "followUp": "None. Re-check on every upstream update that no upstream workflow is reintroduced."
+    },
+    {
+      "id": "upstream-docs-excluded",
+      "scope": "v4.21.2",
+      "subject": "README.md, AGENTS.md, RELEASE_NOTES.md",
+      "material": false,
+      "reason": "These files are fork-owned governance and product documentation; upstream's text would drop the community identity and the repository rules.",
+      "disposition": "excluded",
+      "followUp": "None. Upstream release content is summarised in CHANGELOG.md instead."
+    }
+  ]
+}

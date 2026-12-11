@@ -298,7 +298,8 @@ test('the uploaded artifact set includes the notices, SBOM and evidence', () => 
   assert.ok(upload, 'the build must upload artifacts')
   const paths = upload.with.path as string
   for (const file of [
-    'release-community/*.exe',
+    'release-community/EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe',
+    'release-community/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe',
     'release-community/EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
     'release-community/SHA256SUMS.txt',
     'release-community/LICENSE',
@@ -310,6 +311,7 @@ test('the uploaded artifact set includes the notices, SBOM and evidence', () => 
   ]) {
     assert.ok(paths.includes(file), `${file} must be uploaded`)
   }
+  assert.doesNotMatch(paths, /\*\.exe/, 'no executable wildcard may enter the upload')
   assert.equal(upload.with['if-no-files-found'], 'error')
 })
 

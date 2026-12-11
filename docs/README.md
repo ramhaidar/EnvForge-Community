@@ -21,6 +21,7 @@ repository's written material; each route names the folder that owns that subjec
 | Permanent agent and maintainer rules | [../AGENTS.md](../AGENTS.md) |
 | How the community build is produced | [../COMMUNITY-BUILD.md](../COMMUNITY-BUILD.md) |
 | Tooling groups, smoke walkthroughs | [development/](development/) |
+| Which upstream FlyEnv commits are integrated, and the update procedure | [development/upstream-sync.md](development/upstream-sync.md), [development/upstream-sync.json](development/upstream-sync.json) |
 
 ## Release status and records
 

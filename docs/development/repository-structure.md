@@ -36,7 +36,7 @@ Root configuration that must stay at the root because tooling resolves it there:
 | --- | --- |
 | `docs/README.md` | Index. Start here. |
 | `docs/guide/` | Current user guides: installation, portable use, UI, troubleshooting, data migration. |
-| `docs/development/` | How to work on this repository: structure (this file), the community build, smoke walkthroughs, upstream contributor orientation. |
+| `docs/development/` | How to work on this repository: structure (this file), the community build, smoke walkthroughs, upstream contributor orientation, and the upstream sync checkpoint (`upstream-sync.json`) with its procedure (`upstream-sync.md`). |
 | `docs/branding/` | Design sources: `design-system.md`, `assets/`, `previews/`, `kit-readme.md`, and `archive/` for kit provenance. |
 | `docs/legal/` | Rights, licence and branding evidence. |
 | `docs/release/` | Canonical release records: verdict, acceptance matrix, gates, known issues, licence inventory, SBOM, compliance reports. |
@@ -109,6 +109,8 @@ name the files directly. Going forward:
 | --- | --- |
 | `corepack yarn check:repo-layout` | Read-only layout check: unapproved root entries, banned residual folders, missing canonical records. Never deletes or fixes anything. |
 | `corepack yarn test:repo-layout` | Fixture tests for that checker. |
+| `corepack yarn check:upstream-sync [--verify-git] [--require-tag v<version>]` | Read-only validation of the upstream provenance record; `--verify-git` adds local object and ancestry proof. |
+| `corepack yarn test:upstream-sync` | Fixture tests for that validator. |
 | `corepack yarn test:community` | The main local regression set for community behaviour and records. |
 | `git diff --check` | Whitespace and conflict-marker check. |
 
