@@ -70,9 +70,10 @@ Branding is applied through `src/shared/community-branding.ts` and the classific
 | `docs/guide` | User-facing installation, portable, migration, troubleshooting, UI guides |
 | `docs/release` | Baseline, acceptance matrix, final verdict, known issues, licence inventory, SBOM, qualification evidence |
 | `docs/legal` | Branding assets, migration map, redistribution review |
-| `design`, `preview`, `static` | Brand vectors, installer artwork, runtime static assets and preload bundles |
+| `docs/branding` | Design sources: wordmarks, symbol, banner, installer previews, design system |
+| `build`, `static` | Shipped icons and installer artwork, runtime static assets and preload bundles |
 
-Architecture detail lives in [DEV.md](DEV.md) and [AGENTS.md](AGENTS.md); the release evidence lives in `docs/release/`.
+Architecture detail lives in [AGENTS.md](AGENTS.md); upstream architecture orientation is archived at [docs/development/upstream-dev-guide.md](docs/development/upstream-dev-guide.md). The release evidence lives in `docs/release/`. The full documentation index is [docs/README.md](docs/README.md).
 
 ## Prerequisites
 
