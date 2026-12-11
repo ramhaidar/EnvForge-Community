@@ -2,8 +2,8 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "EnvForge Community 4.21.1 production dependencies",
-  "documentNamespace": "https://example.invalid/spdx/envforge-community-4.21.1",
+  "name": "EnvHarbor Community 4.21.1 production dependencies",
+  "documentNamespace": "https://example.invalid/spdx/envharbor-community-4.21.1",
   "creationInfo": {
     "created": "2026-12-07T00:00:00Z",
     "creators": [
@@ -13,8 +13,8 @@
   },
   "packages": [
     {
-      "SPDXID": "SPDXRef-Package-envforge-community",
-      "name": "envforge-community",
+      "SPDXID": "SPDXRef-Package-envharbor-community",
+      "name": "envharbor-community",
       "versionInfo": "4.21.1",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
@@ -5158,2570 +5158,2570 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-envforge-community"
+      "relatedSpdxElement": "SPDXRef-Package-envharbor-community"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--ayonli-jsext-1.9.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--babel-helper-string-parser-7.29.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--babel-helper-validator-identifier-7.29.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--babel-parser-7.29.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--babel-types-7.29.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--chainsafe-is-ip-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--eggjs-yauzl-2.11.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--hono-node-server-2.1.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--img-colour-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--img-sharp-win32-x64-0.35.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--intlify-core-base-11.4.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--intlify-devtools-types-11.4.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--intlify-message-compiler-11.4.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--intlify-shared-11.4.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--jridgewell-sourcemap-codec-1.5.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--leichtgewicht-ip-codec-2.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--ljharb-through-2.3.14"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--ltd-j-toml-1.38.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-component-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-frontmatter-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-headers-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-sfc-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-title-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-plugin-toc-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-shared-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--mdit-vue-types-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--modelcontextprotocol-sdk-1.32.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--nodable-entities-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--regexper-parser-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--regexper-render-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-core-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-engine-javascript-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-engine-oniguruma-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-langs-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-themes-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-transformers-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-types-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--shikijs-vscode-textmate-10.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--sindresorhus-is-4.6.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--svgdotjs-svg.js-3.2.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--szmarczak-http-timer-4.0.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-cacheable-request-6.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-hast-3.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-http-cache-semantics-4.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-keyv-3.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-linkify-it-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-markdown-it-14.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-mdast-4.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-mdurl-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-node-22.20.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-responselike-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-trusted-types-2.0.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--types-unist-3.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--ungap-structured-clone-1.3.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-compiler-core-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-compiler-dom-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-compiler-sfc-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-compiler-ssr-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-devtools-api-6.6.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-reactivity-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-runtime-core-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-runtime-dom-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-server-renderer-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--vue-shared-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--xmldom-xmldom-0.9.10"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--xpf0000-node-window-manager-0.0.16"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package--zeit-schemas-2.36.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-7zip-bin-5.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-7zip-min-electron-1.4.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-accepts-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-agent-base-7.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-aggregate-error-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ajv-8.20.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ajv-formats-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansi-align-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansi-colors-4.1.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansi-regex-5.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansi-styles-4.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-anynum-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-arch-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-arg-5.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-argparse-1.0.10"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-asn1-0.2.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-asynckit-0.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-atomically-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-auto-bind-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-available-typed-arrays-1.0.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-aws-ssl-profiles-1.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-axios-1.20.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-balanced-match-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bare-addon-resolve-1.11.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bare-module-resolve-1.12.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bare-semver-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bindings-1.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bl-1.2.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bluebird-3.7.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-body-parser-2.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-boolbase-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-boxen-7.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-brace-expansion-2.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-buffer-alloc-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-buffer-alloc-unsafe-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-buffer-crc32-0.2.13"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-buffer-fill-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-builder-util-runtime-9.7.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bunyan-1.8.15"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-bytes-3.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cacheable-lookup-5.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cacheable-request-7.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-call-bind-1.0.9"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-call-bind-apply-helpers-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-call-bound-1.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-camelcase-5.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ccount-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-chalk-5.6.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-chalk-template-0.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-character-entities-html4-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-character-entities-legacy-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-chardet-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cheerio-1.0.0-rc.10"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cheerio-select-1.6.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-clean-stack-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cli-boxes-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-clipboardy-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cliui-8.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-clone-response-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-color-convert-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-color-name-1.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-combined-stream-1.0.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-comma-separated-tokens-2.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-commander-2.20.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-compressible-2.0.18"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-compressing-1.10.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-compression-1.8.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-conf-14.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-content-disposition-0.5.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-content-type-1.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cookie-0.7.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cookie-signature-1.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-core-util-is-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cors-2.8.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cross-spawn-7.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-crypto-random-string-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-css-select-4.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-css-what-6.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-csstype-3.2.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-date-fns-4.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-debounce-fn-6.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-debug-4.4.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-decamelize-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-decompress-response-6.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-deep-extend-0.6.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-default-shell-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-defer-to-connect-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-define-data-property-1.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-delayed-stream-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-denque-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-depd-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dequal-2.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-detect-libc-2.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-devlop-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dns-packet-5.6.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dns2-2.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dohdec-5.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dom-serializer-1.4.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-domelementtype-2.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-domhandler-4.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dompurify-3.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-domutils-2.8.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dot-prop-9.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-drange-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dtrace-provider-0.8.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-dunder-proto-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ee-first-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-is-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-is-accelerator-0.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-is-dev-0.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-localshortcut-3.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-log-5.4.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-store-10.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-electron-updater-6.8.9"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-emoji-regex-8.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-encodeurl-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-end-of-stream-1.4.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-entities-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-env-paths-2.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-es-define-property-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-es-errors-1.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-es-object-atoms-1.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-es-set-tostringtag-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-escape-goat-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-escape-html-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-esm-3.2.25"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-estree-walker-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-etag-1.8.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-eventsource-3.0.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-eventsource-parser-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-execa-5.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-express-5.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-express-rate-limit-8.6.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-extend-shallow-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fast-deep-equal-3.1.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fast-uri-3.1.9"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fast-xml-builder-1.3.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fast-xml-parser-5.12.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fd-slicer2-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-file-uri-to-path-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-finalhandler-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-find-up-4.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-flushwritable-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-follow-redirects-1.16.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-for-each-0.3.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-form-data-4.0.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-forwarded-0.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fresh-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fs-constants-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fs-extra-11.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fs-native-extensions-1.5.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-fs.realpath-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ftp-srv-4.6.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-function-bind-1.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-generate-function-2.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-get-caller-file-2.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-get-intrinsic-1.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-get-proto-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-get-ready-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-get-stream-5.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-glob-7.2.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-gopd-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-got-11.8.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-graceful-fs-4.2.11"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-gray-matter-4.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-has-property-descriptors-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-has-symbols-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-has-tostringtag-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hasown-2.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hast-util-to-html-9.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hast-util-whitespace-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hono-4.13.18"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hostile-1.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-hpagent-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-html-void-elements-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-htmlparser2-5.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-http-cache-semantics-4.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-http-errors-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-http2-wrapper-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-https-proxy-agent-5.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-human-signals-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-iconv-lite-0.7.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-indent-string-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-inflight-1.0.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-inherits-2.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ini-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ip-1.1.9"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ip-address-10.7.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ip-regex-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ipaddr.js-2.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-callable-1.2.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-docker-2.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-extendable-0.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-fullwidth-code-point-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-plain-obj-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-port-reachable-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-promise-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-property-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-stream-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-typed-array-1.1.15"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-unsafe-2.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-is-wsl-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-isarray-2.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-isexe-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-jose-6.2.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-js-yaml-4.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-json-buffer-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-json-schema-traverse-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-json-schema-typed-8.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-json5-2.2.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-jsonfile-6.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-juice-8.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-keyboardevent-from-electron-accelerator-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-keyboardevents-areequal-0.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-keyv-4.5.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-kind-of-6.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lazy-val-1.0.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-linkify-it-5.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-locate-path-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lodash-4.18.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lodash-es-4.18.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lodash.escaperegexp-4.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lodash.isequal-4.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-long-5.3.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lowercase-keys-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-lru.min-1.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-magic-string-0.30.21"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-14.3.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-anchor-9.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-async-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-attrs-4.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-container-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-emoji-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-markdown-it-mathjax3-4.3.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-math-intrinsics-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mathjax-full-3.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mdast-util-to-hast-13.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mdurl-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-media-typer-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mensch-0.3.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-merge-descriptors-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-merge-options-3.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-merge-stream-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mhchemparser-4.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-micromark-util-character-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-micromark-util-encode-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-micromark-util-sanitize-uri-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-micromark-util-symbol-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-micromark-util-types-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mime-2.6.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mime-db-1.54.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mime-types-3.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mimic-fn-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mimic-function-5.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mimic-response-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-minimatch-3.1.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-minimist-1.2.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mj-context-menu-0.6.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mkdirp-0.5.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-moment-2.31.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ms-2.1.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mv-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-mysql2-3.23.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-named-placeholders-1.1.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-nan-2.28.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-nanoid-3.3.18"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ncp-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-negotiator-0.6.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-neoip-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-netmask-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-addon-api-7.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-fetch-2.7.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-forge-1.4.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-gyp-build-4.8.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-machine-id-1.1.12"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-pty-1.2.0-beta.15"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-node-rsa-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-nofilter-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-normalize-url-6.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-normalize.css-8.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-npm-check-updates-18.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-npm-run-path-4.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-nth-check-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-object-assign-4.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-object-inspect-1.13.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-on-finished-2.4.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-on-headers-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-once-1.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-onetime-5.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-oniguruma-parser-0.12.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-oniguruma-to-es-4.3.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-original-fs-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-cancelable-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-finally-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-limit-2.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-locate-4.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-map-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-timeout-3.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-try-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-p-wait-for-3.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-package-json-from-dist-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-parse5-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-parse5-htmlparser2-tree-adapter-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-parseurl-1.3.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-exists-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-expression-matcher-1.6.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-is-absolute-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-is-inside-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-key-3.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-path-to-regexp-3.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-pathe-2.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-pend-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-picocolors-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-pkce-challenge-5.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-port-numbers-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-possible-typed-array-names-1.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-postcss-8.5.26"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-private-ip-3.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-process-nextick-args-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-property-information-7.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-proxy-addr-2.0.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-proxy-from-env-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-pump-3.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-punycode-2.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-punycode.js-2.3.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-qs-6.17.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-quick-lru-5.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-randexp-0.5.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-range-parser-1.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-raw-body-3.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-rc-1.2.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-readable-stream-2.3.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-regex-6.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-regex-recursion-6.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-regex-utilities-2.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-registry-auth-token-3.3.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-registry-url-3.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-require-addon-1.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-require-directory-2.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-require-from-string-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-require-main-filename-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-resolve-alpn-1.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-responselike-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ret-0.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-rimraf-6.1.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-router-2.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-safe-buffer-5.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-safe-json-stringify-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-safer-buffer-2.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-sax-1.6.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-section-matter-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-semver-7.8.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-send-1.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-serve-14.2.6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-serve-handler-6.1.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-serve-static-2.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-set-blocking-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-set-function-length-1.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-setprototypeof-1.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-sharp-0.35.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-shebang-command-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-shebang-regex-3.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-shell-env-4.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-shiki-3.23.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-side-channel-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-side-channel-list-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-side-channel-map-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-side-channel-weakmap-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-signal-exit-3.0.7"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-slick-1.12.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-source-map-js-1.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-space-separated-tokens-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-speech-rule-engine-4.1.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-split-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-sprintf-js-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-sql-escaper-1.5.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-statuses-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-streamifier-0.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-string-decoder-1.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-string-width-4.2.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-stringify-entities-4.0.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-strip-ansi-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-strip-bom-string-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-strip-final-newline-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-strip-json-comments-3.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-strnum-2.5.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-stubborn-fs-2.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-stubborn-utils-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-sudo-prompt-9.2.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-tangerine-1.6.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-tar-stream-1.6.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-three-0.187.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-through-2.3.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-tiny-typed-emitter-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-to-buffer-1.2.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-toidentifier-1.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-tr46-0.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-trim-lines-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-tslib-2.8.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-type-fest-4.41.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-type-is-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-typed-array-buffer-1.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-uc.micro-2.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-uint8array-extras-1.5.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-undici-7.30.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-undici-types-6.21.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unist-util-is-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unist-util-position-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unist-util-stringify-position-4.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unist-util-visit-5.1.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unist-util-visit-parents-6.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-universalify-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-unpipe-1.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-update-check-1.5.4"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-util-deprecate-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-uuid-3.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-valid-data-url-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vary-1.1.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vfile-6.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vfile-message-4.0.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vue-3.5.41"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vue-i18n-11.4.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-vue-shadow-dom-4.2.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-resource-inliner-6.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-webidl-conversions-3.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-whatwg-url-5.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-when-exit-2.1.5"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-which-2.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-which-module-2.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-which-runtime-1.4.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-which-typed-array-1.1.22"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wicked-good-xpath-1.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-widest-line-4.0.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wrap-ansi-7.0.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wrappy-1.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ws-8.23.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-xml-naming-0.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-xtend-4.0.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-y18n-5.0.8"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-yamljs-0.3.0"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-yargs-15.4.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-yargs-parser-21.1.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-yazl-2.5.1"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-zod-4.4.3"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-zod-to-json-schema-3.25.2"
     },
     {
-      "spdxElementId": "SPDXRef-Package-envforge-community",
+      "spdxElementId": "SPDXRef-Package-envharbor-community",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-zwitch-2.0.4"
     }
