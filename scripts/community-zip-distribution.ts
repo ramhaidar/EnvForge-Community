@@ -18,10 +18,10 @@ import { createZipArchive, listZipEntries } from './lib/archive-tool'
 export const DEFAULT_UNPACKED_DIR = 'release-community/win-unpacked'
 
 export const zipArtifactName = (version: string): string =>
-  `EnvForge-Community-${version}-win64-portable.zip`
+  `EnvHarbor-Community-${version}-win64-portable.zip`
 
 /** Distributed readme. States what is and is not true of an extracted tree. */
-export const DISTRIBUTION_README = `EnvForge Community — extractable Windows x64 distribution
+export const DISTRIBUTION_README = `EnvHarbor Community — extractable Windows x64 distribution
 ================================================================
 
 This archive is the unpacked application, not the self-extracting portable executable.
@@ -29,7 +29,7 @@ This archive is the unpacked application, not the self-extracting portable execu
 Data root
 ---------
 Extracting this archive does NOT give the same data-root behaviour as the portable
-executable. Run EnvForge.exe and confirm where it writes its data before relying on
+executable. Run EnvHarbor.exe and confirm where it writes its data before relying on
 isolation. To keep this copy away from your normal data, set the documented community
 data-root environment variable for the session that launches it. Do not assume the
 extracted tree is portable merely because it was extracted.
@@ -73,6 +73,8 @@ export const assembleZipDistribution = (options: {
   allowFrozenMutation?: boolean
   /** Must be true: marks the caller as this helper's own fixture test. */
   internalFixture?: boolean
+  /** Overrides the preserved-candidate root; tests point it at their own fixture. */
+  preservedRoot?: string
 }): ZipResult => {
   if (options.internalFixture !== true) {
     throw new Error(
@@ -80,12 +82,12 @@ export const assembleZipDistribution = (options: {
     )
   }
   const from = options.from ?? DEFAULT_UNPACKED_DIR
-  if (!existsSync(join(from, 'EnvForge.exe'))) {
-    throw new Error(`unpacked application is missing EnvForge.exe: ${from}`)
+  if (!existsSync(join(from, 'EnvHarbor.exe'))) {
+    throw new Error(`unpacked application is missing EnvHarbor.exe: ${from}`)
   }
   // The distribution readme is written into the tree before zipping, so the tree must be a
   // staging copy. Writing into the preserved candidate would alter a frozen artifact.
-  const frozen = resolve('release-community') + sep
+  const frozen = resolve(options.preservedRoot ?? 'release-community') + sep
   if (resolve(from).startsWith(frozen) && options.allowFrozenMutation !== true) {
     throw new Error(
       [
@@ -105,7 +107,7 @@ const normalise = (entry: string): string =>
 
 /** Required members of a distributable ZIP. Paths are relative to the archive root. */
 export const zipRequirements = (): string[] => [
-  'EnvForge.exe',
+  'EnvHarbor.exe',
   'DISTRIBUTION-README.txt',
   'resources/app.asar',
   'resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib/libvips-42.dll',

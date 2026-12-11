@@ -280,10 +280,10 @@ test('publication re-verifies checksums and attaches every required asset', () =
     'sbom.spdx.json',
     'release-evidence.txt',
     'known-issues.md',
-    'EnvForge-Community-libvips-8.18.7-source.tar.gz',
+    'EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
     '--notes-file artifacts/RELEASE-NOTES.md',
-    'EnvForge-Community-Setup-${RELEASE_VERSION}.exe',
-    'EnvForge-Community-Portable-${RELEASE_VERSION}.exe'
+    'EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe',
+    'EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe'
   ]) {
     assert.ok(text.includes(asset), `${asset} must be attached to the release`)
   }
@@ -299,7 +299,7 @@ test('the uploaded artifact set includes the notices, SBOM and evidence', () => 
   const paths = upload.with.path as string
   for (const file of [
     'release-community/*.exe',
-    'release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz',
+    'release-community/EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
     'release-community/SHA256SUMS.txt',
     'release-community/LICENSE',
     'release-community/THIRD_PARTY_NOTICES.md',
@@ -391,8 +391,8 @@ test('publication attaches exact version-specific artifacts, never a wildcard', 
   const publish = steps.find((s) => (s.run ?? '').includes('gh release create'))
   assert.ok(publish?.run)
   assert.doesNotMatch(publish.run, /\.\/\*\.exe/, 'no wildcard executable arguments')
-  assert.match(publish.run, /EnvForge-Community-Setup-\$\{RELEASE_VERSION\}\.exe/)
-  assert.match(publish.run, /EnvForge-Community-Portable-\$\{RELEASE_VERSION\}\.exe/)
+  assert.match(publish.run, /EnvHarbor-Community-Setup-\$\{RELEASE_VERSION\}\.exe/)
+  assert.match(publish.run, /EnvHarbor-Community-Portable-\$\{RELEASE_VERSION\}\.exe/)
 })
 
 test('installation uses Yarn Classic frozen-lockfile semantics through the repository wrapper', () => {
@@ -581,7 +581,7 @@ test('the acceptance totals match the matrix rows and the verdict', () => {
   }
 })
 
-const NATIVE_SOURCE = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+const NATIVE_SOURCE = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
 
 test('the release workflow invokes the canonical full-release command, not binary-only packaging', () => {
   const { doc } = load('community-release.yml')

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const RUST_CAPTURE_TOOLCHAIN = '1.100.1' // measured capture in qualification FINAL-REPORT §0.5
-const bundleName = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+const bundleName = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
 
 export function runFullRelease({ root = projectRoot, prepareOnly = false, execute = spawnSync } = {}) {
   const env = { ...process.env, PATH: `${path.join(root, 'node_modules', '.bin')}${path.delimiter}${process.env.PATH ?? ''}` }

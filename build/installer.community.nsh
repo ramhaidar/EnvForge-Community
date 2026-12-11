@@ -1,4 +1,4 @@
-; EnvForge Community NSIS customization.
+; EnvHarbor Community NSIS customization.
 ; Does not force RequestExecutionLevel admin so per-user installs and uninstalls
 ; work without unnecessary UAC prompts, while allowElevation remains enabled.
 

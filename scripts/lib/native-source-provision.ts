@@ -83,7 +83,7 @@ export const ALLOWED_REDIRECT_HOSTS: Record<string, string[]> = {
 }
 
 /** Sent on every request, including the redirect probe. */
-export const PROVISION_USER_AGENT = 'envforge-release-tooling/1.0 (+native corresponding source)'
+export const PROVISION_USER_AGENT = 'envharbor-release-tooling/1.0 (+native corresponding source)'
 
 export interface ProvisionedComponent {
   id: string

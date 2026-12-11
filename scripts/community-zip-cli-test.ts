@@ -62,7 +62,7 @@ const makeCandidate = (
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, OWNERSHIP_MARKER), '2026-12-09T00:00:00.000Z\n')
   const unpacked = join(out, 'win-unpacked')
-  write(join(unpacked, 'EnvForge.exe'), 'executable-bytes')
+  write(join(unpacked, 'EnvHarbor.exe'), 'executable-bytes')
   write(join(unpacked, 'resources/app.asar'), 'asar-bytes')
   const dllDir = join(unpacked, 'resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib')
   write(join(dllDir, 'libvips-42.dll'), 'dll-42')
@@ -86,15 +86,15 @@ const makeCandidate = (
     write(join(unpacked, 'resources/legal/licenses', required), `${required} fixture`)
   }
   if (options.updateConfig === true) write(join(unpacked, 'resources/app-update.yml'), 'feed')
-  const setup = join(out, 'EnvForge-Community-Setup-4.21.1.exe')
+  const setup = join(out, 'EnvHarbor-Community-Setup-4.21.1.exe')
   writeFileSync(setup, 'setup-bytes')
-  const portable = join(out, 'EnvForge-Community-Portable-4.21.1.exe')
+  const portable = join(out, 'EnvHarbor-Community-Portable-4.21.1.exe')
   writeFileSync(portable, 'portable-bytes')
   writeFileSync(
     join(out, 'SHA256SUMS.txt'),
     [
-      `${sha256(setup)}  EnvForge-Community-Setup-4.21.1.exe`,
-      `${sha256(portable)}  EnvForge-Community-Portable-4.21.1.exe`
+      `${sha256(setup)}  EnvHarbor-Community-Setup-4.21.1.exe`,
+      `${sha256(portable)}  EnvHarbor-Community-Portable-4.21.1.exe`
     ].join('\n') + '\n'
   )
   return unpacked
@@ -167,7 +167,7 @@ test('a link in the verbose listing is refused', () => {
 test('assembling refuses a source tree without provenance and writes nothing into it', () => {
   const root = mkdtempSync(join(tmpdir(), 'zip-noprov-'))
   const unpacked = join(root, 'unpacked')
-  write(join(unpacked, 'EnvForge.exe'), 'exe')
+  write(join(unpacked, 'EnvHarbor.exe'), 'exe')
   const before = readdirSync(unpacked).sort()
   assert.throws(
     () => assembleExtractableZip({ from: unpacked, out: root, version: '4.21.1' }),
@@ -182,7 +182,7 @@ test('assembling refuses an existing archive and leaves the source untouched', (
   const unpacked = makeCandidate(root)
   const out = join(root, 'out')
   mkdirSync(out)
-  const archive = join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')
+  const archive = join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')
   writeFileSync(archive, 'previous-archive')
   assert.throws(
     () => assembleExtractableZip({ from: unpacked, out, version: '4.21.1' }),
@@ -229,12 +229,12 @@ test('a real archive round-trips when a non-GNU tar is available', (t) => {
   }
   const root = mkdtempSync(join(tmpdir(), 'zip-real-'))
   const staged = join(root, 'staged')
-  write(join(staged, 'EnvForge.exe'), 'executable-bytes')
+  write(join(staged, 'EnvHarbor.exe'), 'executable-bytes')
   write(join(staged, 'resources/app.asar'), 'asar-bytes')
   const archive = join(root, 'a.zip')
   createZipArchive(archive, staged, tool)
   const members = listZipEntries(archive, tool)
-  assert.ok(members.some((m) => m.replace(/\\/g, '/').endsWith('EnvForge.exe')), members.join(','))
+  assert.ok(members.some((m) => m.replace(/\\/g, '/').endsWith('EnvHarbor.exe')), members.join(','))
   assert.deepEqual(
     zipMemberProblems(members, { verboseListing: listZipEntriesVerbose(archive, tool) }),
     []
@@ -243,7 +243,7 @@ test('a real archive round-trips when a non-GNU tar is available', (t) => {
   mkdirSync(extracted)
   extractZipArchive(archive, extracted, tool)
   assert.deepEqual(compareTrees(staged, extracted), [])
-  chmodSync(join(extracted, 'EnvForge.exe'), 0o644)
+  chmodSync(join(extracted, 'EnvHarbor.exe'), 0o644)
 })
 
 test('member names are refused for every Windows alias form', () => {
@@ -251,8 +251,8 @@ test('member names are refused for every Windows alias form', () => {
   assert.match(unsafeMemberName('C:\\windows\\x.dll') ?? '', /absolute drive path/)
   assert.match(unsafeMemberName('/etc/passwd') ?? '', /absolute path/)
   assert.match(unsafeMemberName('resources/app.asar:stream') ?? '', /alternate data stream/)
-  assert.match(unsafeMemberName('resources/EnvForge.exe.') ?? '', /trailing dot or space/)
-  assert.match(unsafeMemberName('resources/EnvForge.exe ') ?? '', /trailing dot or space/)
+  assert.match(unsafeMemberName('resources/EnvHarbor.exe.') ?? '', /trailing dot or space/)
+  assert.match(unsafeMemberName('resources/EnvHarbor.exe ') ?? '', /trailing dot or space/)
   assert.match(unsafeMemberName('resources//app.asar') ?? '', /empty path segment/)
   assert.equal(unsafeMemberName('./resources/app.asar'), null)
 })
@@ -273,10 +273,10 @@ test('a non-regular entry in the extracted tree fails the comparison', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'zip-skip-'))
   const staged = join(root, 'staged')
   const extracted = join(root, 'extracted')
-  write(join(staged, 'EnvForge.exe'), 'exe')
-  write(join(extracted, 'EnvForge.exe'), 'exe')
+  write(join(staged, 'EnvHarbor.exe'), 'exe')
+  write(join(extracted, 'EnvHarbor.exe'), 'exe')
   try {
-    symlinkSync(join(staged, 'EnvForge.exe'), join(extracted, 'link.exe'), 'file')
+    symlinkSync(join(staged, 'EnvHarbor.exe'), join(extracted, 'link.exe'), 'file')
   } catch {
     t.skip('symlink creation is not permitted on this host')
     return
@@ -337,10 +337,10 @@ test("provenance requires this version's own executables", () => {
   assert.deepEqual(provenanceProblems(unpacked, '4.21.1'), [])
   const missing = provenanceProblems(unpacked, '4.22.0')
   assert.ok(
-    missing.some((p) => p.includes('EnvForge-Community-Setup-4.22.0.exe')),
+    missing.some((p) => p.includes('EnvHarbor-Community-Setup-4.22.0.exe')),
     missing.join(' | ')
   )
-  assert.ok(missing.some((p) => p.includes('EnvForge-Community-Portable-4.22.0.exe')))
+  assert.ok(missing.some((p) => p.includes('EnvHarbor-Community-Portable-4.22.0.exe')))
 })
 
 test('payload identity is unverified without evidence and verified with a matching manifest', () => {
@@ -419,7 +419,7 @@ test('publishing never replaces an archive that appeared mid-run', () => {
   mkdirSync(out)
   // A listing-only run publishes under a non-release name, which is where this guard is exercised
   // without needing a real archive: the injected creator writes the winner at that path mid-run.
-  const winner = join(out, 'EnvForge-Community-4.21.1-win64-portable.listing-only.zip')
+  const winner = join(out, 'EnvHarbor-Community-4.21.1-win64-portable.listing-only.zip')
   assert.throws(
     () =>
       assembleExtractableZip({
@@ -447,7 +447,7 @@ test('a rejected archive never appears under the release name', () => {
   const unpacked = makeCandidate(root)
   const out = join(root, 'out')
   mkdirSync(out)
-  const release = join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')
+  const release = join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')
   assert.throws(
     () =>
       assembleExtractableZip({
@@ -476,7 +476,7 @@ test('an extraction or content failure never appears under the release name', ()
   const unpacked = makeCandidate(root)
   const out = join(root, 'out')
   mkdirSync(out)
-  const release = join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')
+  const release = join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')
   const extract = join(root, 'extract')
   const result = assembleExtractableZip({
     from: unpacked,
@@ -520,7 +520,7 @@ test('a listing-only run is never release-qualified and never takes the release 
   })
   assert.equal(result.releaseQualified, false)
   assert.match(result.zipPath, /\.listing-only\.zip$/)
-  assert.equal(existsSync(join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')), false)
+  assert.equal(existsSync(join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')), false)
   assert.ok(
     releaseProblems(result).some((p) => p.includes('no extraction pass')),
     releaseProblems(result).join(' | ')
@@ -548,7 +548,7 @@ test('an unverified payload never reports release-qualified success', (t) => {
   })
   // The archive was extracted, but the fixture is not a real licence inventory and the identity is
   // unverified: neither may produce a release-named file or a qualified result.
-  assert.equal(existsSync(join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')), false)
+  assert.equal(existsSync(join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')), false)
   const blocking = releaseProblems(result)
   assert.ok(
     blocking.some((p) => p.includes('payload identity is unverified')),
@@ -563,7 +563,7 @@ test('an existing destination archive is never replaced and never deleted', () =
   const unpacked = makeCandidate(root)
   const out = join(root, 'out')
   mkdirSync(out)
-  const sentinel = join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')
+  const sentinel = join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')
   writeFileSync(sentinel, 'sentinel-bytes')
   assert.throws(
     () => assembleExtractableZip({ from: unpacked, out, version: '4.21.1' }),
@@ -758,7 +758,7 @@ test('an extracted archive with no content problem but no payload identity never
 
   // Old behaviour: extraction succeeded, so the archive took the release name. The admission
   // predicate must now refuse it, and the reason must be provenance, not content.
-  assert.equal(existsSync(join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')), false)
+  assert.equal(existsSync(join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')), false)
   assert.match(result.zipPath, /\.NOT-RELEASE\.zip$/)
   assert.equal(result.releaseQualified, false)
   assert.ok(
@@ -805,6 +805,6 @@ test('the CLI exits 1 and prints no release-qualified success for an unverified 
   assert.equal(/release-qualified archive/.test(stdout), false, stdout)
   assert.match(stdout, /non-release archive/)
   assert.match(stderr, /FAIL payload identity is unverified/)
-  assert.equal(existsSync(join(out, 'EnvForge-Community-4.21.1-win64-portable.zip')), false)
-  assert.equal(existsSync(join(out, 'EnvForge-Community-4.21.1-win64-portable.NOT-RELEASE.zip')), true)
+  assert.equal(existsSync(join(out, 'EnvHarbor-Community-4.21.1-win64-portable.zip')), false)
+  assert.equal(existsSync(join(out, 'EnvHarbor-Community-4.21.1-win64-portable.NOT-RELEASE.zip')), true)
 })

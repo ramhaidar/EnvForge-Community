@@ -114,9 +114,9 @@ const addNativeSource = async (dir: string): Promise<NativeComponent[]> => {
 }
 
 test('the expected names are derived from the version, not hard-coded', () => {
-  assert.equal(expected.setup, 'EnvForge-Community-Setup-4.21.1.exe')
-  assert.equal(expected.portable, 'EnvForge-Community-Portable-4.21.1.exe')
-  assert.equal(expectedArtifacts('5.0.0').setup, 'EnvForge-Community-Setup-5.0.0.exe')
+  assert.equal(expected.setup, 'EnvHarbor-Community-Setup-4.21.1.exe')
+  assert.equal(expected.portable, 'EnvHarbor-Community-Portable-4.21.1.exe')
+  assert.equal(expectedArtifacts('5.0.0').setup, 'EnvHarbor-Community-Setup-5.0.0.exe')
 })
 
 test('both expected executables pass', () => {
@@ -138,7 +138,7 @@ test('a missing portable or a stray executable fails', () => {
 
 test('a differently named version fails', () => {
   const problems = validateArtifactNames(
-    ['EnvForge-Community-Setup-4.20.0.exe', expected.portable],
+    ['EnvHarbor-Community-Setup-4.20.0.exe', expected.portable],
     version
   )
   assert.match(problems.join(' '), /missing installer/)
@@ -206,8 +206,8 @@ test('a release directory carrying an update descriptor fails end to end', () =>
 test('checksums cover exactly the two executables and verify', () => {
   const { dir } = makeTree()
   const body = writeChecksums(dir, [expected.setup, expected.portable])
-  assert.match(body, /EnvForge-Community-Portable-4\.21\.1\.exe/)
-  assert.match(body, /EnvForge-Community-Setup-4\.21\.1\.exe/)
+  assert.match(body, /EnvHarbor-Community-Portable-4\.21\.1\.exe/)
+  assert.match(body, /EnvHarbor-Community-Setup-4\.21\.1\.exe/)
 
   const written = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8')
   assert.equal(written, body)
@@ -273,10 +273,10 @@ test('a clean packaged tree passes and a missing asar is reported', () => {
 
 test('packaged metadata must agree with the declared version', () => {
   const good = {
-    file: 'EnvForge-Community-Setup-4.21.1.exe',
-    company: 'EnvForge Community contributors',
-    product: 'EnvForge Community',
-    copyright: 'Copyright 2026 EnvForge Community contributors',
+    file: 'EnvHarbor-Community-Setup-4.21.1.exe',
+    company: 'EnvHarbor Community contributors',
+    product: 'EnvHarbor Community',
+    copyright: 'Copyright 2026 EnvHarbor Community contributors',
     version: '4.21.1'
   }
   assert.deepEqual(metadataProblems([good], '4.21.1'), [])
@@ -343,7 +343,7 @@ test('strict mode fails when the native corresponding-source bundle is absent', 
   })
   assert.match(
     problems.join(' '),
-    /required native corresponding-source bundle is missing: EnvForge-Community-native-source-8\.18\.7\.tar\.gz/
+    /required native corresponding-source bundle is missing: EnvHarbor-Community-native-source-8\.18\.7\.tar\.gz/
   )
 })
 

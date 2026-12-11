@@ -739,7 +739,7 @@ const fetchToFile = async (url: string, dest: string): Promise<void> => {
   const response = await fetch(url, {
     redirect: 'follow',
     // GitLab's archive endpoint rejects requests without a User-Agent.
-    headers: { 'user-agent': 'envforge-release-tooling/1.0 (+compliance assembly)' }
+    headers: { 'user-agent': 'envharbor-release-tooling/1.0 (+compliance assembly)' }
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} ${response.statusText}`)

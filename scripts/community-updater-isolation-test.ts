@@ -24,7 +24,7 @@ test('renderer never sends updater IPC in community mode and About identifies co
   const store = source('src/render/store/app.ts')
   assert.match(store, /shouldCheckForUpdates\([^)]*\)/)
   const about = source('src/render/components/About/index.vue')
-  assert.match(about, /EnvForge Community/)
+  assert.match(about, /EnvHarbor Community/)
   assert.match(about, /based on FlyEnv/i)
   assert.doesNotMatch(about, /flyenv\.com|github\.com\/xpf0000\/FlyEnv|checkUpdate\(/i)
   const auto = source('src/render/components/Setup/AutoUpdate/index.vue')

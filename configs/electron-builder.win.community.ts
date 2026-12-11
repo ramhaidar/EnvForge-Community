@@ -3,13 +3,13 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import productionConfig from './electron-builder.win'
 
-const artifactName = 'EnvForge-Community-Setup-${version}.${ext}'
+const artifactName = 'EnvHarbor-Community-Setup-${version}.${ext}'
 
 const config: Configuration = {
   ...productionConfig,
-  productName: 'EnvForge Community',
-  executableName: 'EnvForge',
-  appId: 'org.envforge.community',
+  productName: 'EnvHarbor Community',
+  executableName: 'EnvHarbor',
+  appId: 'org.envharbor.community',
   // `node-rsa` is no longer imported anywhere in the shipped bundles: it existed only to
   // obfuscate the local site list with an embedded private key, which is gone. Dropping it
   // from the package removes unused RSA code (and its PEM boundary strings) from the
@@ -26,7 +26,7 @@ const config: Configuration = {
     ...productionConfig.win,
     artifactName,
     // Community builds ship their own original mark, never the upstream icon.
-    icon: 'build/icons/envforge/envforge.ico',
+    icon: 'build/icons/envharbor/envharbor.ico',
     // Community builds are distributed unsigned until a separate signing policy exists.
     signExecutable: false,
     target: [
@@ -44,16 +44,16 @@ const config: Configuration = {
     ...productionConfig.nsis,
     artifactName,
     include: 'build/installer.community.nsh',
-    installerIcon: 'build/icons/envforge/envforge.ico',
-    uninstallerIcon: 'build/icons/envforge/envforge.ico',
-    installerHeaderIcon: 'build/icons/envforge/envforge.ico',
-    installerSidebar: 'build/icons/envforge/installerSidebar.bmp',
-    installerHeader: 'build/icons/envforge/installerHeader.bmp'
+    installerIcon: 'build/icons/envharbor/envharbor.ico',
+    uninstallerIcon: 'build/icons/envharbor/envharbor.ico',
+    installerHeaderIcon: 'build/icons/envharbor/envharbor.ico',
+    installerSidebar: 'build/icons/envharbor/installerSidebar.bmp',
+    installerHeader: 'build/icons/envharbor/installerHeader.bmp'
   },
   portable: {
     ...productionConfig.portable,
-    artifactName: 'EnvForge-Community-Portable-${version}.${ext}',
-    unpackDirName: 'EnvForge-Community-Portable-${version}'
+    artifactName: 'EnvHarbor-Community-Portable-${version}.${ext}',
+    unpackDirName: 'EnvHarbor-Community-Portable-${version}'
   },
   // Notices travel with the application, not only with the release page: the installed
   // and portable builds must carry the same material the attachments carry.

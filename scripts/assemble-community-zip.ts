@@ -110,7 +110,7 @@ export const usage = (): string =>
   [
     'assemble-community-zip — build the extractable Windows x64 distribution from a verified build',
     '',
-    '  --from <dir>       unpacked application tree (must contain EnvForge.exe)',
+    '  --from <dir>       unpacked application tree (must contain EnvHarbor.exe)',
     '  --out <dir>        existing directory for the archive; must not already contain it',
     '  --version <x.y.z>  version used in the archive name',
     '  --stage <dir>      new directory for the exclusive staging copy (default: <out>/.stage)',
@@ -217,8 +217,8 @@ export const provenanceProblems = (from: string, version?: string): string[] => 
   if (version !== undefined) {
     const named = new Set(parsed.entries.map((entry) => entry.name.toLowerCase()))
     for (const required of [
-      `EnvForge-Community-Setup-${version}.exe`,
-      `EnvForge-Community-Portable-${version}.exe`
+      `EnvHarbor-Community-Setup-${version}.exe`,
+      `EnvHarbor-Community-Portable-${version}.exe`
     ]) {
       if (!named.has(required.toLowerCase())) {
         problems.push(`manifest does not name this version's ${required}`)
@@ -293,8 +293,8 @@ export const assembleExtractableZip = (options: AssembleOptions): AssembleResult
   const listVerbose = hooks.listZipEntriesVerbose ?? listZipEntriesVerbose
   const unpack = hooks.extractZipArchive ?? extractZipArchive
 
-  if (!existsSync(join(from, 'EnvForge.exe'))) {
-    throw new Error(`unpacked application is missing EnvForge.exe: ${from}`)
+  if (!existsSync(join(from, 'EnvHarbor.exe'))) {
+    throw new Error(`unpacked application is missing EnvHarbor.exe: ${from}`)
   }
   const provenance = provenanceProblems(from, options.version)
   if (provenance.length > 0) {
@@ -414,7 +414,7 @@ export const assembleExtractableZip = (options: AssembleOptions): AssembleResult
       problems.push(...validateNoUpdaterConfig(resources).map((p) => `updater: ${p}`))
     }
     for (const critical of [
-      'EnvForge.exe',
+      'EnvHarbor.exe',
       'resources/app.asar',
       'resources/app.asar.unpacked/node_modules/@img/sharp-win32-x64/lib/libvips-42.dll'
     ]) {

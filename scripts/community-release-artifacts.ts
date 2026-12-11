@@ -6,7 +6,7 @@
  *
  * It asserts the properties a release depends on and nothing else:
  *  - exactly the expected installer and portable executable, named from package.json;
- *  - publisher metadata identifies EnvForge Community (Windows only);
+ *  - publisher metadata identifies EnvHarbor Community (Windows only);
  *  - the required notice files are inside the packaged application, not only in the repo;
  *  - no upstream/FlyEnv update configuration was carried into the package;
  *  - SHA256SUMS.txt is written over the final artifacts.
@@ -25,7 +25,7 @@ import { validateNativeSourceBundle } from './assemble-libvips-source'
 export const RELEASE_DIR = 'release-community'
 
 /** The LGPL/MPL corresponding-source bundle, once a build produces one. */
-export const NATIVE_SOURCE_ARTIFACT = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+export const NATIVE_SOURCE_ARTIFACT = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
 
 export type ArtifactExpectation = {
   setup: string
@@ -35,10 +35,10 @@ export type ArtifactExpectation = {
 }
 
 export const expectedArtifacts = (version: string): ArtifactExpectation => ({
-  setup: `EnvForge-Community-Setup-${version}.exe`,
-  portable: `EnvForge-Community-Portable-${version}.exe`,
-  executable: 'EnvForge.exe',
-  libvipsSource: 'EnvForge-Community-libvips-8.18.7-source.tar.gz'
+  setup: `EnvHarbor-Community-Setup-${version}.exe`,
+  portable: `EnvHarbor-Community-Portable-${version}.exe`,
+  executable: 'EnvHarbor.exe',
+  libvipsSource: 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
 })
 
 export const readVersion = (): string => {
@@ -269,14 +269,14 @@ export const validateMetadata = (paths: string[]): { problems: string[]; note: s
 export const metadataProblems = (rows: Array<Record<string, any>>, version: string): string[] => {
   const problems: string[] = []
   for (const row of rows) {
-    if (!row.company || !/EnvForge/i.test(row.company)) {
+    if (!row.company || !/EnvHarbor/i.test(row.company)) {
       problems.push(`${row.file}: CompanyName is "${row.company ?? ''}"`)
     }
-    if (!row.product || !/EnvForge Community/i.test(row.product)) {
+    if (!row.product || !/EnvHarbor Community/i.test(row.product)) {
       problems.push(`${row.file}: ProductName is "${row.product ?? ''}"`)
     }
-    if (!row.copyright || !/EnvForge/i.test(row.copyright)) {
-      problems.push(`${row.file}: LegalCopyright does not name EnvForge Community`)
+    if (!row.copyright || !/EnvHarbor/i.test(row.copyright)) {
+      problems.push(`${row.file}: LegalCopyright does not name EnvHarbor Community`)
     }
     if (/Pengfei|FlyEnv/i.test(row.company ?? '')) {
       problems.push(`${row.file}: publisher metadata still names the upstream author`)

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runFullRelease, RUST_CAPTURE_TOOLCHAIN } from './run-community-release.mjs'
 
-const bundleName = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+const bundleName = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
 function fixture(t, failAt = '', options = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'envforge-release-sequence-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))

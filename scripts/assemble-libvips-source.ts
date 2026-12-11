@@ -18,7 +18,7 @@ import { createArchive, extractTarArchive, listArchiveEntries, listArchiveEntrie
 import { findLinkedArchiveMembers, findUnsafeMemberNames } from './lib/archive-safety'
 import { NATIVE_COMPONENTS, type NativeComponent, trustedSourcePin } from './native-compliance'
 
-export const LIBVIPS_SOURCE_BUNDLE_NAME = 'EnvForge-Community-libvips-8.18.7-source.tar.gz'
+export const LIBVIPS_SOURCE_BUNDLE_NAME = 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
 
 export interface SourceComponentSpec {
   id: string
@@ -155,7 +155,7 @@ if (isEntrypoint) {
   console.log(JSON.stringify(manifest, null, 2))
 }
 
-export const NATIVE_SOURCE_BUNDLE_NAME = 'EnvForge-Community-native-source-8.18.7.tar.gz'
+export const NATIVE_SOURCE_BUNDLE_NAME = 'EnvHarbor-Community-native-source-8.18.7.tar.gz'
 
 export interface NativeSourceResult {
   bundlePath: string

@@ -77,8 +77,8 @@ const sbom = {
   spdxVersion: 'SPDX-2.3',
   dataLicense: 'CC0-1.0',
   SPDXID: 'SPDXRef-DOCUMENT',
-  name: 'EnvForge Community 4.21.1 production dependencies',
-  documentNamespace: 'https://example.invalid/spdx/envforge-community-4.21.1',
+  name: 'EnvHarbor Community 4.21.1 production dependencies',
+  documentNamespace: 'https://example.invalid/spdx/envharbor-community-4.21.1',
   creationInfo: {
     created,
     creators: ['Tool: scripts/generate-sbom.ts'],
@@ -87,8 +87,8 @@ const sbom = {
   },
   packages: [
     {
-      SPDXID: 'SPDXRef-Package-envforge-community',
-      name: 'envforge-community',
+      SPDXID: 'SPDXRef-Package-envharbor-community',
+      name: 'envharbor-community',
       versionInfo: rootPkg.version ?? '4.21.1',
       downloadLocation: 'NOASSERTION',
       filesAnalyzed: false,
@@ -113,10 +113,10 @@ const sbom = {
     {
       spdxElementId: 'SPDXRef-DOCUMENT',
       relationshipType: 'DESCRIBES',
-      relatedSpdxElement: 'SPDXRef-Package-envforge-community'
+      relatedSpdxElement: 'SPDXRef-Package-envharbor-community'
     },
     ...components.map((component) => ({
-      spdxElementId: 'SPDXRef-Package-envforge-community',
+      spdxElementId: 'SPDXRef-Package-envharbor-community',
       relationshipType: 'DEPENDS_ON',
       relatedSpdxElement: spdxId(component.name, component.version)
     }))

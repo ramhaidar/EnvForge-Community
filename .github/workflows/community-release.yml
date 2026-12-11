@@ -280,7 +280,7 @@ jobs:
         run: |
           set -eu
           {
-            echo "EnvForge Community release evidence"
+            echo "EnvHarbor Community release evidence"
             echo "version: ${RELEASE_VERSION}"
             echo "mode: ${RELEASE_MODE}"
             echo "source_commit: ${SOURCE_COMMIT}"
@@ -315,7 +315,7 @@ jobs:
           set -eu
           cd release-community
           rm -f SHA256SUMS.txt
-          sha256sum "EnvForge-Community-Setup-${RELEASE_VERSION}.exe" "EnvForge-Community-Portable-${RELEASE_VERSION}.exe" EnvForge-Community-libvips-8.18.7-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
+          sha256sum "EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe" "EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe" EnvHarbor-Community-libvips-8.18.7-source.tar.gz EnvHarbor-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Read the repository visibility
@@ -352,11 +352,11 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: steps.admission.outputs.allow_binaries == 'true'
         with:
-          name: envforge-windows-unsigned
+          name: envharbor-windows-unsigned
           path: |
             release-community/*.exe
-            release-community/EnvForge-Community-libvips-8.18.7-source.tar.gz
-            release-community/EnvForge-Community-native-source-8.18.7.tar.gz
+            release-community/EnvHarbor-Community-libvips-8.18.7-source.tar.gz
+            release-community/EnvHarbor-Community-native-source-8.18.7.tar.gz
             release-community/SHA256SUMS.txt
             release-community/LICENSE
             release-community/THIRD_PARTY_NOTICES.md
@@ -386,7 +386,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: envforge-windows-unsigned
+          name: envharbor-windows-unsigned
           path: artifacts
 
       - name: Confirm the environment is really protected
@@ -431,12 +431,12 @@ jobs:
       - name: Re-verify the recorded checksums and required assets
         working-directory: artifacts
         env:
-          SETUP_NAME: EnvForge-Community-Setup-${{ needs.guard.outputs.version }}.exe
-          PORTABLE_NAME: EnvForge-Community-Portable-${{ needs.guard.outputs.version }}.exe
+          SETUP_NAME: EnvHarbor-Community-Setup-${{ needs.guard.outputs.version }}.exe
+          PORTABLE_NAME: EnvHarbor-Community-Portable-${{ needs.guard.outputs.version }}.exe
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md EnvForge-Community-libvips-8.18.7-source.tar.gz EnvForge-Community-native-source-8.18.7.tar.gz; do
+          for required in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json release-evidence.txt RELEASE-NOTES.md known-issues.md EnvHarbor-Community-libvips-8.18.7-source.tar.gz EnvHarbor-Community-native-source-8.18.7.tar.gz; do
             test -s "${required}"
           done
           # Exact version-specific names: a wildcard would also accept a stale or renamed file.
@@ -459,10 +459,10 @@ jobs:
           # Explicit target repository: gh must never guess from the runner's git remote.
           export GH_REPO="${GITHUB_REPOSITORY}"
           gh release create "v${RELEASE_VERSION}" \
-            "artifacts/EnvForge-Community-Setup-${RELEASE_VERSION}.exe" \
-            "artifacts/EnvForge-Community-Portable-${RELEASE_VERSION}.exe" \
-            artifacts/EnvForge-Community-libvips-8.18.7-source.tar.gz \
-            artifacts/EnvForge-Community-native-source-8.18.7.tar.gz \
+            "artifacts/EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe" \
+            "artifacts/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe" \
+            artifacts/EnvHarbor-Community-libvips-8.18.7-source.tar.gz \
+            artifacts/EnvHarbor-Community-native-source-8.18.7.tar.gz \
             artifacts/SHA256SUMS.txt \
             artifacts/LICENSE \
             artifacts/THIRD_PARTY_NOTICES.md \
@@ -470,6 +470,6 @@ jobs:
             artifacts/sbom.spdx.json \
             artifacts/release-evidence.txt \
             artifacts/known-issues.md \
-            --title "EnvForge Community ${RELEASE_VERSION}" \
+            --title "EnvHarbor Community ${RELEASE_VERSION}" \
             --notes-file artifacts/RELEASE-NOTES.md \
             --verify-tag

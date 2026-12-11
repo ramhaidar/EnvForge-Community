@@ -29,7 +29,7 @@ const makeUnpacked = (): { from: string; outDir: string } => {
   const from = join(root, 'win-unpacked')
   const outDir = mkdtempSync(join(workDir, 'out-'))
   mkdirSync(from, { recursive: true })
-  writeFileSync(join(from, 'EnvForge.exe'), 'stub executable')
+  writeFileSync(join(from, 'EnvHarbor.exe'), 'stub executable')
   const libDir = join(
     from,
     'resources',
@@ -55,7 +55,7 @@ const makeUnpacked = (): { from: string; outDir: string } => {
 }
 
 test('the archive name is derived from the version', () => {
-  assert.equal(zipArtifactName('4.21.1'), 'EnvForge-Community-4.21.1-win64-portable.zip')
+  assert.equal(zipArtifactName('4.21.1'), 'EnvHarbor-Community-4.21.1-win64-portable.zip')
 })
 
 test('a complete unpacked tree assembles into a valid ZIP', () => {
@@ -108,10 +108,10 @@ test('a ZIP that smuggles an update configuration fails validation', () => {
 
 test('an unpacked tree without the application executable is refused', () => {
   const { from, outDir } = makeUnpacked()
-  rmSync(join(from, 'EnvForge.exe'))
+  rmSync(join(from, 'EnvHarbor.exe'))
   assert.throws(
     () => assembleZipDistribution({ from, outDir, version: '4.21.1', internalFixture: true }),
-    /missing EnvForge\.exe/
+    /missing EnvHarbor\.exe/
   )
 })
 
@@ -122,18 +122,24 @@ test('the readme does not claim portable semantics for an extracted tree', () =>
 })
 
 test('writing the readme into the preserved candidate directory is refused', () => {
-  // The readme is written into the tree before zipping. The frozen fifteenth build must not
-  // be modified, so a caller has to stage a copy first.
+  // The readme is written into the tree before zipping. A frozen candidate must not
+  // be modified, so the guard refuses any path inside the preserved root.
+  const preservedRoot = mkdtempSync(join(workDir, 'preserved-'))
+  const from = join(preservedRoot, 'win-unpacked')
+  mkdirSync(from, { recursive: true })
+  writeFileSync(join(from, 'EnvHarbor.exe'), 'stub executable')
   assert.throws(
     () =>
       assembleZipDistribution({
-        from: 'release-community/win-unpacked',
+        from,
         outDir: workDir,
         version: '4.21.1',
-        internalFixture: true
+        internalFixture: true,
+        preservedRoot
       }),
     /refusing to write the distribution readme into the preserved candidate/
   )
+  assert.equal(existsSync(join(from, 'DISTRIBUTION-README.txt')), false)
 })
 
 test('the fixture helper refuses a call that did not opt in as internal', () => {
