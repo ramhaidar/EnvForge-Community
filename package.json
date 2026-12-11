@@ -227,7 +227,6 @@
     "@types/child-process-promise": "^2.2.6",
     "@types/crypto-js": "^4.2.2",
     "@types/dns2": "^2.0.9",
-    "@types/dompurify": "^3.2.0",
     "@types/fs-extra": "^11.0.4",
     "@types/ini": "^4.1.1",
     "@types/ip": "^1.1.3",
