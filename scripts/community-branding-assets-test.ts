@@ -1,17 +1,19 @@
 /**
- * Guards the EnvForge identity assets: the vector source, the raster ladder, the ICO
- * container, the NSIS installer graphics, and the runtime wiring that selects them.
- * Every frame in the ICO must be byte-identical to the matching PNG, so the ladder
- * cannot drift from its vector source.
+ * Guards the EnvHarbor identity assets: the editable vectors, the raster ladder, the
+ * ICO container, the NSIS installer graphics, the About tile, and the runtime wiring
+ * that selects them. Every frame in the ICO must be byte-identical to the matching
+ * PNG, and the About tile must be byte-identical to the 256 px ladder entry, so
+ * neither can drift from its vector source.
  */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 
-const ICON_DIR = resolve('build/icons/envforge')
+const ICON_DIR = resolve('build/icons/envharbor')
 const PNG_SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 type IcoFrame = { size: number; offset: number; length: number }
 
@@ -35,8 +37,8 @@ function readIcoFrames(file: string): IcoFrame[] {
 
 test('vector sources exist and stay editable', () => {
   for (const name of [
-    'envforge-mark.svg',
-    'envforge-mark-active.svg',
+    'envharbor-mark.svg',
+    'envharbor-mark-active.svg',
     'installer-sidebar.svg',
     'installer-header.svg'
   ]) {
@@ -52,18 +54,14 @@ test('raster ladder covers every required size', () => {
     const file = resolve(ICON_DIR, `${size}x${size}.png`)
     assert.ok(existsSync(file), `${size}x${size}.png must exist`)
     const png = readFileSync(file)
-    assert.deepEqual(
-      [...png.subarray(0, 8)],
-      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
-      `${size}x${size}.png must be a PNG`
-    )
+    assert.deepEqual([...png.subarray(0, 8)], PNG_MAGIC, `${size}x${size}.png must be a PNG`)
     assert.equal(png.readUInt32BE(16), size, `${size}x${size}.png width`)
     assert.equal(png.readUInt32BE(20), size, `${size}x${size}.png height`)
   }
 })
 
 test('ICO holds every size and each frame matches its PNG byte for byte', () => {
-  const icoPath = resolve(ICON_DIR, 'envforge.ico')
+  const icoPath = resolve(ICON_DIR, 'envharbor.ico')
   const ico = readFileSync(icoPath)
   const frames = readIcoFrames(icoPath)
   assert.deepEqual(
@@ -92,46 +90,109 @@ test('NSIS installer graphics are 24-bit bitmaps of the required geometry', () =
     assert.equal(bmp.readInt32LE(18), width, `${name} width`)
     assert.equal(bmp.readInt32LE(22), height, `${name} height`)
     assert.equal(bmp.readUInt16LE(28), 24, `${name} must be 24-bit`)
+    assert.equal(bmp.readUInt32LE(2), bmp.byteLength, `${name} file size header`)
   }
 })
 
-test('community builder config uses the EnvForge identity and the official build does not', () => {
+test('community builder config uses the EnvHarbor identity and the official build does not', () => {
   const community = readFileSync(resolve('configs/electron-builder.win.community.ts'), 'utf8')
   for (const value of [
-    'build/icons/envforge/envforge.ico',
-    'build/icons/envforge/installerSidebar.bmp',
-    'build/icons/envforge/installerHeader.bmp'
+    "productName: 'EnvHarbor Community'",
+    "executableName: 'EnvHarbor'",
+    "appId: 'org.envharbor.community'",
+    'build/icons/envharbor/envharbor.ico',
+    'build/icons/envharbor/installerSidebar.bmp',
+    'build/icons/envharbor/installerHeader.bmp',
+    'EnvHarbor-Community-Setup-${version}.${ext}',
+    'EnvHarbor-Community-Portable-${version}.${ext}'
   ]) {
-    assert.match(community, new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.ok(community.includes(value), `community builder config must contain ${value}`)
   }
+  assert.doesNotMatch(community, /envforge/i, 'no EnvForge asset path may survive in the community config')
   const official = readFileSync(resolve('configs/electron-builder.win.ts'), 'utf8')
   assert.match(official, /icon: 'build\/icon\.ico'/)
-  assert.doesNotMatch(official, /envforge/)
+  assert.doesNotMatch(official, /envharbor/i)
+  assert.doesNotMatch(official, /envforge/i)
 })
 
 test('runtime surfaces reference assets that exist', () => {
   const tray = readFileSync(resolve('src/main/ui/TrayManager.ts'), 'utf8')
-  assert.match(tray, /join\(global\.__static, 'envforge'\)/)
+  assert.match(tray, /join\(global\.__static, 'envharbor'\)/)
   assert.match(tray, /32x32@1x\.png/)
   assert.match(tray, /32x32_active@1x\.png/)
+  assert.doesNotMatch(tray, /'envforge'/, 'the tray must not read the legacy community directory')
   for (const name of ['32x32@1x.png', '32x32@2x.png', '32x32_active@1x.png', '32x32_active@2x.png']) {
-    assert.ok(existsSync(resolve('static/envforge', name)), `static/envforge/${name} must exist`)
+    const file = resolve('static/envharbor', name)
+    assert.ok(existsSync(file), `static/envharbor/${name} must exist`)
+    const png = readFileSync(file)
+    assert.deepEqual([...png.subarray(0, 8)], PNG_MAGIC, `${name} must be a PNG`)
+    const expected = name.includes('@2x') ? 64 : 32
+    assert.equal(png.readUInt32BE(16), expected, `${name} width`)
+    assert.equal(png.readUInt32BE(20), expected, `${name} height`)
   }
 
   const about = readFileSync(resolve('src/render/components/About/index.vue'), 'utf8')
-  assert.match(about, /app-icon--envforge/)
-  assert.ok(existsSync(resolve('src/render/assets/envforge-256.png')))
+  assert.match(about, /app-icon--envharbor/)
+  assert.match(about, /EnvHarbor Community — based on FlyEnv; not endorsed by upstream\./)
+  assert.ok(existsSync(resolve('src/render/assets/envharbor-256.png')))
 
   const style = readFileSync(resolve('src/render/style/index.scss'), 'utf8')
-  assert.match(style, /assets\/envforge-256\.png/)
+  assert.match(style, /&--envharbor \{/)
+  assert.match(style, /assets\/envharbor-256\.png/)
+  assert.doesNotMatch(style, /envforge/i)
 })
 
-test('no EnvForge asset reuses an upstream file', () => {
+test('the About tile is byte-identical to the 256 px ladder entry', () => {
+  const ladder = readFileSync(resolve(ICON_DIR, '256x256.png'))
+  const about = readFileSync(resolve('src/render/assets/envharbor-256.png'))
+  assert.ok(ladder.equals(about), 'envharbor-256.png must equal build/icons/envharbor/256x256.png')
+})
+
+test('the active tray mark is a distinct raster from the idle mark', () => {
+  const idle = readFileSync(resolve('static/envharbor/32x32@1x.png'))
+  const active = readFileSync(resolve('static/envharbor/32x32_active@1x.png'))
+  assert.ok(!idle.equals(active), 'running state must not reuse the idle tray image')
+})
+
+test('the icon generator is wired to the EnvHarbor paths and keeps a compatibility alias', () => {
+  const generator = readFileSync(resolve('scripts/generate-envharbor-icons.ts'), 'utf8')
+  for (const value of [
+    "resolve('build/icons/envharbor/envharbor-mark.svg')",
+    "resolve('build/icons/envharbor/envharbor-mark-active.svg')",
+    "resolve('static/envharbor')",
+    "resolve('build/icons/envharbor')",
+    "resolve('src/render/assets')",
+    "'envharbor-256.png'",
+    "'envharbor.ico'"
+  ]) {
+    assert.ok(generator.includes(value), `generator must target ${value}`)
+  }
+  assert.doesNotMatch(generator, /envforge/i)
+  const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
+  assert.equal(pkg.scripts['test:envharbor-icons'], 'tsx scripts/generate-envharbor-icons.ts')
+  assert.equal(pkg.scripts['test:envforge-icons'], 'tsx scripts/generate-envharbor-icons.ts')
+  assert.equal(existsSync(resolve('scripts/generate-envforge-icons.ts')), false)
+})
+
+test('no EnvHarbor asset reuses an upstream file', () => {
   const upstream = readFileSync(resolve('build/icon.ico'))
-  const envforge = readFileSync(resolve(ICON_DIR, 'envforge.ico'))
-  assert.notEqual(envforge.byteLength, upstream.byteLength)
-  assert.ok(
-    !envforge.equals(upstream),
-    'the EnvForge icon must not be a copy of the upstream icon'
-  )
+  const community = readFileSync(resolve(ICON_DIR, 'envharbor.ico'))
+  assert.ok(!community.equals(upstream), 'the EnvHarbor icon must not be a copy of the upstream icon')
+  for (const name of ['16x16.png', '32x32.png', '256x256.png']) {
+    assert.ok(
+      !readFileSync(resolve(ICON_DIR, name)).equals(
+        readFileSync(resolve('build/icons', name))
+      ),
+      `${name} must not be an upstream raster`
+    )
+  }
+})
+
+test('the legacy community-only asset directories no longer ship', () => {
+  assert.equal(existsSync(resolve('build/icons/envforge')), false, 'legacy icon directory must be gone')
+  assert.equal(existsSync(resolve('static/envforge')), false, 'legacy tray directory must be gone')
+  assert.equal(existsSync(resolve('src/render/assets/envforge-256.png')), false, 'legacy About tile must be gone')
+  // Official assets stay untouched.
+  assert.ok(existsSync(resolve('build/icon.ico')))
+  assert.ok(existsSync(resolve('static/32x32@1x.png')))
 })
