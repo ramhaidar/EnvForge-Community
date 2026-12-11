@@ -227,7 +227,8 @@ test('release workflow is manual-only with a protected environment approval gate
   const approval = doc.jobs.approval
   assert.ok(approval, 'approval job must exist before build')
   assert.equal(approval.environment, 'release')
-  assert.equal(approval.if, "needs.guard.outputs.mode == 'publish'")
+  assert.match(approval.if, /needs\.guard\.outputs\.mode == 'publish'/, 'approval must gate publish')
+  assert.match(approval.if, /needs\.guard\.outputs\.mode == 'promote'/, 'approval must gate promote')
   assert.deepEqual([...doc.jobs.build.needs].sort(), ['approval', 'guard'])
   assert.match(doc.jobs.build.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
 })
@@ -235,7 +236,7 @@ test('release workflow is manual-only with a protected environment approval gate
 test('a dry run exists and cannot publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
-  assert.deepEqual(modes, ['validate', 'dry-run', 'publish'])
+  assert.deepEqual(modes, ['validate', 'dry-run', 'publish', 'promote'])
   const publish = doc.jobs.publish
   assert.match(publish.if, /needs\.guard\.outputs\.mode == 'publish'/)
   assert.match(publish.if, /needs\.approval\.result == 'success'/)
@@ -258,10 +259,14 @@ test('publish job is gated, proves the environment protects it, and is the only 
   assert.deepEqual([...publish.needs].sort(), ['approval', 'build', 'guard'])
   assert.equal(publish.environment, 'release')
   assert.equal(publish.permissions?.contents, 'write')
-  for (const [name, job] of Object.entries<any>(doc.jobs)) {
-    if (name === 'publish') continue
-    assert.notEqual(job.permissions?.contents, 'write', `${name} must not have write scope`)
-  }
+  // The same-run publish job and the promote-publish job are the only write-scoped jobs;
+  // every producer and verifier stays read-only.
+  const writers = Object.entries<any>(doc.jobs)
+    .filter(([, job]) => job.permissions?.contents === 'write')
+    .map(([name]) => name)
+    .sort()
+  assert.deepEqual(writers, ['promote-publish', 'publish'])
+  assert.equal(doc.jobs['promote-verify'].permissions?.contents, 'read')
   const text = publish.steps.map((s: any) => s.run ?? '').join('\n')
   assert.match(text, /gh api "repos\/\$\{GITHUB_REPOSITORY\}\/environments\/release"/)
   assert.match(text, /required_reviewers/, 'an unprotected environment must fail the job')

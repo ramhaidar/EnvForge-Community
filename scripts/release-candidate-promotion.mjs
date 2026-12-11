@@ -35,6 +35,12 @@ export const FORMAT_ALLOWLIST = ['installer', 'zip', 'portable-exe', 'source-arc
 /** Formats held until their obligation is demonstrated, even when approved. */
 export const HELD_FORMATS = ['portable-exe']
 
+/**
+ * Formats a promotion may publish today. The extractable zip stays out until its distribution
+ * approval exists, and held formats stay out for their own reason.
+ */
+export const PUBLISHABLE_FORMATS = ['installer', 'source-archive', 'evidence']
+
 const EVIDENCE_ASSETS = [
   'SHA256SUMS.txt',
   'LICENSE',
@@ -285,6 +291,13 @@ const main = () => {
 
   if (args['plan-out'] && result.plan) {
     writeFileSync(args['plan-out'], `${JSON.stringify(result.plan, null, 2)}\n`)
+  }
+  if (args['upload-list-out'] && result.plan) {
+    const names = result.plan.assets
+      .filter((asset) => PUBLISHABLE_FORMATS.includes(asset.format))
+      .map((asset) => asset.name)
+    writeFileSync(args['upload-list-out'], `${names.join('\n')}\n`)
+    console.log(`promotion upload list: ${names.length} asset(s)`)
   }
 
   if (!result.ok) {

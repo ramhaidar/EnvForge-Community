@@ -104,6 +104,8 @@
     "assemble:community-zip": "tsx scripts/assemble-community-zip.ts",
     "sbom": "tsx scripts/generate-sbom.ts",
     "test:community-workflows": "tsx --test scripts/community-workflows-test.ts",
+    "test:community-promotion-workflow": "tsx --test scripts/community-promotion-workflow-test.ts",
+    "test:release-candidate-metadata": "tsx --test scripts/release-candidate-metadata-test.ts",
     "test:deps-install": "tsx --test scripts/community-deps-install-test.ts",
     "test:lang-placeholders": "tsx --test scripts/lang-placeholders-test.ts",
     "test:language-projects-table-layout": "tsx --test scripts/language-projects-table-layout-test.ts",
