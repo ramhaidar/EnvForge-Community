@@ -18,7 +18,35 @@ export const OFFICIAL_RUNTIME_DATA_DIR = 'FlyEnv-Data'
 export const COMMUNITY_RUNTIME_DATA_DIR = 'EnvHarbor-Community-Data'
 
 export const COMMUNITY_BUILD_ENV = 'FLYENV_COMMUNITY_BUILD'
+export const COMMUNITY_DATA_ROOT_ENV = 'ENVHARBOR_COMMUNITY_DATA_ROOT'
+/** Deprecated alias retained for one transition window; see docs/legal/branding-migration-map.md. */
+export const LEGACY_COMMUNITY_DATA_ROOT_ENV = 'ENVFORGE_COMMUNITY_DATA_ROOT'
 export const SMOKE_MARKER_OWNER = 'plugin-runtime-smoke'
+
+/**
+ * Reads the community data-root override. The EnvHarbor name is primary; the EnvForge
+ * name remains a deprecated alias. Two different values fail closed instead of one
+ * silently winning, so an installed build cannot be pointed at a root the operator
+ * did not intend.
+ */
+export function resolveCommunityDataRootOverride(
+  env: NodeJS.ProcessEnv = process.env
+): string | undefined {
+  const primary = env[COMMUNITY_DATA_ROOT_ENV]?.trim()
+  const legacy = env[LEGACY_COMMUNITY_DATA_ROOT_ENV]?.trim()
+  if (primary && legacy) {
+    const pathApi = primary.includes('\\') || /^[A-Za-z]:/.test(primary) ? win32 : posix
+    const normalize = (value: string) =>
+      pathApi === win32 ? win32.resolve(value).toLowerCase() : posix.resolve(value)
+    if (normalize(primary) !== normalize(legacy)) {
+      throw new Error(
+        `${COMMUNITY_DATA_ROOT_ENV} and the deprecated ${LEGACY_COMMUNITY_DATA_ROOT_ENV} ` +
+          'both set different paths; unset one of them.'
+      )
+    }
+  }
+  return primary || legacy || undefined
+}
 
 /**
  * Detects the community build from the running executable name, or from an explicit flag
@@ -172,6 +200,9 @@ export function validateSmokeFixtureLayout(input: {
     'phpwebstudy-data',
     'flyenv',
     'phpwebstudy',
+    'envharbor-community',
+    'envharbor-community-data',
+    'envharbor',
     'envforge-community',
     'envforge-community-data',
     'envforge'
@@ -182,7 +213,10 @@ export function validateSmokeFixtureLayout(input: {
   const protectedRoots = [
     ...(env.FLYENV_OFFICIAL_DATA_ROOT ? [env.FLYENV_OFFICIAL_DATA_ROOT] : []),
     ...(env.PHPWEBSTUDY_DATA_ROOT ? [env.PHPWEBSTUDY_DATA_ROOT] : []),
-    ...(env.ENVFORGE_COMMUNITY_DATA_ROOT ? [env.ENVFORGE_COMMUNITY_DATA_ROOT] : [])
+    ...(env[COMMUNITY_DATA_ROOT_ENV] ? [env[COMMUNITY_DATA_ROOT_ENV] as string] : []),
+    ...(env[LEGACY_COMMUNITY_DATA_ROOT_ENV]
+      ? [env[LEGACY_COMMUNITY_DATA_ROOT_ENV] as string]
+      : [])
   ].map((p) => pathApi.resolve(p))
   for (const protectedRoot of protectedRoots) {
     if (isWithin(pathApi, dataRoot, protectedRoot) || isWithin(pathApi, protectedRoot, dataRoot)) {
@@ -262,7 +296,7 @@ export function resolveRuntimeRoot({ baseDir, community, packaged, env = process
   const pathApi = baseDir.includes('\\') || /^[A-Za-z]:/.test(baseDir) ? win32 : undefined
   const normalize = (value: string) => (pathApi ? pathApi.resolve(value) : posix.resolve(value))
   const officialRoot = normalize(join(baseDir, OFFICIAL_RUNTIME_DATA_DIR))
-  const communityOverride = env.ENVFORGE_COMMUNITY_DATA_ROOT
+  const communityOverride = community ? resolveCommunityDataRootOverride(env) : undefined
   const smokeAdmitted = admitsPluginRuntimeSmoke({ isPackaged: packaged, smoke: env.FLYENV_PLUGIN_SMOKE })
   if (smokeAdmitted) {
     if (!env.FLYENV_DATA_ROOT) throw new Error('Smoke data root is empty.')

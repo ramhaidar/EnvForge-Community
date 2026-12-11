@@ -28,7 +28,81 @@ test('edition-aware packaged runtime roots are isolated and reject official-root
   assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'production' }, true), false)
   assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'test' }, true), false)
   assert.equal(mod.isCommunityBuild('C:/app/FlyEnv.exe', { FLYENV_COMMUNITY_BUILD: '1', NODE_ENV: 'test' }, false), true)
-  assert.equal(mod.isCommunityBuild('C:/app/EnvForge.exe', { NODE_ENV: 'test' }, true), true)
+  assert.equal(mod.isCommunityBuild('C:/app/EnvHarbor.exe', { NODE_ENV: 'test' }, true), true)
+})
+
+test('the EnvHarbor override is primary, the EnvForge name is a deprecated alias, and conflicts fail closed', async () => {
+  const mod = await import('../src/shared/community-data-path')
+  assert.equal(mod.COMMUNITY_DATA_ROOT_ENV, 'ENVHARBOR_COMMUNITY_DATA_ROOT')
+  assert.equal(mod.LEGACY_COMMUNITY_DATA_ROOT_ENV, 'ENVFORGE_COMMUNITY_DATA_ROOT')
+
+  const primaryOnly = { ENVHARBOR_COMMUNITY_DATA_ROOT: 'C:/harbor' }
+  assert.equal(mod.resolveCommunityDataRootOverride(primaryOnly), 'C:/harbor')
+  assert.equal(
+    mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: primaryOnly }),
+    'C:\\harbor'
+  )
+
+  const legacyOnly = { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/legacy' }
+  assert.equal(mod.resolveCommunityDataRootOverride(legacyOnly), 'C:/legacy')
+  assert.equal(
+    mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: legacyOnly }),
+    'C:\\legacy'
+  )
+
+  // The different spellings of one path are not a conflict.
+  const sameTarget = {
+    ENVHARBOR_COMMUNITY_DATA_ROOT: 'C:/Data/Harbor',
+    ENVFORGE_COMMUNITY_DATA_ROOT: 'c:\\data\\harbor\\'
+  }
+  assert.equal(mod.resolveCommunityDataRootOverride(sameTarget), 'C:/Data/Harbor')
+  assert.equal(
+    mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: sameTarget }),
+    'C:\\Data\\Harbor'
+  )
+
+  // Two different roots are ambiguous, so the resolution refuses to pick one.
+  const conflict = {
+    ENVHARBOR_COMMUNITY_DATA_ROOT: 'C:/harbor',
+    ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/legacy'
+  }
+  assert.throws(() => mod.resolveCommunityDataRootOverride(conflict), /both set different paths/)
+  assert.throws(
+    () => mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: conflict }),
+    /both set different paths/
+  )
+
+  // A blank value is treated as unset, so the alias still wins.
+  assert.equal(
+    mod.resolveCommunityDataRootOverride({
+      ENVHARBOR_COMMUNITY_DATA_ROOT: '   ',
+      ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/legacy'
+    }),
+    'C:/legacy'
+  )
+  assert.equal(mod.resolveCommunityDataRootOverride({}), undefined)
+
+  // The alias does not bypass the official-root guard.
+  assert.throws(
+    () =>
+      mod.resolveRuntimeRoot({
+        baseDir: 'C:/app',
+        community: true,
+        packaged: true,
+        env: { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/app/FlyEnv-Data' }
+      }),
+    /official runtime root/i
+  )
+  assert.throws(
+    () =>
+      mod.resolveRuntimeRoot({
+        baseDir: 'C:/app',
+        community: true,
+        packaged: true,
+        env: { ENVHARBOR_COMMUNITY_DATA_ROOT: 'C:/app/FlyEnv-Data' }
+      }),
+    /official runtime root/i
+  )
 })
 
 test('runtime path code chooses edition before environment roots and retains runtime-derived plugin paths', () => {
