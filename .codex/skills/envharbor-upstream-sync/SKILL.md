@@ -21,7 +21,7 @@ Do not duplicate the checkpoint or create a new handoff in the root. Follow the 
 
 ## 2. Establish the source and target
 
-1. Inspect Git status, current HEAD, branch, remotes, upstream ancestry, and the complete intended fork tree. Preserve unrelated dirty work and frozen candidates. Use a separate integration worktree/branch when authorized; never hard-reset, clean, force-push, or silently stash someone else's changes.
+1. Inspect Git status, current HEAD, branch, remotes, upstream ancestry, and the complete intended fork tree. Preserve unrelated dirty work and frozen candidates. Use a separate integration worktree/branch when authorized; never hard-reset, clean, force-push, or silently stash someone else's changes. Record the worktree's purpose, branch, base commit and evidence location. Once the integration is merged and the main checkout has been fast-forwarded and verified from its own directory, retire the temporary worktree with `git worktree remove` (never `--force`), keep the integration branch as the provenance ref, and report the surviving worktrees. Local consolidation is not publication authorization.
 2. Confirm the official upstream is `https://github.com/xpf0000/FlyEnv.git`. If the user requests the latest stable release, verify current official release metadata, excluding drafts and prereleases unless explicitly requested. For a specified release, use that exact release. Do not assume a version string proves provenance.
 3. Verify the remote tag, including its peeled commit for annotated tags. Fetch only needed refs without importing upstream tags into the fork's release namespace. Example (replace `<tag>` with the verified release tag; check existing local refs before writing):
 

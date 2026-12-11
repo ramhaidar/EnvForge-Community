@@ -170,6 +170,15 @@ suite that owns the paths you touched.
    Confirm the suites that own the touched paths pass. Clean only scratch you created. No commit,
    push, tag, build or publish without explicit authority. Keep blockers visible; never work around a
    licensing, security or legal gate.
+8. **Worktree lifecycle.** Isolate a risky integration in a linked worktree when that reduces risk,
+   name it after its purpose, and record its branch, base commit and evidence location in the same
+   request that creates it. Keep qualification evidence outside transient checkouts. After the
+   integration is verified and local consolidation is explicitly authorized, fast-forward the main
+   checkout (`git merge --ff-only <verified-sha>`), verify it from its own directory, preserve any
+   untracked work outside the worktrees, then retire the temporary worktree with
+   `git worktree remove` and no `--force`; keep the integration branch as the provenance ref and
+   report what still exists. Never leave the only working copy in a temporary directory without
+   saying so, and never treat local consolidation as publication authority.
 
 ## Hard constraints
 
