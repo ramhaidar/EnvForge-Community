@@ -119,6 +119,7 @@
     "test:community-feedback": "tsx --test scripts/community-feedback-test.ts",
     "test:release-safety": "tsx --test scripts/release-safety-test.ts",
     "test:release-candidate-promotion": "tsx --test scripts/release-candidate-promotion-test.ts",
+    "test:dns-network": "tsx --test --test-force-exit scripts/dns-network-test.ts",
     "test:repo-layout": "tsx --test scripts/repository-layout-test.ts",
     "test:upstream-sync": "tsx --test scripts/upstream-sync-test.ts",
     "prepare:native-source": "tsx scripts/prepare-native-source.ts",

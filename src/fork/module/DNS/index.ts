@@ -1,7 +1,7 @@
 import { Base } from '../Base'
 import { ForkPromise } from '@shared/ForkPromise'
 import { withServiceStopContext, type ServiceStopContext } from '@shared/ServiceStopContext'
-import DNS2 from 'dns2'
+import { createDnsHandler, resolveDnsBind, startDnsServers } from './dns-server'
 import { createRequire } from 'node:module'
 import { isLinux, isMacOS, isWindows } from '@shared/utils'
 import type { SoftInstalled } from '@shared/app'
@@ -14,11 +14,11 @@ import { getPrimaryLocalIPAddress } from '@shared/network'
 const require = createRequire(import.meta.url)
 const Tangerine = require('tangerine')
 
-const { createServer, Packet } = DNS2
 const tangerine = new Tangerine()
 
 class Manager extends Base {
   server: any
+  listeners: any
   lastTime: number
   hosts: any
   ipcCommand: string
@@ -29,6 +29,7 @@ class Manager extends Base {
   constructor() {
     super()
     this.server = undefined
+    this.listeners = undefined
     this.lastTime = 0
     this.hosts = {}
     this.ipcCommand = 'App_DNS_Log'
@@ -50,7 +51,8 @@ class Manager extends Base {
           resolveIP: {
             'phpmyadmin.test': '127.0.0.1'
           },
-          bind: '0.0.0.0'
+          bind: '127.0.0.1',
+          allowLan: false
         }
       } else {
         json = {
@@ -58,7 +60,8 @@ class Manager extends Base {
           resolveIP: {
             'phpmyadmin.test': '127.0.0.1'
           },
-          bind: '0.0.0.0'
+          bind: '127.0.0.1',
+          allowLan: false
         }
       }
       const defaultFile = join(global.Server.BaseDir!, 'dns/dns.default.json')
@@ -129,123 +132,59 @@ class Manager extends Base {
 
   start() {
     return new ForkPromise(async (resolve, reject) => {
-      const lang = global.Server.Lang
-      console.log('lang: ', lang)
       const file = join(global.Server.BaseDir!, 'dns/dns.json')
-      let resolveIP: Record<string, string> = {}
-      let bind = '0.0.0.0'
+      let json: any = {}
       if (existsSync(file)) {
-        const content = await readFile(file, 'utf-8')
-        const json = JSON.parse(content)
-        resolveIP = json?.resolveIP ?? {}
-        const resolveServer = json?.resolveServer ?? []
-        if (resolveServer.length > 0) {
-          tangerine.setServers(resolveServer)
+        try {
+          json = JSON.parse(await readFile(file, 'utf-8'))
+        } catch (error) {
+          // 配置损坏时按默认本地绑定启动，绝不把坏文件当作暴露网络的授权。
+          console.log(`dns config unreadable: ${String(error)}`)
         }
-        bind = json?.bind ?? '0.0.0.0'
+      }
+      const plan = resolveDnsBind({ bind: json?.bind, allowLan: json?.allowLan })
+      if (plan.warning) {
+        console.log(`DNS bind: ${plan.warning}`)
+      }
+      const resolveIP: Record<string, string> = json?.resolveIP ?? {}
+      const resolveServer: string[] = json?.resolveServer ?? []
+      if (resolveServer.length > 0) {
+        tangerine.setServers(resolveServer)
       }
       this.hosts = { ...resolveIP }
       const LOCAL_IP = getPrimaryLocalIPAddress()
       this.localIP = LOCAL_IP
-      const server = createServer({
-        udp: true,
-        handle: (request: any, send: (response: any) => void) => {
-          const response = Packet.createResponseFromRequest(request)
-          const [question] = request.questions
-          const { name } = question
-          console.log('question: ', question, name)
-          this.initHosts(LOCAL_IP!)
+      const port = Number.isInteger(json?.port) ? json.port : 53
+      const handler = createDnsHandler({
+        getHosts: () => {
+          // 与原先一致：每请求触发一次节流刷新，立即返回当前映射。
+          this.initHosts(LOCAL_IP!).catch(() => {})
           Object.assign(this.hosts, this.appHosts)
-          console.log('this.hosts: ', this.hosts)
-          const wildcard = this.checkWildcardDomainMatch(name)
-          if (this.hosts?.[name] || wildcard) {
-            const ip = this.hosts?.[name] ?? wildcard
-            const item: any = {
-              name,
-              type: Packet.TYPE.A,
-              class: Packet.CLASS.IN,
-              ttl: 60,
-              address: ip
-            }
-            process?.send?.({
-              on: true,
-              key: this.ipcCommandKey,
-              info: {
-                host: name,
-                ttl: 60,
-                ip: ip
-              }
-            })
-            response.answers.push(item)
-            send(response)
-            return
-          }
-          try {
-            tangerine
-              .resolve(name, 'A', {
-                ttl: true
-              })
-              .then((res: any) => {
-                if (res && Array.isArray(res)) {
-                  res.forEach((item) => {
-                    response.answers.push({
-                      name,
-                      type: Packet.TYPE.A,
-                      class: Packet.CLASS.IN,
-                      ttl: item.ttl,
-                      address: item.address
-                    } as any)
-                    process?.send?.({
-                      on: true,
-                      key: this.ipcCommandKey,
-                      info: {
-                        host: name,
-                        ttl: item.ttl,
-                        ip: item.address
-                      }
-                    })
-                  })
-                  send(response)
-                }
-              })
-              .catch((e: any) => {
-                console.log(`tangerine resolve error: ${e}`)
-                send(response)
-              })
-          } catch {
-            send(response)
-          }
-        }
+          return this.hosts
+        },
+        getWildcard: (name: string) => this.checkWildcardDomainMatch(name),
+        forward: (name: string, type: string) =>
+          tangerine.resolve(name, type, { ttl: true }) as Promise<Array<{ address: string; ttl: number }>>,
+        notify: (host: string, ip: string, ttl: number) => {
+          process?.send?.({
+            on: true,
+            key: this.ipcCommandKey,
+            info: { host, ttl, ip }
+          })
+        },
+        allowNonLoopbackClients: plan.lan,
+        log: (message: string) => console.log(`dns: ${message}`)
       })
-
-      server.on('listening', () => {
-        console.log('Start Success')
-        resolve(true)
+      const listeners = await startDnsServers({
+        handler,
+        addresses: plan.addresses,
+        port,
+        log: (message: string) => console.log(`dns: ${message}`)
       })
-
-      server.on('error', (error) => {
-        reject(error)
-      })
-
-      server
-        .listen({
-          // Optionally specify port, address and/or the family of socket() for udp server:
-          udp: {
-            port: 53,
-            address: bind
-          },
-
-          // Optionally specify port and/or address for tcp server:
-          tcp: {
-            port: 53,
-            address: bind
-          }
-        })
-        .then()
-        .catch((error) => {
-          reject(error)
-        })
-      this.server = server
+      this.listeners = listeners
+      this.server = { close: () => listeners.stop() }
+      console.log(`DNS listening on ${listeners.addresses.join(', ')} port ${listeners.port}`)
+      resolve(true)
     })
   }
   async close() {
