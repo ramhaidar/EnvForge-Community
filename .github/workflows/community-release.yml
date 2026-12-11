@@ -51,7 +51,7 @@ env:
   NODE_VERSION: '24'
   GO_VERSION: '1.27.4'
   YARN_VERSION: '1.22.22'
-  EXPECTED_ELECTRON: '39.8.10'
+  EXPECTED_ELECTRON: '45.7.0'
 
 jobs:
   guard:

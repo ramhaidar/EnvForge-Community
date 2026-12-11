@@ -29,7 +29,7 @@ pinned too.
 3. Corepack is provisioned before Yarn, then `yarn deps:install` (the repository wrapper
    enforces `--frozen-lockfile` and supplies the WindowsApp.lib linker input for native
    addons; `--immutable` is a Yarn Berry flag and does nothing here), then
-   `git diff --exit-code -- yarn.lock` and an Electron `39.8.10` assertion.
+   `git diff --exit-code -- yarn.lock` and an Electron `45.7.0` assertion.
 4. `test:community`, `test:plugin-policy`, `test:community-host-store`,
    `test:community-branding-assets`, `test:community-workflows`, plus the Windows
    regression sweep.

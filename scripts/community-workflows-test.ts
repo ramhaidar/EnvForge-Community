@@ -149,7 +149,7 @@ test('the toolchain is provisioned before Yarn is used', () => {
     'corepack must be provisioned at a pinned version'
   )
   assert.match(text, /corepack prepare "yarn@\$\{YARN_VERSION\}" --activate/)
-  assert.match(doc.env.EXPECTED_ELECTRON, /^39\.8\.10$/)
+  assert.match(doc.env.EXPECTED_ELECTRON, /^45\.7\.0$/)
   assert.match(doc.env.GO_VERSION, /^1\.27\.4$/)
   assert.match(doc.env.NODE_VERSION, /^24$/)
 })

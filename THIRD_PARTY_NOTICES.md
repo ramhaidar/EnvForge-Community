@@ -24,8 +24,8 @@ identifiers, not claims of authorship.
 
 | Component | Version | License | Notice location in the installed app |
 | --- | --- | --- | --- |
-| Electron | 39.8.10 | MIT | `LICENSE.electron.txt` next to the executable |
-| Chromium and its third-party dependencies | as bundled with Electron 39.8.10 | BSD-3-Clause and others | `LICENSES.chromium.html` next to the executable |
+| Electron | 45.7.0 | MIT | `LICENSE.electron.txt` next to the executable |
+| Chromium and its third-party dependencies | as bundled with Electron 45.7.0 | BSD-3-Clause and others | `LICENSES.chromium.html` next to the executable |
 | Node.js runtime (inside Electron) | as bundled | MIT and others | covered by the Electron/Chromium notice files |
 | Go helper binary (`flyenv-helper.exe`) | built from `src/helper-go` in this repository | repository license | `resources/legal/THIRD_PARTY_NOTICES.md` and `resources/legal/LICENSE` |
 | `elevate.exe` | electron-builder 26.16.1 | MIT | this file |

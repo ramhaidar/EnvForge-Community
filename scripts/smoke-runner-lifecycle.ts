@@ -1,13 +1,18 @@
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { access, readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { validateSmokeResult, type SmokePhase, type SmokeResult } from '../src/shared/plugin-smoke-result'
 
 export type { SmokePhase, SmokeResult }
 
+const EXPECTED_ELECTRON_VERSION = `v${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).devDependencies.electron.replace(/^[^0-9]*/, '')}`
+
 export function resolveElectronExecutable(input: { packagePath: string; exists: (path: string) => boolean; version: string }) {
   if (!input.exists(input.packagePath)) throw new Error(`Local Electron binary is missing: ${input.packagePath}`)
-  if (input.version !== 'v39.8.10') throw new Error(`Expected local Electron v39.8.10, got ${input.version}`)
+  if (input.version !== EXPECTED_ELECTRON_VERSION) {
+    throw new Error(`Expected local Electron ${EXPECTED_ELECTRON_VERSION}, got ${input.version}`)
+  }
   return input.packagePath
 }
 
@@ -15,7 +20,7 @@ export async function verifyElectronBinaryVersion(
   executablePath: string,
   options: { expectedVersion?: string; timeoutMs?: number; args?: string[] } = {}
 ): Promise<string> {
-  const expectedVersion = options.expectedVersion ?? 'v39.8.10'
+  const expectedVersion = options.expectedVersion ?? EXPECTED_ELECTRON_VERSION
   const timeoutMs = options.timeoutMs ?? 5000
   const args = options.args ?? ['--version']
   return new Promise<string>((resolve, reject) => {
