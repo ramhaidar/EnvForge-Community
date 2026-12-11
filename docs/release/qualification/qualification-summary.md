@@ -9,6 +9,32 @@ Verdict: **BLOCKED FOR PUBLIC RELEASE — frozen candidates preserved**
 
 **Current packaged evidence.** First interactive GUI sweep of the seventeenth candidate (`packaged-gui-seventeenth.md`): branding, first-run chooser, module navigation, Redis page, Tools, About, feedback export and clean shutdown PASS; compression with colliding names NOT PASS (undiagnosed anomaly needing reproduction); Redis Start/Stop and collision modal NOT RUN; no terminal UI for node-pty. Actual runner execution NOT RUN. Legal clearance BLOCKED.
 
+## Build 22 — first EnvHarbor candidate, measured 2026-12-11T03:32Z
+
+The product name in this file's title is historical: the working tree, the packaging configuration and the candidate are now **EnvHarbor Community 4.21.1**.
+
+| Field | Value |
+|---|---|
+| Source revision | `7d5b26a594501b06df6e57e616b3e2b60ffb7011`, branch `master`; frozen snapshot `E:\EnvHarbor-builds\source-22` (4744 files, manifest-verified against the working tree) |
+| Remote | `origin` `https://github.com/ramhaidar/EnvHarbor.git`, read-only; nothing pushed, tagged, dispatched, uploaded or published |
+| Working tree | 4 modified tracked files (`README.md`, migration guide, migration tool, migration test), no untracked paths; no commit made in this session |
+| Application version / Electron / lockfile | 4.21.1 / resolved `39.8.10` / `yarn.lock` sha256 `5de3efc426b49a6e04854a6ae02215d9b9fd0d8e24024b4211a44e7cb68c7e07` unchanged |
+| Build | one build, exit 0 in 486.41 s ending `release artifacts for 4.21.1 validated`, no privileged step, no toolchain change |
+| Setup | 156,615,822 B · `5f8a522a585c01a0a413a506dbd04dbef8f5daa7219b4ec2ac0b66dcf39b280c` ✓ |
+| Portable | 156,360,320 B · `45ac96ba6825fa0b75e4e5d24672970a16a478fa5a366377f7c339a4446a6671` ✓ |
+| libvips source bundle | 28,065,483 B · `5176aeddc85bd3b2f14a11884df07298b5b15763e633bc38d2609d9f01a97edd` ✓ |
+| Native source bundle | 142,151,149 B · `b1173db6d721723e1168c57fecabf96452aa4ed1db0dc7ed2a921b1be382e856` ✓ |
+| Release-qualified ZIP | 211,288,926 B · `6247f761e95c0b2565e31ab4728d7dae0621fcc3dcd7e055070512b10cb92105` ✓ · 388 members · payload identity from a 304-entry manifest taken from an independent 7-Zip extraction of the verified Portable |
+| Preserved at | `E:\EnvHarbor-builds\candidate-22`; `SHA256SUMS-ALL.txt` 5/5 and the build's `SHA256SUMS.txt` 4/4 verified; no updater descriptor |
+| Suites | 22 suites, all exit 0 — `test:community` 430/430, `plugin-policy` 71/71, `native-compliance` 68/68, `deps-install` 27/27, `community-migration` 27/27, `community-workflows` 33/33, `community-release-artifacts` 25/25, `community-zip` 46/46, `release-safety` 12/12, branding 9/9 and assets 11/11, locale 5/5, runtime-root 3/3, smoke-runtime-root 4/4, data-isolation 8/8, host-store 27/27, Redis ownership 8/8 and relocation 5/5, startup-documents, build-entrypoint 2/2, helper-build 1/1, updater-isolation 2/2 |
+| Typecheck / diff hygiene | `tsc --noEmit` 53 errors against the 54-error baseline, none on a changed line; `git diff --check` clean |
+| Workflow lint | `actionlint` 1.7.12 executed non-elevated from a verified download, both workflows exit 0 |
+| Migration tooling | three reproduced defects fixed (junction escape, alias destination, late-populated destination); 27 tests on disposable roots incl. real Windows junctions; a disposable real-shaped root migrated with the source byte-identical and then read by the packaged build |
+| Packaged acceptance | branding, file properties, portable relocation into a spaces/non-ASCII path, root isolation, migration smoke and process cleanup PASS; installer run, packaged Redis UI, image compression, Capturer, feedback export, plugin source-status panel, packaged ConPTY and a packaged locale sweep NOT RUN |
+| Redis code path | `HOST_PROOF_OK` on 8.12.2 and 7.4.11 (10/10 starts each, `false_failures=0`, collision `PORT=56395`, free-port recovery, restart key survival, two isolated roots) |
+| Totals | 85 rows — 70 PASS, 4 NOT RUN, 10 BLOCKED, 1 ACCEPTED (unsigned), 0 FAIL |
+| Verdict | **BLOCKED FOR PUBLIC RELEASE** — `LEGAL_CLEARANCE` not obtained; build 23 not authorized |
+
 ## Historical session record — 2026-12-08
 
 Released nothing. Tagged nothing. Pushed nothing. Built **once**, under the owner's recorded grant of `2026-12-08T08:37:51Z` (§12.3 of `FINAL-REPORT.md` quotes it). The artifacts are preserved outside the repository and unpublished. This session ran no `git commit`; another party committed the tree in 11 commits mid-session.

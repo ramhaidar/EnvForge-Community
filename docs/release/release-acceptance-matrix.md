@@ -35,6 +35,28 @@ No binary was built in this pass, so none of these rows is a packaged-binary cla
 | Workflow syntax lint (`actionlint`) | binary not installed on this host | NOT RUN |
 | EnvHarbor name clearance | provisional name only; no legal opinion | BLOCKED |
 
+## Build 22 packaged evidence — 2026-12-11 (first EnvHarbor candidate)
+
+Build 22 is the first EnvHarbor binary. It closes none of the open rows, so the totals below stay at 85 rows / 70 PASS / 4 NOT RUN / 10 BLOCKED / 1 ACCEPTED (unsigned) / 0 FAIL — but it replaces the rebrand section's source-only entries with packaged evidence wherever a packaged claim was missing.
+
+| Subject | Evidence | Status |
+|---|---|---|
+| EnvHarbor executable, installer, portable, ZIP | build exit 0 in 486.41 s ending `release artifacts for 4.21.1 validated`; Setup `5f8a522a…` 156,615,822 B, Portable `45ac96ba…` 156,360,320 B, libvips source `5176aedd…` 28,065,483 B, native source `b1173db6…` 142,151,149 B, ZIP `6247f761…` 211,288,926 B; `sha256sum -c` 5/5 and 4/4 | PASS |
+| Release-qualified ZIP | 388 members; payload identity from a 304-entry manifest produced by 7-Zip extraction of the hash-verified Portable, 0 problems; the no-extraction attempt published `.listing-only.zip` and exited 1 | PASS |
+| Packaged branding: window title, About panel, mark, attribution | title `EnvHarbor Community`, About `EnvHarbor Community` / `Version 4.21.1` with the new mark and `EnvHarbor Community — based on FlyEnv; not endorsed by upstream.`, theme controls present; renderer document title still reads `FlyEnv` (window title correct) — recorded, not changed | PASS (observed) |
+| File properties | both exes `FileVersion`/`ProductVersion` 4.21.1, `CompanyName EnvHarbor Community contributors`; `EnvHarbor.exe` `FileDescription EnvHarbor Community` | PASS |
+| Portable relocation, spaces and non-ASCII | data root created beside the exe in `D:\Mise\temp\b22 reloc ünï`, one combined root (`user.json`, `mcp.json`, `server/`, `plugins/`, `app/`, `logs/`) | PASS |
+| Root isolation | no `%APPDATA%\EnvHarbor-Community`, `FlyEnv` or `PhpWebStudy`; `%APPDATA%\EnvForge-Community` unchanged (56 files, newest write 2026-12-10 13:25) | PASS |
+| Migration of a disposable real-shaped installation root | 9-file stopped EnvForge-shaped root migrated: destination byte-identical plus `MIGRATION.json`, source manifest unchanged, sentinel intact; the portable build then read the migrated root (window state `x=360,y=120` → origin `367,120`), wrote into it (10 → 51 files) and left the legacy root byte-identical | PASS |
+| Shell icon, installer graphics, tray | not inspected for candidate 22 | NOT RUN |
+| Installer install / launch / uninstall under a standard user | no disposable standard-user Windows environment; the administrator sandbox is not a substitute | NOT RUN |
+| Packaged Redis UI (lifecycle, collision modal, configuration recovery) | not re-driven for candidate 22; row 4.8 keeps its build-21 packaged PASS | NOT RUN (candidate 22) |
+| Redis code path with both shipped runtimes | `HOST_PROOF_OK` on 8.12.2 and 7.4.11: 10/10 starts each, `false_failures=0`, collision `PORT=56395`, free-port recovery, restart key survival, two isolated roots | PASS (host) |
+| Migration tool on disposable data | `test:community-migration` 27/27, including the three reproduced defects (junction escape, alias destination, late-populated destination) | PASS |
+| Image compression, Capturer, feedback export, plugin source-status panel, packaged ConPTY, packaged locale sweep | not driven in this pass | NOT RUN |
+| Workflow syntax lint | `actionlint` 1.7.12 executed non-elevated, zip sha256 verified against the published checksum list, both workflows exit 0 | PASS |
+| EnvHarbor name clearance | provisional name only; no legal opinion | BLOCKED |
+
 ## Current values for row 4.8 — 2026-12-10 (build 21 packaged proof)
 
 This pass packages build 21 from the isolated snapshot `E:\EnvForge-builds\twentyfirst-src` and re-runs the Redis rows inside those binaries. Row 4.8 moves to **PASS**, and the totals move with it.
