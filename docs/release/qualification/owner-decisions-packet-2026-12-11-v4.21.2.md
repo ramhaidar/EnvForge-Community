@@ -34,10 +34,10 @@ All measured on this tree, all exit 0 unless stated.
 | `test:plugin-policy` | 71/71 |
 | `test:native-compliance` | 68/68 |
 | `test:community-zip` | 46/46 |
-| `test:community-workflows` | 33/33 |
+| `test:community-workflows` | 34/34 (new guard: every workflow `yarn` script exists in `package.json`) |
 | `test:community-release-artifacts` | 25/25 |
 | `test:repo-layout` | 11/11 |
-| `test:upstream-sync` | 12/12 |
+| `test:upstream-sync` | 15/15 |
 | `test:archive-tool` | 9/9 |
 | `test:service-start-diagnostics` | 12 passed, 0 failed |
 | `test:postgresql-startup-diagnosis` | 12 passed, 0 failed |
@@ -51,6 +51,7 @@ All measured on this tree, all exit 0 unless stated.
 | `check:repo-layout` | ok, 1 warning (`node_modules` residue, git-ignored) |
 | `test:homebrew-upgrade` | admission script passes; 4 later scripts in the chain fail identically on `master` (transport needs the app process) |
 | `corepack yarn audit` | 386 advisories in the dev tree; applicable build-tooling rows are in section 2a |
+| `test:redis-port-collision` | 9/9 after the missing alias was added; the step previously failed with `Command not found` |
 
 `test:homebrew-upgrade` is not named by `community-release.yml`, and it is still not fully green:
 the admission script now passes after its fixture was made platform-native, but four later
