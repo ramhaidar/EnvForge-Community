@@ -4,7 +4,7 @@ Scope: the packaged portable build (`EnvForge-Community-Portable-4.21.1.exe`), r
 from a normal user session on Windows 11 x64. Every item below was observed directly;
 anything not observed is listed as NOT RUN rather than assumed.
 
-Evidence images are in `docs/release/evidence/`.
+Evidence images are in `docs/release/evidence/historical-envforge/`. That folder is labelled historical because these are EnvForge-era screenshots, not EnvHarbor ones.
 
 ## Executed
 
