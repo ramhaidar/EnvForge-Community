@@ -56,12 +56,14 @@ Vue 3 application. `main.ts`, `App.vue`, `core/type.ts` (module types), `compone
 ### Shared and helper - `src/shared`, `src/helper-go`
 
 Cross-process utilities (`ForkPromise`, `Process`, `child-process`, `utils`) and the Go helper binary
-used for Windows admin work. The Node helper under `/src/helper` is deprecated; only the Go helper
-is used.
+used for Windows admin work. The Go binary is the only helper; no Node helper tree exists in this
+fork.
 
 ### i18n - `src/lang`
 
-JSON translation files per language, wired through `src/lang/index.ts`.
+JSON translation files per language, wired through `src/lang/index.ts`. Add strings in the locale
+files, never English-only text in a component, then regenerate with
+`corepack yarn build:language-assets`.
 
 ## Module boundaries and operation ownership
 
@@ -111,6 +113,7 @@ corepack yarn install            # dependencies; yarn.lock is frozen
 corepack yarn deps:install       # community dependency staging
 corepack yarn dev                # development app
 corepack yarn test:community     # main local regression set
+corepack yarn test:plugin-policy # plugin admission gate; CI requires it
 corepack yarn check:repo-layout  # read-only layout check
 corepack yarn test:repo-layout   # fixture tests for the layout checker
 ```
@@ -119,8 +122,15 @@ Production packaging entrypoints (`build:win:community`, `build:win:community:re
 assembler) exist and are documented in `COMMUNITY-BUILD.md`. Running them is an authorized release
 action, not a routine step.
 
-Do not run the whole test matrix to validate a documentation change. Use the suites that own the
-paths you touched, `git diff --check`, and `yarn check:repo-layout`.
+Toolchain: CI pins Node 24 and yarn 1.22.22 through `corepack`; `yarn.lock` is v1. No `lint`,
+`typecheck` or `test` script exists, so `CONTRIBUTING.md`'s `yarn lint` has no target; the root
+`eslint.config.mjs` and `prettier.config.mjs` are the direct entry points. `test/*.test.ts` has no
+runner script - `test:community` covers `scripts/*-test.ts` only. `postinstall` runs `patch-package`
+and `electron-builder install-app-deps`, which is why `patches/` must stay byte-stable.
+
+Do not run the whole test matrix to validate a documentation change. For docs or layout work,
+`corepack yarn check:repo-layout` plus `git diff --check` is the narrowest gate; otherwise run the
+suite that owns the paths you touched.
 
 ## Repository rules
 
@@ -158,6 +168,14 @@ paths you touched, `git diff --check`, and `yarn check:repo-layout`.
   licensing text, paid-service behaviour, TLS handling, DPAPI behaviour, process ownership rules,
   migration semantics, Redis behaviour, plugin admission, installer behaviour.
 - Do not require Docker, add a package manager, or introduce a monorepo or new framework.
+- Do not run a global FlyEnv to EnvHarbor replacement. Branding flows through
+  `src/shared/community-branding.ts` and the classification map in
+  `scripts/fixtures/branding-classification.ts`; upstream attribution, official licence text, helper
+  binary names, certificate names and internal identifiers stay unchanged.
+- Keep the BSD-3-Clause licence in `LICENSE`, `package.json` and this file in agreement. Changing it
+  is an owner decision.
+- Keep `release-community/` out of version control (it is git-ignored) and never commit build
+  artifacts, logs or machine-specific paths.
 - Do not run destructive cleanup: `git clean -fdx`, `git reset --hard`, recursive wildcard removal,
   cache purges, force moves. No elevation.
 - Do not delete user or runtime data, credentials, evidence, legal material, upstream files or
