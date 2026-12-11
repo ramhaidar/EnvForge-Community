@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,6 +42,14 @@ type Exception = {
   reason: string
   disposition: string
   followUp: string
+  inventory?: {
+    package: string
+    resolvedInTree: string
+    upstreamRequests: string
+    futureAction: string
+    security: { applicable: boolean; patchedIn?: string }
+  }[]
+  observations?: { package: string; relationToThisDelta: string }[]
 }
 
 type Fixture = {
@@ -276,6 +285,86 @@ test('never reports ancestry verified when the commit objects are absent', async
     const result = run(root, ['--verify-git'])
     assert.equal(result.code, 1)
     assert.match(joined(result.errors), /not present locally/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the committed deferred exception carries a reviewable inventory', () => {
+  const committed = JSON.parse(
+    readFileSync(new URL('../docs/development/upstream-sync.json', import.meta.url), 'utf8')
+  )
+  const held = committed.exceptions.find((item: { id: string }) => item.id === 'dependency-bumps-deferred')
+  assert.ok(held, 'the dependency deferral must stay recorded')
+  const packages = held.inventory.map((entry: { package: string }) => entry.package)
+  assert.deepEqual(packages, ['tar', 'vite', 'engines.node'])
+  for (const entry of held.inventory) {
+    assert.ok(entry.resolvedInTree, `${entry.package}: resolved version`)
+    assert.ok(entry.upstreamRequests, `${entry.package}: requested version`)
+    assert.ok(entry.futureAction, `${entry.package}: future action`)
+    assert.equal(typeof entry.security.applicable, 'boolean')
+  }
+  const tar = held.inventory[0]
+  assert.equal(tar.security.applicable, true, 'tar 7.5.22 is affected and must say so')
+  assert.match(tar.security.patchedIn, /8\.0\./)
+  for (const seen of held.observations)
+    assert.ok(seen.relationToThisDelta, `${seen.package}: must state why it is not part of the delta`)
+})
+
+test('rejects a deferred exception with no inventory', async () => {
+  const value = record()
+  value.history[1].dispositions.deferred = ['dependency bumps']
+  value.history[1].exceptions = ['deferred-without-inventory']
+  value.exceptions = [
+    {
+      id: 'deferred-without-inventory',
+      scope: 'v4.21.2',
+      subject: 'dependency bumps',
+      material: false,
+      reason: 'held back',
+      disposition: 'deferred',
+      followUp: 'take them later'
+    }
+  ]
+  const root = await fixture(value)
+  try {
+    const result = run(root)
+    assert.equal(result.code, 1)
+    assert.match(joined(result.errors), /inventory: a deferred exception needs/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('rejects an applicable advisory that names no fixed version', async () => {
+  const value = record()
+  value.history[1].dispositions.deferred = ['dependency bumps']
+  value.history[1].exceptions = ['deferred-advisory']
+  value.exceptions = [
+    {
+      id: 'deferred-advisory',
+      scope: 'v4.21.2',
+      subject: 'dependency bumps',
+      material: false,
+      reason: 'held back',
+      disposition: 'deferred',
+      followUp: 'take them later',
+      inventory: [
+        {
+          package: 'tar',
+          resolvedInTree: '7.5.22',
+          upstreamRequests: '^8.0.2',
+          futureAction: 'bump with the lockfile',
+          security: { applicable: true }
+        }
+      ]
+    }
+  ]
+  const root = await fixture(value)
+  try {
+    const result = run(root)
+    assert.equal(result.code, 1)
+    assert.match(joined(result.errors), /security\.patchedIn: an applicable advisory needs/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

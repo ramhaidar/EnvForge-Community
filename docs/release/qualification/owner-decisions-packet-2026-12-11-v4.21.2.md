@@ -49,13 +49,40 @@ All measured on this tree, all exit 0 unless stated.
 | `git diff --check` | clean |
 | `check:upstream-sync --verify-git --require-tag v4.21.2` | clean |
 | `check:repo-layout` | ok, 1 warning (`node_modules` residue, git-ignored) |
+| `test:homebrew-upgrade` | admission script passes; 4 later scripts in the chain fail identically on `master` (transport needs the app process) |
+| `corepack yarn audit` | 386 advisories in the dev tree; applicable build-tooling rows are in section 2a |
 
-Not green, and not caused by this work: `test:homebrew-upgrade` fails at
-`scripts/homebrew-upgrade-admission-test.ts:50` (expects 1 stop target, got 0) because its
-POSIX fixture paths meet a `sep`-based containment check on Windows. The same command fails
-identically on `master` in `D:\GitHub\FlyEnv`. The new `test:homebrew-keep-old-versions`
-exercises the same coordinator with native paths and passes. This matters because that suite
-is named in `community-release.yml`, so a runner build would stop there.
+`test:homebrew-upgrade` is not named by `community-release.yml`, and it is still not fully green:
+the admission script now passes after its fixture was made platform-native, but four later
+scripts in that chain fail for reasons this integration did not create. `homebrew-package-runner-test.ts`
+cannot run under plain `tsx` (`Terminal process is unavailable`: the transport needs the app
+process), and `homebrew-upgrade-lifecycle-test.ts`, `homebrew-upgrade-php-stop-test.ts` and
+`homebrew-extension-package-test.ts` fail identically on `master` in `D:\GitHub\FlyEnv`. Nothing
+in the release gate depends on them; the coordinator behaviour they cover is exercised by
+`test:homebrew-keep-old-versions` and the admission script, both passing.
+
+## 2a. Security finding from the deferred dependency work
+
+`corepack yarn audit --json` against this tree reports advisories that affect the versions
+actually resolved here, not hypothetical ones:
+
+| Package | Resolved | Advisories | Patched in | Upstream asks for |
+| --- | --- | --- | --- | --- |
+| `tar` | 7.5.22 | 23 (22 high, 1 moderate) | 8.0.0, two only in 8.0.2 | ^8.0.2 |
+| `vite` | 6.4.3 | 5 (1 high, 3 moderate, 1 low) | 6.4.4 | ^6.4.5 |
+| `electron` | 39.8.10 | 12 (5 high, 4 moderate, 3 low) | 41.10.4 / 42.11.x, no 39.x fix | none in this release |
+| `js-yaml` | 3.15.1, 4.3.1 | 1 high | 3.15.2 | not in this delta |
+| `brace-expansion` | 1.1.18, 2.1.4, 5.0.9 | 3 (2 high, 1 moderate) | 2.1.5 / 2.1.6 / 2.1.7 | not in this delta |
+| `ip-address` | 10.7.2 | 1 moderate | 10.7.4 | not in this delta |
+
+`tar` and `vite` are build and packaging tooling, so they are not inside the shipped binary;
+they are inside the pipeline that produces it. That makes this a **blocker for `mode=publish`**,
+not a blocker for integrating the source. Two consequences are recorded rather than assumed:
+the `dependency-bumps-deferred` exception in `docs/development/upstream-sync.json` now carries a
+per-package inventory (resolved version, requested version, advisories, compatibility, required
+future action) so no later sync can read the checkpoint as a clean security state, and the
+`electron` row is why `ELECTRON_UPGRADE=NO` must be revisited before a public release rather
+than treated as a settled pin.
 
 ## 3. What is still not proven
 
@@ -71,11 +98,11 @@ is named in `community-release.yml`, so a runner build would stop there.
 
 ## 4. Decisions needed
 
-1. **The Homebrew admission fixture.** Fix `scripts/homebrew-upgrade-admission-test.ts` so
-   its fixture uses platform-native paths and the suite is green on Windows, or leave it as
-   a documented pre-existing failure and keep `community-release.yml` red at that step.
-   Recommended: fix the fixture. It is a two-line change in a test, it makes the named
-   release suite honest, and the production code it covers is not implicated.
+1. **Dependency remediation (now a security gate).** Decide when `tar` ^8.0.2 and `vite` ^6.4.5
+   land with a regenerated `yarn.lock`. They are deferred by the current brief, but the audit
+   table above shows the deferral keeps 28 advisories open in build tooling. Recommended: one
+   dedicated dependency change before any `mode=publish` run, which also settles the `engines`
+   range and the `electron` 39.8.10 pin in the same package.
 2. **Push the branch.** `integration/flyenv-v4.21.2` exists only in this worktree. A push is
    what makes the work reviewable and lets `community-release.yml` run in `validate` mode on
    the fork. Recommend authorizing a branch push only, with no tag, no dispatch and no
@@ -85,10 +112,10 @@ is named in `community-release.yml`, so a runner build would stop there.
    gate and the full release command without uploading or publishing. `mode=dry-run` uploads
    unsigned artifacts to the workflow, which is a distribution act; it needs an explicit
    decision separately.
-4. **Dependency debt.** The upstream bumps (`tar` 8.0.2, `vite` 6.4.5, `ip-address`,
-   `brace-expansion`, `js-yaml`) and the `engines` bump are deferred, not rejected: taking
-   the upstream ranges while the lockfile stays frozen breaks `yarn deps:install` at the
-   frozen-lockfile check. Recommend one dedicated dependency change later, with its own
-   lockfile regeneration, Electron decision and packaged qualification.
+4. **Dependency debt inventory.** The upstream bumps (`tar` ^8.0.2, `vite` ^6.4.5, the
+   `engines` policy range) are deferred, not rejected; the per-package inventory lives in
+   `dependency-bumps-deferred`, and `ip-address`, `js-yaml`, `brace-expansion` and `electron`
+   are recorded there as observations outside this delta. Decision 1 above is the actionable
+   half of this item.
 5. **Packaging authorization**, if a 4.21.2 binary is wanted before a runner run: that is a
    local build, which the brief withheld. Say so explicitly and it becomes possible.
