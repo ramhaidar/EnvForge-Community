@@ -28,7 +28,7 @@ test('admitted smoke data root overrides development default only with a validat
     assert.equal(resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env }), fixture)
     assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: '' } }))
     assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: join(fixtureRoot, 'FlyEnv-Data') } }))
-    assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: join(fixtureRoot, 'EnvForge-Community-Data') } }))
+    assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: join(fixtureRoot, 'EnvHarbor-Community-Data') } }))
     assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: join(fixtureRoot, '..', 'outside'), FLYENV_SMOKE_ROOT: join(fixtureRoot, 'nested') } }))
     assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_SMOKE_ROOT: '', FLYENV_DATA_ROOT: fixture } }))
     assert.throws(() => resolveRuntimeRoot({ baseDir: fixtureRoot, community: true, packaged: false, env: { ...env, FLYENV_DATA_ROOT: fixtureRoot } }))

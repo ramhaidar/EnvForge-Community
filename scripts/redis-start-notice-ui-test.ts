@@ -56,7 +56,7 @@ window.notice.mount = async () => {
   const { createApp } = await import('vue')
   document.body.innerHTML = '<div id="app"></div>'
   createApp({ template: '<div>notice harness</div>' }).use(ElementPlus).mount('#app')
-  window.fixtureItem = { version: '7.4.11', path: 'C:/EnvForge/app/redis-7.4.11', running: false, result: undefined }
+  window.fixtureItem = { version: '7.4.11', path: 'C:/EnvHarbor/app/redis-7.4.11', running: false, result: undefined }
   window.fixtureItem.start = () => Promise.resolve(window.fixtureItem.result)
   window.fixtureItem.stop = () => Promise.resolve(true)
   window.fixtureItem.restart = () => Promise.resolve(true)

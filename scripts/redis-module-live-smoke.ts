@@ -43,7 +43,7 @@ async function main() {
   }
 
   const root = mkdtempSync(join(tmpdir(), 'envforge-redis-module-smoke-'))
-  const dataRoot = join(root, 'EnvForge-Community-Data')
+  const dataRoot = join(root, 'EnvHarbor-Community-Data')
   const redisDir = join(dataRoot, 'server', 'redis')
   const distStatic = join(process.cwd(), 'dist', 'electron', 'static')
   let staticDir = distStatic

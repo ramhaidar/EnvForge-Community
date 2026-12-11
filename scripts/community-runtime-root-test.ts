@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
 test('edition-aware packaged runtime roots are isolated and reject official-root collisions', async () => {
   const mod = await import('../src/shared/community-data-path')
-  assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\EnvForge-Community-Data')
+  assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\EnvHarbor-Community-Data')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: true, packaged: true, env: { ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/community' } }), 'C:\\community')
   assert.equal(
     mod.resolveRuntimeRoot({
@@ -16,11 +16,11 @@ test('edition-aware packaged runtime roots are isolated and reject official-root
       community: true,
       packaged: true,
       env: {
-        PORTABLE_EXECUTABLE_DIR: 'D:/Portable/EnvForge',
+        PORTABLE_EXECUTABLE_DIR: 'D:/Portable/EnvHarbor',
         ENVFORGE_COMMUNITY_DATA_ROOT: 'C:/community'
       }
     }),
-    'D:\\Portable\\EnvForge\\EnvForge-Community-Data'
+    'D:\\Portable\\EnvHarbor\\EnvHarbor-Community-Data'
   )
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: true, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\app\\FlyEnv-Data')
   assert.equal(mod.resolveRuntimeRoot({ baseDir: 'C:/app', community: false, packaged: false, env: { FLYENV_DATA_ROOT: 'C:/custom' } }), 'C:\\custom')

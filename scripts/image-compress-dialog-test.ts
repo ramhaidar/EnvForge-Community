@@ -286,7 +286,7 @@ test('planBatchCompressionTasks rejects collisions before any image is written i
     const outExisting = join(work, 'out', 'a.png')
     mkdirSync(join(work, 'src'), { recursive: true })
     mkdirSync(join(work, 'out'), { recursive: true })
-    copyFileSync(resolve('build/icons/envforge/128x128.png'), srcA)
+    copyFileSync(resolve('build/icons/envharbor/128x128.png'), srcA)
     writeFileSync(outExisting, 'existing-sentinel')
 
     assert.throws(
@@ -320,9 +320,9 @@ test('batch compression preserves existing files, overlapping sources, and conve
     const pngA = join(dirA, 'sample.png')
     const jpgB = join(dirB, 'sample.jpg')
     const overlappingOutSource = join(outDir, 'sample.webp')
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(pngA)
-    await sharp(resolve('build/icons/envforge/256x256.png')).jpeg().toFile(jpgB)
-    await sharp(resolve('build/icons/envforge/64x64.png')).webp().toFile(overlappingOutSource)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(pngA)
+    await sharp(resolve('build/icons/envharbor/256x256.png')).jpeg().toFile(jpgB)
+    await sharp(resolve('build/icons/envharbor/64x64.png')).webp().toFile(overlappingOutSource)
 
     const hashPngA = sha256(pngA)
     const hashJpgB = sha256(jpgB)
@@ -369,7 +369,7 @@ test('intentional overwrite mode preserves original extensions in backups and pr
     mkdirSync(backupDir, { recursive: true })
 
     const srcImg = join(srcDir, 'photo.png')
-    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(srcImg)
+    await sharp(resolve('build/icons/envharbor/256x256.png')).png().toFile(srcImg)
     const originalHash = sha256(srcImg)
 
     const existingBackup = join(backupDir, 'photo.png')
@@ -418,7 +418,7 @@ test('atomic output reservation refuses sentinel created after planning', async 
     mkdirSync(outDir, { recursive: true })
 
     const srcImg = join(srcDir, 'photo.png')
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(srcImg)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(srcImg)
     const srcHash = sha256(srcImg)
 
     const planned = planBatchCompressionTasks({
@@ -463,8 +463,8 @@ test('two concurrent tasks targeting the same destination never overwrite each o
     const dest = join(outDir, 'shared.webp')
     mkdirSync(outDir, { recursive: true })
 
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src1)
-    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(src2)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(src1)
+    await sharp(resolve('build/icons/envharbor/256x256.png')).png().toFile(src2)
 
     const info1 = new ImageInfoFetchTask(src1)
     const info2 = new ImageInfoFetchTask(src2)
@@ -495,8 +495,8 @@ test('two independent processes targeting the same destination never overwrite e
     const runnerScript = join(work, 'run-one.ts')
     mkdirSync(outDir, { recursive: true })
 
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src1)
-    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(src2)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(src1)
+    await sharp(resolve('build/icons/envharbor/256x256.png')).png().toFile(src2)
 
     writeFileSync(
       runnerScript,
@@ -599,7 +599,7 @@ test('failed output write cleans up temp files and reservations while preserving
 
     // 2. Explicit overwrite when backup already exists -> original and existing backup preserved.
     const goodSrc = join(srcDir, 'good.png')
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(goodSrc)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(goodSrc)
     const goodHash = sha256(goodSrc)
     const existingBackup = join(backupDir, 'good.png')
     writeFileSync(existingBackup, 'keep-existing-backup')
@@ -633,7 +633,7 @@ test('detects NTFS hard-link aliases and directory junction aliases', async () =
     mkdirSync(outDir, { recursive: true })
 
     const orig = join(dirA, 'orig.png')
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(orig)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(orig)
 
     // Hard-link alias in another directory.
     const hardLink = join(dirB, 'hardlink.png')
@@ -709,7 +709,7 @@ test('explicit overwrite concurrency across independent processes protects backu
     const ackPath = join(work, 'holder-ready.json')
     const releasePath = join(work, 'holder-release')
 
-    await sharp(resolve('build/icons/envforge/256x256.png')).png().toFile(sharedSrc)
+    await sharp(resolve('build/icons/envharbor/256x256.png')).png().toFile(sharedSrc)
     const originalHash = sha256(sharedSrc)
 
     writeFileSync(
@@ -902,7 +902,7 @@ test('negative control: a real second lock holder is refused and the contention 
   try {
     const src = join(work, 'src.png')
     const backupPath = join(work, 'backup', 'src.png')
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(src)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(src)
     const before = sha256(src)
 
     const workerScript = join(work, 'single-worker.ts')
@@ -1044,7 +1044,7 @@ test('recovers stale lock after forced child termination while preserving zero-b
     const lockHolderScript = join(work, 'lock-holder.ts')
     mkdirSync(outDir, { recursive: true })
 
-    await sharp(resolve('build/icons/envforge/128x128.png')).png().toFile(srcImg)
+    await sharp(resolve('build/icons/envharbor/128x128.png')).png().toFile(srcImg)
     writeFileSync(zeroByteSentinel, '')
 
     writeFileSync(

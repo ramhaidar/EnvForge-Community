@@ -119,23 +119,23 @@ test('generated update descriptors are detected and removed, unrelated files kep
   for (const name of [
     'latest.yml',
     'latest-linux.yml',
-    'EnvForge-Community-Setup-4.21.1.exe.blockmap',
+    'EnvHarbor-Community-Setup-4.21.1.exe.blockmap',
     'builder-debug.yml',
-    'EnvForge-Community-Setup-4.21.1.exe',
+    'EnvHarbor-Community-Setup-4.21.1.exe',
     'SHA256SUMS.txt'
   ]) {
     writeFileSync(join(dir, name), 'x')
   }
 
   assert.deepEqual(findGeneratedUpdateArtifacts(dir).sort(), [
-    'EnvForge-Community-Setup-4.21.1.exe.blockmap',
+    'EnvHarbor-Community-Setup-4.21.1.exe.blockmap',
     'latest-linux.yml',
     'latest.yml'
   ])
 
   const { removed } = sanitizeGeneratedUpdateArtifacts(dir)
   assert.deepEqual(removed.sort(), [
-    'EnvForge-Community-Setup-4.21.1.exe.blockmap',
+    'EnvHarbor-Community-Setup-4.21.1.exe.blockmap',
     'latest-linux.yml',
     'latest.yml'
   ])

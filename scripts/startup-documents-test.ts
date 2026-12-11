@@ -31,7 +31,7 @@ async function paths(
           if (home instanceof Error) throw home
           return home
         }
-        if (name === 'exe') return 'C:\\EnvForge\\EnvForge.exe'
+        if (name === 'exe') return 'C:\\EnvHarbor\\EnvHarbor.exe'
         if (documents instanceof Error) throw documents
         return documents
       }

@@ -62,7 +62,7 @@ async function main() {
   }
 
   const root = mkdtempSync(join(tmpdir(), 'envforge-redis-scenarios-'))
-  const dataRoot = join(root, 'EnvForge-Community-Data')
+  const dataRoot = join(root, 'EnvHarbor-Community-Data')
   const staticDir = join(root, 'static')
   mkdirSync(join(staticDir, 'tmpl'), { recursive: true })
   writeFileSync(

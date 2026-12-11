@@ -14,17 +14,17 @@ import {
 
 const toUnix = (p: string) => p.replace(/\\/g, '/')
 
-test('preserves external paths sharing full EnvForge/FlyEnv suffix when no metadata or legacy proof exists', () => {
+test('preserves external paths sharing full EnvHarbor/FlyEnv suffix when no metadata or legacy proof exists', () => {
   const conf = [
     'daemonize yes',
-    'pidfile "E:/External/EnvForge-Community-Data/server/redis/redis.pid"',
-    'logfile "E:/External/EnvForge-Community-Data/server/redis/redis-7.log"',
-    'dir "E:/External/EnvForge-Community-Data/server/redis/db-7"',
+    'pidfile "E:/External/EnvHarbor-Community-Data/server/redis/redis.pid"',
+    'logfile "E:/External/EnvHarbor-Community-Data/server/redis/redis-7.log"',
+    'dir "E:/External/EnvHarbor-Community-Data/server/redis/db-7"',
     'port 16379'
   ].join('\n')
 
   const result = reconcileRelocatedRedisConfig(conf, {
-    redisDir: 'D:\\PortableB\\EnvForge-Community-Data\\server\\redis',
+    redisDir: 'D:\\PortableB\\EnvHarbor-Community-Data\\server\\redis',
     major: '7'
   })
 
@@ -32,9 +32,9 @@ test('preserves external paths sharing full EnvForge/FlyEnv suffix when no metad
   assert.equal(result.content, conf)
 })
 
-test('migrates genuine legacy EnvForge and official FlyEnv paths when independently established via default conf or knownPreviousRedisDirs', () => {
-  const envforgeOld = 'D:/PortableA/EnvForge-Community-Data/server/redis'
-  const envforgeNew = 'D:/PortableB/EnvForge-Community-Data/server/redis'
+test('migrates genuine legacy EnvHarbor and official FlyEnv paths when independently established via default conf or knownPreviousRedisDirs', () => {
+  const envforgeOld = 'D:/PortableA/EnvHarbor-Community-Data/server/redis'
+  const envforgeNew = 'D:/PortableB/EnvHarbor-Community-Data/server/redis'
   const envforgeLegacyDefault = [
     'daemonize yes',
     `pidfile "${envforgeOld}/redis.pid"`,
@@ -81,7 +81,7 @@ test('migrates genuine legacy EnvForge and official FlyEnv paths when independen
 })
 
 test('supports repeated relocation A -> B -> C and idempotent reconciliation while preserving external paths', () => {
-  const dirA = 'D:/PortableA/EnvForge-Community-Data/server/redis'
+  const dirA = 'D:/PortableA/EnvHarbor-Community-Data/server/redis'
   const dirB = 'D:/PortableB/Moved1/redis'
   const dirC = 'D:/PortableC/Moved2/redis'
 
@@ -90,7 +90,7 @@ test('supports repeated relocation A -> B -> C and idempotent reconciliation whi
     `pidfile "${dirA}/redis.pid"`,
     'port 16379',
     `logfile "${dirA}/redis-7.log"`,
-    'dir "E:/External/EnvForge-Community-Data/server/redis/db-7"'
+    'dir "E:/External/EnvHarbor-Community-Data/server/redis/db-7"'
   ].join('\n')
 
   const metaA = buildRedisManagedPathsMetadata(dirA, '7')
@@ -102,7 +102,7 @@ test('supports repeated relocation A -> B -> C and idempotent reconciliation whi
   assert.equal(step1.changed, true)
   assert.ok(step1.content.includes(`pidfile "${dirB}/redis.pid"`))
   assert.ok(step1.content.includes(`logfile "${dirB}/redis-7.log"`))
-  assert.ok(step1.content.includes('dir "E:/External/EnvForge-Community-Data/server/redis/db-7"'))
+  assert.ok(step1.content.includes('dir "E:/External/EnvHarbor-Community-Data/server/redis/db-7"'))
 
   const step2 = reconcileRelocatedRedisConfig(step1.content, {
     redisDir: dirC,
@@ -112,7 +112,7 @@ test('supports repeated relocation A -> B -> C and idempotent reconciliation whi
   assert.equal(step2.changed, true)
   assert.ok(step2.content.includes(`pidfile "${dirC}/redis.pid"`))
   assert.ok(step2.content.includes(`logfile "${dirC}/redis-7.log"`))
-  assert.ok(step2.content.includes('dir "E:/External/EnvForge-Community-Data/server/redis/db-7"'))
+  assert.ok(step2.content.includes('dir "E:/External/EnvHarbor-Community-Data/server/redis/db-7"'))
 
   const step3 = reconcileRelocatedRedisConfig(step2.content, {
     redisDir: dirC,

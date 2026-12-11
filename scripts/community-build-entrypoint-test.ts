@@ -11,7 +11,7 @@ test('all Windows build entrypoints refuse official identity for community sourc
   assert.match(pkg.scripts['build:win'], /build:win:community/)
   assert.match(read('scripts/app-builder-win-local.ts'), /community/i)
   const community = await import('../configs/electron-builder.win.community')
-  assert.equal(community.default.productName, 'EnvForge Community')
+  assert.equal(community.default.productName, 'EnvHarbor Community')
   assert.notEqual(community.default.executableName, 'FlyEnv')
   assert.notEqual(community.default.appId, 'phpstudy.xpfme.com')
 })

@@ -26,11 +26,11 @@ test('Redis Windows config name is distinct for community and official editions'
   assert.equal(redisWindowsAppConfName('7.4.0', false), 'pws-app-redis-7.conf')
 })
 
-test('Redis Windows process ownership distinguishes two EnvForge portable copies, Laragon, and official FlyEnv sharing the same binary', () => {
+test('Redis Windows process ownership distinguishes two EnvHarbor portable copies, Laragon, and official FlyEnv sharing the same binary', () => {
   const sameBin = 'D:\\laragonzo\\bin\\redis\\redis-x64-7.4.0\\redis-server.exe'
   const confName = redisWindowsAppConfName('7.4.0', true)
-  const portableAConf = resolveRedisRunConfigPath('D:\\PortableA\\EnvForge-Community-Data\\server\\redis', confName)
-  const portableBConf = resolveRedisRunConfigPath('D:\\PortableB\\EnvForge-Community-Data\\server\\redis', confName)
+  const portableAConf = resolveRedisRunConfigPath('D:\\PortableA\\EnvHarbor-Community-Data\\server\\redis', confName)
+  const portableBConf = resolveRedisRunConfigPath('D:\\PortableB\\EnvHarbor-Community-Data\\server\\redis', confName)
   const officialConf = resolveRedisRunConfigPath(
     'C:\\Program Files\\FlyEnv\\FlyEnv-Data\\server\\redis',
     redisWindowsAppConfName('7.4.0', false)
@@ -65,7 +65,7 @@ test('Redis Windows process ownership distinguishes two EnvForge portable copies
   // Case-insensitive and forward-slash normalization on Windows
   assert.equal(
     isWindowsRedisOwnedProcess(
-      { COMMAND: `"${sameBin}" d:/portablea/envforge-community-data/server/redis/envforge-app-redis-7.conf` },
+      { COMMAND: `"${sameBin}" d:/portablea/envharbor-community-data/server/redis/envforge-app-redis-7.conf` },
       portableAConf
     ),
     true
@@ -73,9 +73,9 @@ test('Redis Windows process ownership distinguishes two EnvForge portable copies
 })
 
 test('per-root run configuration name is unique, stable, bare and edition-aware', () => {
-  const a = buildRedisRunConfName('8.12.2', true, 'D:\\PortableA\\EnvForge-Community-Data\\server\\redis')
-  const b = buildRedisRunConfName('8.12.2', true, 'D:\\PortableB\\EnvForge-Community-Data\\server\\redis')
-  const aAgain = buildRedisRunConfName('8.12.2', true, 'd:/portablea/envforge-community-data/server/redis')
+  const a = buildRedisRunConfName('8.12.2', true, 'D:\\PortableA\\EnvHarbor-Community-Data\\server\\redis')
+  const b = buildRedisRunConfName('8.12.2', true, 'D:\\PortableB\\EnvHarbor-Community-Data\\server\\redis')
+  const aAgain = buildRedisRunConfName('8.12.2', true, 'd:/portablea/envharbor-community-data/server/redis')
 
   assert.notEqual(a, b, 'two portable roots must not share one run configuration name')
   assert.equal(a, aAgain, 'the same root must produce one stable name across separators and case')
@@ -95,12 +95,12 @@ test('object ownership needs the unique per-root name and the real executable pa
   const targetA = redisRunTarget(
     { version: '8.12.2', bin },
     true,
-    'D:\\PortableA\\EnvForge-Community-Data\\server\\redis'
+    'D:\\PortableA\\EnvHarbor-Community-Data\\server\\redis'
   )
   const targetB = redisRunTarget(
     { version: '8.12.2', bin },
     true,
-    'D:\\PortableB\\EnvForge-Community-Data\\server\\redis'
+    'D:\\PortableB\\EnvHarbor-Community-Data\\server\\redis'
   )
   assert.notEqual(targetA.runConfName, targetB.runConfName)
 
