@@ -1,389 +1,180 @@
-# FlyEnv - AI Agent Development Guide
+# EnvHarbor Community - Agent and Maintainer Guide
 
-## Project Overview
+Permanent rules for anyone - human or agent - changing this repository. Read this file and
+`docs/development/repository-structure.md` before the first edit of a session.
 
-**FlyEnv** is an All-In-One Full-Stack Environment Management Tool built with Electron and Vue 3. It provides a lightweight, modular development environment manager for Windows, macOS, and Linux, allowing developers to install and manage Apache, PHP, Node.js, Python, databases, and more—running natively without Docker.
+## Project identity
 
-- **Version**: 4.17.0
-- **Electron Version**: 39.8.7
-- **License**: BSD-3-Clause
-- **Author**: Pengfei Xu
-- **Repository**: <https://github.com/xpf0000/FlyEnv>
+**EnvHarbor Community** is an independent, Windows-first fork of FlyEnv, an All-In-One Full-Stack
+Environment Management Tool built with Electron and Vue 3. Services run natively; Docker is not a
+requirement.
 
-## Technology Stack
+- **Version**: 4.21.1
+- **Electron**: 39.8.10
+- **Licence**: BSD-3-Clause (see `LICENSE`; metadata aligned to it by owner decision on 2026-12-11)
+- **Upstream**: FlyEnv by Pengfei Xu, <https://github.com/xpf0000/FlyEnv>. This fork is not endorsed
+  by upstream; `THIRD_PARTY_NOTICES.md` and `LICENSE` carry the attribution.
+- **This repository**: `ramhaidar/EnvHarbor`
+- **Qualification scope**: Windows 11 x64, community edition, unsigned local build. macOS and Linux
+  code paths exist upstream and must not be broken casually, but they are not qualified here.
+- **Release status**: public binary release is blocked. `docs/release/final-verdict.md` is the
+  single verdict; `docs/release/release-acceptance-matrix.md` is the single acceptance record.
 
-### Core Technologies
+## Before you edit
 
-- **Frontend Framework**: Vue 3 (Composition API)
-- **Desktop Framework**: Electron 39.8.7
-- **Build Tool**: Vite 6.x + esbuild 0.28.x
-- **Language**: TypeScript 5.8.x
-- **State Management**: Pinia 3.x
-- **UI Component Library**: Element Plus 2.11.x
-- **Styling**: Tailwind CSS 3.4.x + SCSS
-- **Internationalization**: Vue I18n 11.x
+1. Read this file and `docs/development/repository-structure.md`.
+2. Run `git status` and read it. Treat changes you did not create as a collaborator's work: never
+   delete, revert, reset or overwrite them. Re-read a file before editing it.
+3. Identify the module or directory that already owns the subject. Prefer an edit there.
+4. Check the frozen artifacts: `yarn.lock`, `package.json` dependency versions,
+   `E:\EnvHarbor-builds\candidate-22`, `E:\EnvHarbor-builds\source-22` and every other surviving
+   candidate directory. A reorganized working tree is not the tree that produced candidate 22, and
+   it must never be described as it.
 
-### Additional Libraries
+## Architecture
 
-- **Code Editor**: Monaco Editor
-- **Terminal**: node-pty + xterm.js
-- **HTTP Client**: Axios
-- **Process Management**: child_process, node-pty
-- **File Operations**: fs-extra
-- **Markdown Processing**: markdown-it + Shiki
+Electron multi-process layout; do not rename or relocate these trees.
 
-## Project Architecture
+### Main process - `src/main`
 
-FlyEnv follows Electron's multi-process architecture with three main components:
+Command relay between renderer, fork process and OS. Key files: `index.ts` (entry), `Launcher.ts`
+(bootstrap, single-instance lock), `Application.ts` (window and IPC control). Managers:
+`WindowManager`, `TrayManager`, `MenuManager`, `ConfigManager`, `ForkManager`, `NodePTY`.
 
-### 1. Main Process (`/src/main`)
+### Fork process - `src/fork`
 
-Acts as a command relay station between the renderer and fork processes.
+Executes heavy and long-running commands off the main thread. `index.ts` (entry), `BaseManager.ts`
+(dispatch), `module/Base/index.ts` (service base class). Each service owns `_startServer`,
+`_stopService`, `fetchAllOnlineVersion`, `installSoft`. Fork modules own child processes, PID/port
+state and companion shutdown.
 
-**Key Files**:
+### Renderer - `src/render`
 
-- `index.ts` - Entry point, initializes Launcher
-- `Launcher.ts` - Application bootstrap, single-instance lock, event handling
-- `Application.ts` - Main application controller, window management, IPC handling
+Vue 3 application. `main.ts`, `App.vue`, `core/type.ts` (module types), `components/` (per module),
+`store/` (Pinia), `util/`, `style/`.
 
-**Core Managers**:
+### Shared and helper - `src/shared`, `src/helper-go`
 
-- `WindowManager` - Browser window creation and management
-- `TrayManager` - System tray functionality
-- `MenuManager` - Application menus
-- `ConfigManager` - Configuration persistence
-- `ForkManager` - Forked process management
-- `NodePTY` - Terminal PTY handling
+Cross-process utilities (`ForkPromise`, `Process`, `child-process`, `utils`) and the Go helper binary
+used for Windows admin work. The Node helper under `/src/helper` is deprecated; only the Go helper
+is used.
 
-### 2. Forked Asynchronous Process (`/src/fork`)
+### i18n - `src/lang`
 
-Executes all heavy commands asynchronously to prevent main thread blocking.
+JSON translation files per language, wired through `src/lang/index.ts`.
 
-**Key Files**:
+## Module boundaries and operation ownership
 
-- `index.ts` - Fork process entry point
-- `BaseManager.ts` - Command dispatcher
-- `module/Base/index.ts` - Base class for all service modules
+Applies to every new or changed module, renderer IPC flow, service lifecycle, background operation,
+download, installation, web panel or external process. Read
+`.codex/skills/flyenv-module-boundaries/SKILL.md` before such a change.
 
-**Module Structure** (`/src/fork/module/`):
-Each service has its own module (e.g., `Nginx/`, `Php/`, `Mysql/`). A typical module extends the `Base` class and implements:
+- UI state belongs to the mounted component; it may reset when the page is destroyed.
+- Shared domain state belongs to Pinia or the established module store. New module-owned state
+  defaults to a module-local class bound with `reactiveBind`.
+- Long-running renderer operations belong to a module-local singleton controller that owns the full
+  lifecycle: preconditions, request snapshot, IPC callbacks, notices, terminal result, re-entry
+  guard and cleanup. A generic loading map is not a controller.
+- Entry pages bind controller state and commands; they do not own operation IPC, progress, notices,
+  terminal errors or listener cleanup.
+- Renderer state is never the source of truth for process liveness. Fork modules own child
+  processes, PIDs, ports and companion shutdown.
 
-- `_startServer(version)` - Start the service
-- `_stopService(version)` - Stop the service
-- `fetchAllOnlineVersion()` - Fetch available versions
-- `installSoft()` - Download and install
+New module constraints, unless the owner explicitly authorizes an exception for that module:
+persist with `StorageSetAsync`/`StorageGetAsync` rather than `config.setup`; no new Pinia store; reuse
+`ModuleInstalledItem.start()/stop()/restart()` with `startExtParam`/`stopExtParam`; keep module-only
+types, helpers and policies inside the module directory.
 
-### 3. Renderer Process (`/src/render`)
+Failure boundaries: read `docs/skills/flyenv-failure-boundaries/SKILL.md` before implementation and
+again during review. Define success by the user's requested outcome, classify each step as required,
+independent or supplementary, let a supplementary failure (for example DNS refresh after a hosts
+write) report only itself, skip invalid candidates individually with a reason, propagate required
+failures to dependents, and preserve completed side effects. Report partial completion honestly.
 
-Vue 3-based UI application.
+## Adding a service module
 
-**Key Files**:
+1. Add the type to `AppModuleEnum` in `src/render/core/type.ts`.
+2. Create `src/fork/module/<Name>/index.ts` extending `Base`.
+3. Create `src/render/components/<Name>/` with `Module.ts`, `Index.vue`, `aside.vue`.
+4. Add `src/lang/*/<name>.json` and register it in `src/lang/index.ts`.
+5. Add the regression tests in the owning suite and register any new script in `package.json`.
 
-- `main.ts` - Renderer entry point
-- `App.vue` - Root component
-- `core/type.ts` - Module type definitions
+Follow the existing module patterns rather than inventing a fourth layer.
 
-**Directory Structure**:
+## Build and test
 
-- `components/` - Vue components organized by module
-- `store/` - Pinia stores
-- `util/` - Utility functions
-- `style/` - Global styles (SCSS)
-
-~~### 4. Helper Process (`/src/helper`)
-Background helper process for privileged operations.~~
-
-Deprecated. Only the Go version is used.
-
-### 5. Go Helper (`/src/helper-go/`)
-
-Go-based helper binary for platform-specific operations (Windows admin tasks).
-
-### 6. Shared Code (`/src/shared`)
-
-Shared utilities between all processes:
-
-- `ForkPromise.ts` - Promise with progress callbacks
-- `Process.ts` - Process management utilities
-- `child-process.ts` - Child process helpers
-- `utils.ts` - Platform detection utilities
-
-### 7. Internationalization (`/src/lang`)
-
-Supports 25+ languages with JSON-based translation files.
-
-**Supported Languages**:
-Arabic, Azerbaijani, Bengali, Czech, Danish, German, Greek, English, Spanish, Finnish, French, Indonesian, Italian, Japanese, Dutch, Norwegian, Polish, Portuguese, Portuguese (Brazil), Romanian, Russian, Swedish, Turkish, Ukrainian, Vietnamese, Chinese.
-
-## Build System
-
-### Build Scripts (package.json)
+Qualification runs only the commands below. Never start a packaging build, a release, a tag or a CI
+dispatch without explicit, current authorization.
 
 ```bash
-# Development
-yarn dev                          # Start development server with hot reload
-yarn clean:dev                    # Clean dist folder
-yarn build-dev-runner             # Build dev runner script
-
-# Production Build
-yarn build                        # Build for production (platform-specific)
-yarn clean                        # Clean node-pty build
-yarn postinstall                  # Install Electron app dependencies
+corepack yarn install            # dependencies; yarn.lock is frozen
+corepack yarn deps:install       # community dependency staging
+corepack yarn dev                # development app
+corepack yarn test:community     # main local regression set
+corepack yarn check:repo-layout  # read-only layout check
+corepack yarn test:repo-layout   # fixture tests for the layout checker
 ```
 
-### Build Process Flow
-
-1. **Development** (`yarn dev`):
-   - Cleans dist folder
-   - Builds dev-runner.ts → `electron/dev-runner.mjs`
-   - Starts Vite dev server
-   - Watches main/ and fork/ directories for changes
-   - Restarts Electron on file changes
-
-2. **Production** (`yarn build`):
-   - Cleans dist folder and node-pty build
-   - Builds main process with esbuild
-   - Builds fork process with esbuild
-   - Builds renderer with Vite
-   - Packages with electron-builder
-
-### esbuild Configuration (`/configs/esbuild.config.ts`)
-
-| Target | Entry | Output | Minify |
-|--------|-------|--------|--------|
-| dev | src/main/index.dev.ts | dist/electron/main.mjs | false |
-| dist | src/main/index.ts | dist/electron/main.mjs | true |
-| devFork | src/fork/index.ts | dist/electron/fork.mjs | false |
-| distFork | src/fork/index.ts | dist/electron/fork.mjs | true |
-
-### Vite Configuration (`/configs/vite.config.ts`)
-
-**Entry Points**:
-
-- `main` - Main application window
-- `tray` - Tray popup window
-- `capturer` - Screen capture window
-
-**Path Aliases**:
-
-- `@` → `src/render/`
-- `@shared` → `src/shared/`
-- `@lang` → `src/lang/`
-
-## Code Style Guidelines
-
-### ESLint Configuration
-
-- Uses flat config format (`eslint.config.mjs`)
-- TypeScript ESLint recommended rules
-- Vue 3 recommended rules
-- Prettier integration for formatting
-
-### Key Rules
-
-- `@typescript-eslint/no-explicit-any`: error (disabled in practice)
-- `vue/multi-word-component-names`: off
-- `vue/block-lang`: requires TypeScript in Vue SFCs
-- `prettier/prettier`: error (formatting issues treated as errors)
-
-### Styling
-
-- **Primary**: Tailwind CSS for utility-first styling
-- **Secondary**: SCSS for complex styles
-- **Dark Mode**: CSS selector-based (`darkMode: 'selector'`)
-
-### Code Conventions
-
-- Use TypeScript for all new code
-- Vue SFCs must use `<script lang="ts">`
-- Prefer Composition API over Options API
-- Use the established Pinia stores for existing shared/domain state. For a new module, do not add Pinia state unless the user explicitly authorizes it; prefer a module-local class bound with `reactiveBind`.
-- Follow existing module patterns for new services
-
-## Module Boundaries and Operation Ownership
-
-Apply these rules to every new or changed module, renderer IPC flow, service lifecycle, background operation, download, installation, web panel, or external process. Before making such a change, read `.codex/skills/flyenv-module-boundaries/SKILL.md` and record the required operation contract in the implementation plan.
-
-- UI state belongs to the mounted Vue component only. It includes inputs, dialogs, selections, and display-only filters; it may reset when the page is destroyed.
-- Existing shared domain state belongs to Pinia or the established module store. New module-owned domain state follows **New Module Constraints** and defaults to a module-local class bound with `reactiveBind`.
-- Long-running renderer operations belong to a module-local singleton controller. This includes work that can outlive its initiating page, reports progress, starts or waits for an external process, downloads or installs software, opens a panel, or requires terminal cleanup.
-- Fork modules own child processes, PID/port state, and companion shutdown. Renderer state is never the source of truth for process liveness.
-- Entry pages bind controller state and commands; they do not own operation IPC, progress, notices, terminal errors, or listener cleanup. The state owner follows its lifetime, not the button that first triggers it.
-- A generic loading-state map cannot replace a controller. A controller owns the complete operation lifecycle: preconditions, request snapshot, IPC callbacks, notices, terminal result, re-entry guard, and cleanup.
-- Each long-running operation plan must record its owner, lifetime, intermediate events, terminal events, duplicate invocation behavior, service interaction, and lifecycle tests.
-
-### New Module Constraints
-
-Unless the user explicitly authorizes an exception for the specific module, apply all of the following:
-
-1. **Persistence**: Do not add module data to `config.setup` or any other shared configuration object. Persist and load module-owned state with `StorageSetAsync` and `StorageGetAsync`.
-2. **Renderer state**: Do not create a new Pinia store for module-owned state. Use a normal module-local class/singleton and expose its reactive state through `reactiveBind`.
-3. **Service lifecycle**: Reuse `ModuleInstalledItem.start()`, `stop()`, and `restart()` whenever they can express the lifecycle. Put module-specific arguments in the module's `startExtParam`/`stopExtParam` registration (normally its `aside.vue`), instead of adding a separate start/stop workflow or controller methods.
-4. **Module ownership**: Keep module-only properties, types, helpers, policies, and methods inside the module directory. Public service types, stores, lifecycle classes, and generic helpers must remain module-agnostic.
-
-Before implementation, record the exception authorization (if any) and verify this checklist in the plan. Do not infer authorization from an existing module that predates these rules.
-
-## Failure Boundaries and Partial Completion
-
-When adding or changing a multi-step operation, batch processing, candidate filtering, cleanup, or error propagation, read `docs/skills/flyenv-failure-boundaries/SKILL.md` before implementation and use it again during review. This project skill is loaded through this instruction; it does not depend on automatic skill discovery.
-
-- Define success by the user's requested outcome. Classify each changed step as a required dependency, independent item, or supplementary action; record what its failure may stop.
-- A supplementary action such as DNS refresh after a successful hosts write must only report its own failure. It must not reject the completed write, overwrite its result, or trigger a replay of the write.
-- Invalid or unverifiable candidates are skipped individually with a reason. Continue processing valid candidates; do not use one failed PID check to abort the entire batch. Skipping a candidate does not authorize executing it.
-- Required failures still propagate to their dependents. Do not swallow actual file-write failures, failed service termination, or a shared prerequisite failure and report success.
-- Preserve completed side effects and individual outcomes. Report partial completion when required items failed; distinguish skipped, failed, completed, and unknown results.
-- Review every added `throw`, `reject`, early `return`, and batch rejection for its impact on sibling work and already completed work. Keep failure handling at the smallest owner that can decide its consequence; reuse that policy across callers.
-- Do not introduce duplicate execution-layer PID validation, extra queries, retries, or privilege prompts solely to handle an optional failure. Follow the existing ownership and execution contracts.
-
-## Adding a New Module
-
-### Step 1: Define Module Type
-
-Add to `src/render/core/type.ts` in `AppModuleEnum`:
-
-```typescript
-export enum AppModuleEnum {
-  myservice = 'myservice',
-  // ... existing modules
-}
-```
-
-### Step 2: Create Fork Module
-
-Create `/src/fork/module/MyService/index.ts`:
-
-```typescript
-import { Base } from '../Base';
-import type { SoftInstalled } from '@shared/app';
-
-class MyService extends Base {
-  constructor() {
-    super();
-    this.type = 'myservice';
-  }
-
-  async _startServer(version: SoftInstalled) {
-    // Implementation
-  }
-
-  async _stopService(version: SoftInstalled) {
-    // Implementation
-  }
-}
-
-export default new MyService();
-```
-
-### Step 3: Create Renderer Components
-
-Create `/src/render/components/MyService/`:
-
-- `Module.ts` - Module definition
-- `Index.vue` - Main view
-- `aside.vue` - Sidebar component
-
-### Step 4: Add Translations
-
-Create translation files in `/src/lang/*/myservice.json` and add to `index.ts`.
-
-## Testing
-
-### Test Directory (`/test/`)
-
-Contains various test files and utilities:
-
-- `test.ts` - General test file
-- `powershell.ts` - PowerShell tests
-- `docker-compose.yml` - Docker test configuration
-
-**Note**: The project currently does not have automated unit tests configured. Testing is primarily done manually during development.
-
-## Development Workflow
-
-### Prerequisites
-
-- Node.js 18+
-- Yarn package manager
-- Platform-specific build tools:
-  - **macOS**: Xcode Command Line Tools
-  - **Windows**: Visual Studio Build Tools
-  - **Linux**: build-essential
-
-### Getting Started
-
-```bash
-# Clone and install
-git clone git@github.com:xpf0000/FlyEnv.git
-cd FlyEnv
-yarn install
-
-# Development
-yarn dev
-
-# Build for production
-yarn build
-```
-
-### Platform-Specific Notes
-
-**macOS**:
-
-- May require `sudo xattr -dr "com.apple.quarantine"` for helper binaries
-- Uses `flyenv-helper` for privileged operations
-
-**Windows**:
-
-- Uses `flyenv-helper-windows-amd64-v1.exe` Go binary for admin tasks
-- PowerShell scripts in `/scripts/`
-
-**Linux**:
-
-- Supports both .deb and .rpm packaging
-- Uses native package managers for dependencies
-
-## Security Considerations
-
-1. **Privilege Escalation**: Uses helper processes for root/admin operations
-2. **Code Signing**: Configured for macOS notarization and signing
-3. **Sandbox**: Disables GPU sandbox for certain operations
-4. **Process Isolation**: Forked process for command execution
-
-## Deployment
-
-### GitHub Actions Workflows
-
-- `.github/workflows/macos-version-build.yml`
-- `.github/workflows/windows-version-build.yml`
-- `.github/workflows/linux-version-build.yml`
-
-### Release Artifacts
-
-- **macOS**: `.dmg` (Intel & Apple Silicon)
-- **Windows**: `.exe` installer and portable
-- **Linux**: `.deb` and `.rpm` packages
-
-## Useful Commands
-
-```bash
-# Fix macOS helper permissions
-yarn fix-flyenv-helper
-
-# Kill running Electron processes (Windows)
-npx tsx scripts/electron-process-kill.ts
-
-# Update dependencies
-yarn upgrade-interactive
-```
-
-## Common Issues
-
-1. **node-pty build failures**: Run `yarn clean` and rebuild
-2. **Port conflicts**: Default dev port is defined in `configs/vite.port.ts`
-3. **Module not found**: Ensure all path aliases are correctly resolved
+Production packaging entrypoints (`build:win:community`, `build:win:community:release`, the ZIP
+assembler) exist and are documented in `COMMUNITY-BUILD.md`. Running them is an authorized release
+action, not a routine step.
+
+Do not run the whole test matrix to validate a documentation change. Use the suites that own the
+paths you touched, `git diff --check`, and `yarn check:repo-layout`.
+
+## Repository rules
+
+1. **One subject, one current document.** Prefer modifying the canonical existing file over creating
+   another `FINAL`, `NEW`, `FIXED`, `PLAN`, `REVIEW`, `PROMPT`, `README2` or date-stamped handoff at
+   the root. One task, one bounded diff, one source of truth.
+2. **No new root files without a reason.** The root is for product and tooling contracts. A new root
+   entry needs a documented justification and an update to
+   `docs/development/repository-structure.md`; `yarn check:repo-layout` will fail on anything
+   unapproved.
+3. **Placement.** Lasting guides go to `docs/guide/` or `docs/development/`; design sources to
+   `docs/branding/`; rights records to `docs/legal/`; release and qualification records to
+   `docs/release/` at their canonical names; superseded material to `docs/archive/<topic>/` with an
+   index; tests with their established suite; generated output, logs, exports and drafts to `tmp/`.
+4. **Every new file earns its place.** State its purpose, owner, canonical location and lifetime.
+   New docs and tools are kebab-case; `YYYY-MM-DD` prefixes only for historical evidence whose date
+   is known. No placeholder directories, no duplicate manifests, no contradictory status reports.
+5. **Moving a file is a verified change.** Check references, check Git tracking, prove content
+   identity, prefer `git mv`, update active consumers in the same change, validate from the
+   repository root. No broad search-and-replace, no symlink workaround, no hidden duplicate. Preserve
+   history and upstream attribution, and keep public CLI and script names stable.
+6. **Session hygiene.** Append to the existing ledger
+   (`docs/release/qualification/session-ledger.md`) only when release work genuinely warrants it.
+   Routine work does not create reports. Ephemeral plans, debug traces and prompts stay outside
+   tracked source. A handoff states changes, tests, limitations, the remaining decision, and stops.
+   Documentation-only work never creates a release candidate.
+7. **Before finishing.** Inspect the diff. Verify no unexpected file, directory or secret appeared.
+   Confirm the suites that own the touched paths pass. Clean only scratch you created. No commit,
+   push, tag, build or publish without explicit authority. Keep blockers visible; never work around a
+   licensing, security or legal gate.
+
+## Hard constraints
+
+- Do not change: application version, Electron version, dependency versions, `yarn.lock` bytes,
+  licensing text, paid-service behaviour, TLS handling, DPAPI behaviour, process ownership rules,
+  migration semantics, Redis behaviour, plugin admission, installer behaviour.
+- Do not require Docker, add a package manager, or introduce a monorepo or new framework.
+- Do not run destructive cleanup: `git clean -fdx`, `git reset --hard`, recursive wildcard removal,
+  cache purges, force moves. No elevation.
+- Do not delete user or runtime data, credentials, evidence, legal material, upstream files or
+  unknown work.
+- Never kill processes by image name. Target an owned PID, or the process's own reported port.
+- Do not weaken or repoint a test, gate or assertion to make a change pass.
+
+## Security notes
+
+Privileged operations go through the Go helper; renderer and fork code never self-elevate. Plugin
+source admission is enforced app-side (`assertScannedPluginAllowed`, `computeInstallToken`); a
+record without a valid token stays disabled. Release artefacts are unsigned locally; signing,
+notarization and protected-environment publication are owner gates.
 
 ## Resources
 
-- **Website**: <https://www.flyenv.com>
-- **Documentation**: <https://deepwiki.com/xpf0000/FlyEnv>
-- **Discord**: <https://discord.gg/u5SuMGxjPE>
-- **Releases**: <https://github.com/xpf0000/FlyEnv/releases>
+- Upstream project: <https://www.flyenv.com>, <https://github.com/xpf0000/FlyEnv>
+- Fork guide index: `docs/README.md`
+- Community build: `COMMUNITY-BUILD.md`
+- Contribution rules: `CONTRIBUTING.md`
