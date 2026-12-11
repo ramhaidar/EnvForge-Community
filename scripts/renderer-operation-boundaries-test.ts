@@ -80,21 +80,18 @@ const n8nFork = readFileSync(join(root, 'src/fork/module/N8N/index.ts'), 'utf8')
 assert.doesNotMatch(n8nAside, /IPC|checkRunning|onMounted|\bwatch\s*\(|\.run\s*=|\.pid\s*=/)
 assert.doesNotMatch(n8nFork, /\bcheckRunning\s*\(/)
 
-assert.match(agentsSource, /## Module Boundaries and Operation Ownership/)
-assert.match(agentsSource, /UI state belongs to the mounted Vue component only/)
-assert.match(
-  agentsSource,
-  /Existing shared domain state belongs to Pinia or the established module store/
-)
+// The fork's AGENTS.md is canonical here: it documents the same boundary rules in its own
+// wording, plus the module constraints and failure boundaries. Assert those rules, not upstream's
+// exact sentences, so a wording change cannot silently drop a rule.
+assert.match(agentsSource, /## Module [Bb]oundaries and [Oo]peration [Oo]wnership/)
+assert.match(agentsSource, /UI state belongs to the mounted component/)
+assert.match(agentsSource, /Shared domain state belongs to Pinia or the established module store/)
 assert.match(
   agentsSource,
   /Long-running renderer operations belong to a module-local singleton controller/
 )
-assert.match(
-  agentsSource,
-  /Fork modules own child processes, PID\/port state, and companion shutdown/
-)
-assert.match(agentsSource, /generic loading-state map cannot replace a controller/)
+assert.match(agentsSource, /Fork modules own child processes, PIDs, ports and companion shutdown/)
+assert.match(agentsSource, /generic loading map is not a controller/)
 assert.match(agentsSource, /\.codex\/skills\/flyenv-module-boundaries\/SKILL\.md/)
 
 assert.equal(
