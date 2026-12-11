@@ -74,7 +74,10 @@ export async function verifyElectronBinaryVersion(
 }
 
 export async function getLocalElectronExecutable(require: NodeRequire) {
-  const packagePath = require('electron') as string
+  // Electron 45 types the module surface (CrossProcessExports), but the package entry point is
+  // plain Node code that returns the executable path as a string.
+  const loaded: unknown = require('electron')
+  const packagePath = typeof loaded === 'string' ? loaded : ''
   const version = `v${(require('electron/package.json') as { version: string }).version}`
   return resolveElectronExecutable({ packagePath, exists: (file) => require('node:fs').existsSync(file), version })
 }
