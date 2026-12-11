@@ -4,6 +4,26 @@ Format: date, change, evidence. Versions follow `docs/release/versioning-policy.
 Only changes verified in this review are listed; nothing here is a claim about
 upstream history.
 
+## 4.21.2 — Electron 45.7.0 migration (2026-12-12, source only)
+
+Branch `electron/45.7.0-migration` cut from the verified integration merge `994eb6e94`. Fork-local work: `upstream-sync.json` `integratedThrough` stays `be374583a64117bd349038aa2613ef19384aa91f` (tap v4.21.2). No packaging build, push, tag, dispatch or publication happened.
+
+| Item | Before | After | Evidence |
+| --- | --- | --- | --- |
+| `electron` | 39.8.10 | 45.7.0 (exact) | 12 -> 0 advisories (OSV querybatch); 45 EOL 2027-04-27 |
+| Electron pins | 39.8.10 in 6 places | 45.7.0 everywhere | builder configs, CI `EXPECTED_ELECTRON`, notices, SBOM, smoke fixtures |
+| `node-abi` | 4.33.0 | 4.43.0 | `@electron/rebuild` could not map ABI 150 for 45.7.0 |
+| Electron binary provisioning | postinstall download | `yarn electron:install` | Electron 42 removed the postinstall download; CI and release call it after the frozen install |
+| Plugin install secret | sync `safeStorage` | async `safeStorage` | sync API deprecated in 45, removed in 46; both call sites already async |
+| `shell-quote` (dev, via `concurrently`) | 1.9.0 | 1.12.0 | the only critical advisory |
+| `compression` / `@vue/server-renderer` / `@xmldom/xmldom` / `glob` / `postcss-selector-parser` / `brace-expansion` | see audit | fixed inside existing ranges | 300 -> 155 advisory records, high 203 -> 90, critical 1 -> 0 |
+
+- Native modules rebuilt at `electronVersion=45.7.0 arch=x64` (`@xpf0000/node-window-manager`, `dtrace-provider`, `node-pty`). Under the 45.7.0 binary: node 24.23.0, modules ABI 150, NAPI 10. `node-pty` ConPTY spawn echoed and propagated exit 7, `dtrace-provider` created and enabled, `node-window-manager` loaded (api 3), `sharp` encoded a 40x30 JPEG with libvips 8.18.7.
+- Credential compatibility measured with disposable fixtures under this Windows user: blobs written by 39.8.10 decrypt under 45.7.0 through both the sync and the async API (3/3 each), async blobs decrypt under 39.8.10, both round-trip across processes and restarts, and a corrupted v10 blob throws instead of returning data. The `os_crypt` key lives in `<userData>/Local State` and is flushed on a graceful quit.
+- Breaking changes 40-45 checked against this tree: sandboxed preload shims (the preload only requires `electron` APIs), `display-capture` permission rename (the handler grants every request), `chromeMediaSource` WebContents ids (unused), `window.open` children (no call sites; `will-navigate` is prevented), ASAR file-descriptor semantics (no raw-fd consumers), renderer `clipboard` removal (`navigator.clipboard`), ia32/ANGLE/`toBitmap` (not used), dialog `defaultPath` (behaviour-only).
+- Development launch verified on 45.7.0: `yarn dev` built the runner, Vite served the renderer, the onboarding window rendered with community copy and ran for 79 s without a crash. That is a developer GUI, not a packaged binary.
+- Residual: `tar` stays 7.5.24 under `app-builder-lib`/`node-gyp` (needs 8, the 7.x line accepts nothing newer), `zod` 3.25.76 cannot move to 4 without a major the consumers do not accept, `monaco-editor` pins `dompurify` 3.2.7 exactly, `postcss-selector-parser` 6.0.10 is pinned by `@tailwindcss/typography`, `minimatch`/`css-what`/`uuid`/`glob` 6-7 need majors, and `ip`/`private-ip` have no fixed release. Each stays a publication blocker until resolved or explicitly accepted.
+
 ## 4.21.2 — dependency remediation (2026-12-11, source only)
 
 Closes the dependency deferral left open by the upstream integration, on branch `security/dependency-remediation-4.21.2` cut from the verified integration commit. The upstream checkpoint does not move: this is fork-local work. No packaging build, push, tag, dispatch or publication happened.
