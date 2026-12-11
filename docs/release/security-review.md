@@ -37,7 +37,8 @@ evidence either way; not a failure, but not a pass) · **FAIL** · **BLOCKED**.
 | Claim | Evidence | Verdict |
 | --- | --- | --- |
 | Local site data survives a corrupt or unreadable store | `HostFile.ts` copies original bytes to a unique `host.recovery-*.json`, writes a `recovery-required` marker, and `saveHostList` refuses to overwrite until recovery is authorised; the renderer surfaces the error instead of an empty list; 19 regression tests | PASS |
-| Secrets are encrypted at rest with the OS keystore | `src/main/Application.ts` uses `safeStorage.isEncryptionAvailable()` and `safeStorage.encryptString`/`decryptString` (DPAPI on Windows) for the plugin secret store | PASS |
+| Secrets are encrypted at rest with the OS keystore | `src/main/Application.ts` uses `safeStorage.isAsyncEncryptionAvailable()` and `encryptStringAsync`/`decryptStringAsync` (DPAPI on Windows) for the plugin secret store; the sync API is deprecated in Electron 45 and removed in 46 | PASS |
+| Existing encrypted secrets survive the Electron 39 -> 45 migration | disposable fixtures under this Windows user: 39.8.10-authored `v10` blobs decrypt under 45.7.0 with both the sync and the async API (3/3 each), async blobs decrypt under 39.8.10, both round-trip across processes and restarts, and a corrupted blob throws instead of returning data | PASS |
 | No plaintext fallback was added by community work | the community diff contains no `secretProtect` implementation override; the default remains Electron `safeStorage` | PASS |
 | Secrets do not appear in logs or crash reports | `PluginManager` logs identifiers and versions, not tokens; no community change logs a secret | NOT VERIFIED (no automated check) |
 | Machine identifiers are not transmitted off-device by community code | `App.checkAppVersionUpdate` is gated by `shouldCheckForUpdates()`; `App.feedback` now rejects in community builds before any request is built, and the renderer writes a local file instead; `App.start()` has no call site. The remaining `licensesInit`/`licensesRequest` calls run only from the official-licence page the user opens. `test:community` asserts the community feedback branch presents no "submitted" message | PASS for feedback and updates; the official-licence calls remain reachable by design |
@@ -79,3 +80,10 @@ evidence either way; not a failure, but not a pass) · **FAIL** · **BLOCKED**.
 
 None of the first three is a licence-bypass or privilege-escalation defect. A13 is a
 key-disclosure issue in the inherited source, not a fork regression.
+
+## Electron 45 security posture
+
+- The desktop shell moved from 39.8.10 (12 advisories, no 39.x fix) to exact 45.7.0 (0 advisories, supported to 2027-04-27). `--no-sandbox` and `disable-gpu-sandbox` are only appended when the crash-relaunch marker `~/.flyenv-launch-flag` exists; no new sandbox bypass, TLS weakening or permission widening was added.
+- `webPreferences` keep `nodeIntegration: false`, `contextIsolation: true` and `webSecurity: true`, with a sandboxed preload that only requires `electron` APIs, so the Electron 45 removal of the `events`/`timers`/`url` shims and `Buffer`/`setImmediate` globals does not apply. `will-navigate` is prevented on every managed window and there is no `window.open` call site.
+- `SiteSucker/PageTask.ts` still sets `webSecurity: false` for its isolated scraping view and the default permission handler still grants every request; both predate this pass and are unchanged, recorded here so a later reader does not mistake them for migration work.
+- Dependency state after the bounded pass: 155 advisory records (high 90, moderate 58, low 7, critical 0), down from 300/high 203/critical 1. Still open and each a publication blocker until resolved or explicitly accepted: `tar` 7.5.24 under `app-builder-lib`/`node-gyp` (needs 8, no 7.x release takes it), `dompurify` 3.2.7 exact-pinned by `monaco-editor`, `zod` 3.25.76, `postcss-selector-parser` 6.0.10 exact-pinned by `@tailwindcss/typography`, `minimatch` 3/5/9/10, `glob` 6/7, `css-what` 6.2.2, `uuid` 3.4.0, `ip` 1.1.9 and `private-ip` 3.0.2 (no fixed release). No `resolutions` were used and no lock integrity was hand-edited.

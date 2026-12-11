@@ -117,6 +117,7 @@ dispatch without explicit, current authorization.
 ```bash
 corepack yarn install            # dependencies; yarn.lock is frozen
 corepack yarn deps:install       # community dependency staging
+corepack yarn electron:install   # runtime binary; Electron 42+ no longer downloads it in postinstall
 corepack yarn dev                # development app
 corepack yarn test:community     # main local regression set
 corepack yarn test:plugin-policy # plugin admission gate; CI requires it
