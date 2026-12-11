@@ -12,12 +12,13 @@
     "integratedAt": "2026-12-11T06:37:47Z",
     "envharborVersion": "4.21.2",
     "integrationCommits": [
-      "c5b78802ad5255b98702606019f28565340a5ae5",
-      "0e1f10c58f10bb79cf719213eb1ada03361065f7",
-      "a43b35ea4d33ab8444a0ad78640aa71534653fa0",
-      "4c967d9b165ab47f748fb50d960d5ebba90b98de",
-      "f68348a2d30b46b07308fb062eae59843abe3fd3"
-    ]
+      "b0e5228f5b977fddf9955fefdaddd982a8509203",
+      "40ca2b05a52f781092731618ef0deef42caf0859",
+      "d95aedab226effa737d58f1bcc35d5301bdd5ed6",
+      "804c62b6de28b6ec2d01b88efddf0b0325326099",
+      "c8ee048ebe0a999970750f25ae71395f459e866f"
+    ],
+    "branchNote": "These are the commits on master that carry the v4.21.2 integration. They are patch-identical to the integration/flyenv-v4.21.2 commits listed in history[1].integrationBranchCommits (verified with git patch-id --stable) and each contains upstream be374583a64117bd349038aa2613ef19384aa91f. The earlier entries named the integration-branch commits, which exist and carry the same content but are not ancestors of master, so --verify-git failed on master before any install, test or build step."
   },
   "history": [
     {
@@ -48,12 +49,20 @@
       "recordedAt": "2026-12-11T06:57:00Z",
       "envharborVersion": "4.21.2",
       "integrationCommits": [
+        "b0e5228f5b977fddf9955fefdaddd982a8509203",
+        "40ca2b05a52f781092731618ef0deef42caf0859",
+        "d95aedab226effa737d58f1bcc35d5301bdd5ed6",
+        "804c62b6de28b6ec2d01b88efddf0b0325326099",
+        "c8ee048ebe0a999970750f25ae71395f459e866f"
+      ],
+      "integrationBranchCommits": [
         "c5b78802ad5255b98702606019f28565340a5ae5",
         "0e1f10c58f10bb79cf719213eb1ada03361065f7",
         "a43b35ea4d33ab8444a0ad78640aa71534653fa0",
         "4c967d9b165ab47f748fb50d960d5ebba90b98de",
         "f68348a2d30b46b07308fb062eae59843abe3fd3"
       ],
+      "integrationCommitsNote": "The five commits above are master's carriers of this integration and are what --verify-git checks. integrationBranchCommits keeps the reviewed integration/flyenv-v4.21.2 commits that carried the same content: git patch-id --stable matches each pair, upstream be374583a64117bd349038aa2613ef19384aa91f is an ancestor of every one of them, and they exist locally and on origin/integration/flyenv-v4.21.2. They are not ancestors of master because master was consolidated by cherry-picking the reviewed changes, so the record named a branch line that a trunk checkout cannot satisfy.",
       "delta": {
         "commits": 22,
         "files": 121,
