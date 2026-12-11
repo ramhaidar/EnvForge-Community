@@ -196,10 +196,19 @@ export const inspectStage = (dir, version) => {
 const main = () => {
   const args = {}
   const argv = process.argv.slice(2)
-  for (let index = 0; index < argv.length; index += 2) {
-    const key = argv[index]
-    if (!key?.startsWith('--')) continue
-    args[key.slice(2)] = argv[index + 1]
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index]
+    if (!token?.startsWith('--')) continue
+    const key = token.slice(2)
+    const next = argv[index + 1]
+    // A documented flag such as --list-assets takes no value, so a following flag must not be
+    // consumed as one. Pairwise-only parsing made the documented usage unusable.
+    if (next === undefined || next.startsWith('--')) {
+      args[key] = true
+      continue
+    }
+    args[key] = next
+    index += 1
   }
   const version = args.version
   if (!/^\d+\.\d+\.\d+$/.test(String(version ?? ''))) {

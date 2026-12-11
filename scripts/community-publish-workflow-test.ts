@@ -8,6 +8,7 @@
  * the format policy rather than from a name list in YAML.
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -86,12 +87,16 @@ test('a release is published from master only', () => {
   assert.match(jobText('guard'), /a release is published from master only/)
 })
 
-test('an existing tag is refused before anything is built', () => {
+test('a tag that already carries another commit is refused, and a resume at this commit is allowed', () => {
   const guard = jobText('guard')
-  assert.match(guard, /git\/matching-refs\/tags\/\$\{RELEASE_TAG\}/)
-  assert.match(guard, /grep -Fxq "refs\/tags\/\$\{RELEASE_TAG\}"/, 'the match must be exact, not a prefix')
+  // Peeled to a commit so an annotated tag compares correctly.
+  assert.match(guard, /git rev-parse -q --verify "refs\/tags\/\$\{RELEASE_TAG\}\^\{commit\}"/)
+  assert.match(guard, /if \[ "\$\{tag_commit\}" != "\$\{GITHUB_SHA\}" \]/)
+  assert.match(guard, /refusing to release onto a different commit/)
+  // A tag left behind by a run that failed after tagging must be publishable, not a rewrite.
+  assert.match(guard, /publication may resume/)
   assert.match(guard, /never moves or reuses a release tag/)
-  const refuse = stepNamed('Refuse a tag that already exists')
+  const refuse = stepNamed('Refuse a tag that points at another commit')
   assert.match(String(refuse.if), /steps\.validate\.outputs\.mode == 'publish'/, 'validate never looks for a tag')
 })
 
@@ -136,6 +141,10 @@ test('the published bytes are the bytes this run built', () => {
   const readback = /created="\$\(gh api "repos\/\$\{GITHUB_REPOSITORY\}\/git\/ref\/tags\/\$\{RELEASE_TAG\}" --jq '\.object\.sha'\)"/
   assert.match(String(tag.run), readback)
   assert.match(String(tag.run), /if \[ "\$\{created\}" != "\$\{SOURCE_COMMIT\}" \]/)
+  // A resumed run must not recreate the ref: the POST is skipped when the tag already exists.
+  const skipIndex = String(tag.run).indexOf('already exists; leaving it untouched')
+  const postIndex = String(tag.run).indexOf('--method POST')
+  assert.ok(skipIndex > 0 && postIndex > skipIndex, 'the ref is only created when it is absent')
 
   const release = stepNamed('Publish the built bytes')
   assert.match(String(release.run), /--target "\$\{SOURCE_COMMIT\}"/)
@@ -233,4 +242,29 @@ test('the two pinned toolchain claims are unchanged', () => {
   assert.equal(doc.env?.NODE_VERSION, '24')
   assert.equal(doc.env?.GO_VERSION, '1.27.4')
   assert.match(jobText('publish'), /git diff --exit-code -- yarn\.lock/)
+})
+
+// The publication run failed here: the documented --list-assets form was parsed pairwise, so the
+// flag ate --version and the policy exited 1 after the tag had already been created.
+test('the policy CLI accepts the documented --list-assets form', () => {
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/release-format-policy.mjs', '--list-assets', '--version', '4.21.2'],
+    { encoding: 'utf8' }
+  )
+  assert.equal(result.status, 0, result.stderr)
+  const names = result.stdout.split('\n').filter(Boolean)
+  assert.ok(names.includes('EnvHarbor-Community-Setup-4.21.2.exe'), 'the installer is published')
+  assert.ok(names.includes('SHA256SUMS.txt'), 'the checksum list is published')
+  assert.ok(!names.some((name) => name.includes('Portable') || name.endsWith('.zip')), 'held and blocked formats stay out')
+})
+
+test('the policy CLI still takes a value for --check-stage', () => {
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/release-format-policy.mjs', '--check-stage', 'does-not-exist', '--version', '4.21.2'],
+    { encoding: 'utf8' }
+  )
+  assert.equal(result.status, 1)
+  assert.doesNotMatch(result.stderr, /--version must be X\.Y\.Z/, 'the version was parsed alongside a valued flag')
 })

@@ -118,20 +118,22 @@ jobs:
           declared="$(node -p "require('./package.json').version")"
           node scripts/release-version-preflight.mjs --version "${declared}"
 
-      - name: Refuse a tag that already exists
+      - name: Refuse a tag that points at another commit
         if: steps.validate.outputs.mode == 'publish'
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -eu
-          # Exact match only: matching-refs returns a prefix set, so v4.21.2 would otherwise
-          # collide with v4.21.20. An unreadable API fails the step instead of passing it. A
-          # release tag is never moved or reused by this pipeline.
-          refs="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${RELEASE_TAG}" --jq '.[].ref')"
-          if printf '%s\n' "${refs}" | grep -Fxq "refs/tags/${RELEASE_TAG}"; then
-            echo "::error::tag ${RELEASE_TAG} already exists; this pipeline never moves or reuses a release tag"
-            exit 1
+          # Peeled to a commit so an annotated tag compares correctly, and exact so v4.21.2 never
+          # collides with v4.21.20. A tag that already points at the dispatched commit is the
+          # resume case for a run that created it and then failed before publishing; any other
+          # commit is refused, because this pipeline never moves or reuses a release tag.
+          if tag_commit="$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}")"; then
+            if [ "${tag_commit}" != "${GITHUB_SHA}" ]; then
+              echo "::error::tag ${RELEASE_TAG} points at ${tag_commit}, not at the dispatched commit ${GITHUB_SHA}; refusing to release onto a different commit"
+              exit 1
+            fi
+            echo "tag ${RELEASE_TAG} already points at the dispatched commit; publication may resume"
           fi
 
   publish:
@@ -184,14 +186,17 @@ jobs:
             exit 1
           fi
           # The tag is published at this commit, so a local tag that disagrees is a contradiction.
+          tag_state="absent when this run started"
           if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
             tag_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
             if [ "${tag_commit}" != "${source_commit}" ]; then
               echo "::error::tag ${RELEASE_TAG} resolves to ${tag_commit}, not to the built commit ${source_commit}"
               exit 1
             fi
+            tag_state="already pointed at this commit when this run started"
           fi
           echo "source_commit=${source_commit}" >> "${GITHUB_OUTPUT}"
+          echo "tag_state=${tag_state}" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -319,10 +324,15 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
           PRERELEASE_INPUT: ${{ needs.guard.outputs.prerelease }}
+          IDENTITY_TAG_STATE: ${{ steps.identity.outputs.tag_state }}
         run: |
           set -eu
           if [ "${RELEASE_MODE}" = "publish" ]; then
-            tag_state="created at ${SOURCE_COMMIT} by this run"
+            if [ "${IDENTITY_TAG_STATE}" = "absent when this run started" ]; then
+              tag_state="created at ${SOURCE_COMMIT} by this run"
+            else
+              tag_state="already present at ${SOURCE_COMMIT} from an earlier run of this pipeline"
+            fi
           else
             tag_state="absent (validate mode creates no tag)"
           fi
@@ -404,15 +414,26 @@ jobs:
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
         run: |
           set -eu
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-            -f ref="refs/tags/${RELEASE_TAG}" \
-            -f sha="${SOURCE_COMMIT}"
+          # A resumed run must not try to recreate the ref: POSTing an existing tag is a 422. The
+          # guard already proved an existing tag points at this commit, so the only work left is
+          # to create it when it is absent and then verify what the remote now holds.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "tag ${RELEASE_TAG} already exists; leaving it untouched"
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${RELEASE_TAG}" \
+              -f sha="${SOURCE_COMMIT}"
+          fi
+          ref_type="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.type')"
           created="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
+          if [ "${ref_type}" = "tag" ]; then
+            created="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${created}" --jq '.object.sha')"
+          fi
           if [ "${created}" != "${SOURCE_COMMIT}" ]; then
             echo "::error::the tag ${RELEASE_TAG} resolved to ${created}, not to the built commit ${SOURCE_COMMIT}"
             exit 1
           fi
-          echo "tag ${RELEASE_TAG} created at ${SOURCE_COMMIT}"
+          echo "tag ${RELEASE_TAG} points at ${SOURCE_COMMIT}"
 
       - name: Recheck every published byte immediately before the release
         if: needs.guard.outputs.mode == 'publish'
