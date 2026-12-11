@@ -127,15 +127,29 @@ The fixture root is the hosted runner temp directory, which here is the 8.3 alia
 
 Minimal correction proposal (not applied, requires a new push and a second dispatch): make the fixture deterministic by creating it under `mkdtemp` in a real (non-8.3) temp root, keeping the hostile characters in a subdirectory, and comparing `command -v` output against `realpath` of both sides instead of the literal unix form. That preserves every existing assertion; it must be followed by one local `yarn test:windows-git-bash` run and the workflow tests before any further dispatch.
 
+### 2b.1 Second run — canonical resolution fix (2026-12-11)
+
+The correction was smaller than the proposal above and stayed in the fixture. `static/sh/Windows/fly-env.sh` canonicalises every entry with `cygpath -aml` before `cygpath -u` and compares `cygpath -aml` of `PWD` against the allowlist, so injected entries always carry the long, correctly cased spelling. The fixture compared `command -v` output against the raw spelling of the path it had written. On the runner the temp parent is the 8.3 alias `C:\Users\RUNNER~1\AppData\Local\Temp`, whose long form is different, so the comparison failed although the runtime resolved and executed correctly; the runner log shows no `Skipping unavailable PATH entry` line, which confirms parsing had succeeded.
+
+Evidence that this is a test-expectation defect, not a product defect, measured locally with the same Git Bash and the real `fly-env.sh`: on both a hostile-character root and a plain root, the raw comparison matched for the as-written spelling and failed for a case-variant spelling, while filesystem identity matched in all four cases. 8.3 aliases are disabled on the developer host (`C:\PROGRA~1` does not resolve), so the alias trigger itself cannot be reproduced locally; the case-variant spelling exercises the same canonicalisation difference.
+
+Commit `9a833eea2d1cb894c914e094402866fcaef697eb` (`test(windows): compare Git Bash PATH resolution by canonical identity`): `unixPath` canonicalises, assertions resolve both sides with `pwd -P` and execute the resolved binary, and new cases cover a case-variant `.flyenv` spelling (`ProjectVariant`), a precedence override through a fourth runtime (`RuntimeC`), and an alias root (`ProjectShort`) whenever `cygpath -w -s` exposes one, with an explicit diagnostic line when the host exposes none. Negative controls: making `fly-env.sh` append injected entries instead of prepending fails with `resolved .../RuntimeA/sbin`, and making it inject `entry/bin` fails with `resolved .../RuntimeA/bin`. No assertion was weakened or skipped.
+
+Local verification on the corrected revision, all exit 0: the seven-suite Windows regression group; `test:community` 431/431; `test:community-workflows` 34/34; `check:repo-layout` ok with one warning; `check:upstream-sync --verify-git --require-tag v4.21.2` clean; actionlint 1.7.7 on both workflows; `git diff --check`. Diagnostics are unchanged from the previous revision (tsc 54, vue-tsc 81) with no hit in the changed file.
+
+Run [48747530979](https://github.com/ramhaidar/EnvHarbor-Community/actions/runs/48747530979), attempt 1, head `9a833eea2d1cb894c914e094402866fcaef697eb`, 08:44:17Z to 09:00:26Z: **success**. The build job ran 15m58s and every step passed, including the Windows regressions and the plugin lifecycle harness, the SBOM, the release candidate build, release evidence, release-directory assembly, checksums and the admission decision. Packaging produced `EnvHarbor-Community-Setup-4.21.2.exe` and `EnvHarbor-Community-Portable-4.21.2.exe` with `electron=45.7.0`, unsigned with `signExecutable` skipped, generated update descriptors removed and artifact metadata verified. Admission reported `repository visibility: public` and `allow_binaries=false`, so `actions/upload-artifact` was skipped; the human approval and publish jobs were skipped, and the run left 0 artifacts, 0 releases and no `v4.21.2` tag.
+
 ## 3. What is still not proven
 
-- **Runner execution**: `community-release.yml` ran once on GitHub Actions for 4.21.2 in
-  validate mode (run 48744021487) and stopped at the Windows regressions step, so the
-  provenance gate, the clean-runner toolchain and clean-runner packaging remain unproven
-  end to end. See §2b.
-- **No 4.21.2 artifact**: `LOCAL_PACKAGING_BUILD=NO` was honoured, so nothing was packaged
-  from this source. The 22nd candidate in `E:\EnvHarbor-builds\candidate-22` is 4.21.1
-  source and remains the newest packaged binary.
+- **Runner execution**: `community-release.yml` now runs to success on GitHub Actions for 4.21.2
+  in validate mode (run 48747530979), including clean-runner packaging, SBOM, checksums and
+  admission. It produced no artifact by design. A passing validation is an engineering
+  milestone, not a release candidate: nothing was signed, uploaded, installed or exercised
+  on a standard-user machine.
+- **No retained 4.21.2 artifact**: `LOCAL_PACKAGING_BUILD=NO` was honoured, so nothing was packaged
+  locally, and the runner's unsigned payloads were not uploaded, so no 4.21.2 file exists
+  anywhere. The 22nd candidate in `E:\EnvHarbor-builds\candidate-22` is 4.21.1 source and
+  remains the newest packaged binary.
 - **Rights**: preparing a release is not redistribution rights. `LEGAL_CLEARANCE` and
   `PUBLICATION_AUTHORIZED` remain false, as do `TAG` and `PR_CREATE`; the source-only
   branch push and one validate dispatch were granted by the 2026-12-11 prompt. The verdict
