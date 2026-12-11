@@ -119,6 +119,9 @@ export function evaluateLayout({ entries = [], ignored = [], missingRequired = [
     const lower = name.toLowerCase()
     const isDir = entry.isDir
 
+    // Git metadata: a directory in a normal checkout, a file in a linked worktree.
+    if (lower === '.git') continue
+
     const banned = BANNED_ROOT_ENTRIES[name]
     if (banned) {
       errors.push(`${name}${isDir ? '/' : ''}: must not exist at the root; canonical location: ${banned}`)
