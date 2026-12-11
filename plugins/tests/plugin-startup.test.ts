@@ -401,7 +401,7 @@ for (const decrypt of [
       const manager = new PluginManager({
         pluginsRoot: path.join(f.dir, 'plugins'),
         statePath: f.statePath,
-        secretProtect: { encrypt: () => 'unused', decrypt }
+        secretProtect: { encrypt: async () => 'unused', decrypt: async (data) => decrypt(data) }
       })
       await assert.rejects(manager.refresh(), /secret/i)
       assert.throws(() => manager.listInstalled(), /secret/i)
