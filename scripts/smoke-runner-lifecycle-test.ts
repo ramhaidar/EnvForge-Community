@@ -11,8 +11,8 @@ const require = createRequire(import.meta.url)
 
 test('Electron preflight rejects missing binary and wrong version', async () => {
   const { resolveElectronExecutable } = await import('./smoke-runner-lifecycle')
-  assert.throws(() => resolveElectronExecutable({ packagePath: '/missing/electron.exe', exists: () => false, version: 'v39.8.10' }), /missing/)
-  assert.throws(() => resolveElectronExecutable({ packagePath: '/electron.exe', exists: () => true, version: 'v39.8.9' }), /v39.8.10/)
+  assert.throws(() => resolveElectronExecutable({ packagePath: '/missing/electron.exe', exists: () => false, version: 'v45.7.0' }), /missing/)
+  assert.throws(() => resolveElectronExecutable({ packagePath: '/electron.exe', exists: () => true, version: 'v45.6.9' }), /v45.7.0/)
 })
 
 test('lifecycle reports launch errors and nonzero exit promptly with captured stderr', async () => {
@@ -183,16 +183,16 @@ test('installed Electron package resolves to the expected binary/version and ver
   const { verifyElectronBinaryVersion } = await import('./smoke-runner-lifecycle')
   const electronPath = require('electron') as string
   assert.equal(path.basename(electronPath), 'electron.exe')
-  assert.equal(require('electron/package.json').version, '39.8.10')
+  assert.equal(require('electron/package.json').version, '45.7.0')
 
-  const okScript = 'console.log("v39.8.10")'
+  const okScript = 'console.log("v45.7.0")'
   assert.equal(
     await verifyElectronBinaryVersion(process.execPath, { args: ['-e', okScript], timeoutMs: 3000 }),
-    'v39.8.10'
+    'v45.7.0'
   )
   await assert.rejects(
-    verifyElectronBinaryVersion(process.execPath, { args: ['-e', 'console.log("v39.8.9")'], timeoutMs: 3000 }),
-    /v39\.8\.10/
+    verifyElectronBinaryVersion(process.execPath, { args: ['-e', 'console.log("v45.6.9")'], timeoutMs: 3000 }),
+    /v45\.7\.0/
   )
   await assert.rejects(
     verifyElectronBinaryVersion(process.execPath, { args: ['-e', 'setInterval(() => {}, 1000)'], timeoutMs: 100 }),

@@ -38,7 +38,7 @@ const conf: Configuration = {
   productName: 'FlyEnv',
   executableName: 'FlyEnv',
   buildVersion: '4.21.2',
-  electronVersion: '39.8.10',
+  electronVersion: '45.7.0',
   appId: 'phpstudy.xpfme.com',
   asar: true,
   directories: {

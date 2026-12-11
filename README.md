@@ -43,7 +43,7 @@ Branding is applied through `src/shared/community-branding.ts` and the classific
 
 | Layer | Technology |
 | --- | --- |
-| Desktop shell | Electron 39.8.10 |
+| Desktop shell | Electron 45.7.0 |
 | UI | Vue 3.5 (Composition API), Element Plus 2.11, Pinia 3, Vue Router 4, Vue I18n 11 |
 | Styling | Tailwind CSS 3.4 + SCSS |
 | Build | Vite 6, esbuild 0.28, electron-builder 26 |

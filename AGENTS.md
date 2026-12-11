@@ -10,7 +10,7 @@ Environment Management Tool built with Electron and Vue 3. Services run natively
 requirement.
 
 - **Version**: 4.21.2
-- **Electron**: 39.8.10
+- **Electron**: 45.7.0
 - **Licence**: BSD-3-Clause (see `LICENSE`; metadata aligned to it by owner decision on 2026-12-11)
 - **Upstream**: FlyEnv by Pengfei Xu, <https://github.com/xpf0000/FlyEnv>. This fork is not endorsed
   by upstream; `THIRD_PARTY_NOTICES.md` and `LICENSE` carry the attribution.
