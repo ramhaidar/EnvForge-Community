@@ -42,6 +42,7 @@ type Exception = {
   reason: string
   disposition: string
   followUp: string
+  resolution?: unknown
   inventory?: {
     package: string
     resolvedInTree: string
@@ -290,25 +291,105 @@ test('never reports ancestry verified when the commit objects are absent', async
   }
 })
 
-test('the committed deferred exception carries a reviewable inventory', () => {
-  const committed = JSON.parse(
-    readFileSync(new URL('../docs/development/upstream-sync.json', import.meta.url), 'utf8')
-  )
+test('the committed dependency exception records its remediation against yarn.lock', () => {
+  const root = resolve(here, '..')
+  const committed = JSON.parse(readFileSync(join(root, 'docs/development/upstream-sync.json'), 'utf8'))
   const held = committed.exceptions.find((item: { id: string }) => item.id === 'dependency-bumps-deferred')
-  assert.ok(held, 'the dependency deferral must stay recorded')
+  assert.ok(held, 'the dependency exception must stay recorded after remediation')
+  assert.equal(held.disposition, 'resolved', 'the deferred change landed, so the exception is resolved')
+  assert.ok(held.resolution, 'a resolved exception needs the evidence that closed it')
+
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const lock = readFileSync(join(root, 'yarn.lock'), 'utf8')
+  const lockedVersion = (selector: string) => {
+    const block = lock
+      .split(/\n\n(?=\S)/)
+      .find((item) =>
+        item
+          .split('\n')[0]
+          .replace(/"/g, '')
+          .replace(/:$/, '')
+          .split(', ')
+          .includes(selector)
+      )
+    assert.ok(block, `${selector}: expected a yarn.lock entry`)
+    const pinned = /\n\s+version "([^"]+)"/.exec(block)
+    assert.ok(pinned, `${selector}: expected a resolved version`)
+    return pinned[1]
+  }
+
+  assert.equal(pkg.devDependencies.tar, '^8.0.2')
+  assert.equal(pkg.devDependencies.vite, '^6.4.5')
+  assert.equal(pkg.engines.node, '^22.17.0 || >=24.2.0')
+  assert.equal(lockedVersion('tar@^8.0.2'), '8.1.7')
+  assert.equal(lockedVersion('vite@^6.4.5'), '6.4.6')
+  assert.equal(lockedVersion('js-yaml@^3.13.1'), '3.15.3')
+  assert.equal(lockedVersion('ip-address@^10.2.0'), '10.7.7')
+
+  const recorded = held.resolution.after.map((entry: { resolved: string }) => entry.resolved).join(' ')
+  for (const version of ['8.1.7', '6.4.6', '3.15.3', '4.3.3', '10.7.7'])
+    assert.match(recorded, new RegExp(version.replace(/\./g, '\\.')), `resolution.after must name ${version}`)
+  for (const entry of held.resolution.after) assert.equal(entry.advisories, 0, `${entry.package}: a resolved package carries no advisory`)
+  assert.ok(held.resolution.residual.length, 'the remaining exposure is recorded, not dropped')
   const packages = held.inventory.map((entry: { package: string }) => entry.package)
   assert.deepEqual(packages, ['tar', 'vite', 'engines.node'])
-  for (const entry of held.inventory) {
-    assert.ok(entry.resolvedInTree, `${entry.package}: resolved version`)
-    assert.ok(entry.upstreamRequests, `${entry.package}: requested version`)
-    assert.ok(entry.futureAction, `${entry.package}: future action`)
-    assert.equal(typeof entry.security.applicable, 'boolean')
+  for (const seen of held.observations) assert.ok(seen.relationToThisDelta, `${seen.package}: must state its relation to the delta`)
+})
+
+test('rejects a resolved exception with no resolution evidence', async () => {
+  const value = record()
+  value.history[1].dispositions.deferred = ['dependency bumps']
+  value.history[1].exceptions = ['resolved-without-evidence']
+  value.exceptions = [
+    {
+      id: 'resolved-without-evidence',
+      scope: 'v4.21.2',
+      subject: 'dependency bumps',
+      material: false,
+      reason: 'held back',
+      disposition: 'resolved',
+      followUp: 'none'
+    }
+  ]
+  const root = await fixture(value)
+  try {
+    const result = run(root)
+    assert.equal(result.code, 1)
+    assert.match(joined(result.errors), /resolution: a resolved exception needs/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
-  const tar = held.inventory[0]
-  assert.equal(tar.security.applicable, true, 'tar 7.5.22 is affected and must say so')
-  assert.match(tar.security.patchedIn, /8\.0\./)
-  for (const seen of held.observations)
-    assert.ok(seen.relationToThisDelta, `${seen.package}: must state why it is not part of the delta`)
+})
+
+test('rejects a resolved exception whose packages still report advisories', async () => {
+  const value = record()
+  value.history[1].dispositions.deferred = ['dependency bumps']
+  value.history[1].exceptions = ['resolved-with-advisories']
+  value.exceptions = [
+    {
+      id: 'resolved-with-advisories',
+      scope: 'v4.21.2',
+      subject: 'dependency bumps',
+      material: false,
+      reason: 'held back',
+      disposition: 'resolved',
+      followUp: 'none',
+      resolution: {
+        resolvedAt: '2026-12-11T07:30:00Z',
+        audit: 'corepack yarn audit --json',
+        after: [{ package: 'tar', resolved: '7.5.24', advisories: 22 }],
+        residual: []
+      }
+    }
+  ]
+  const root = await fixture(value)
+  try {
+    const result = run(root)
+    assert.equal(result.code, 1)
+    assert.match(joined(result.errors), /still report advisories, so this cannot be resolved/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('rejects a deferred exception with no inventory', async () => {

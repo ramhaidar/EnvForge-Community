@@ -4,6 +4,26 @@ Format: date, change, evidence. Versions follow `docs/release/versioning-policy.
 Only changes verified in this review are listed; nothing here is a claim about
 upstream history.
 
+## 4.21.2 — dependency remediation (2026-12-11, source only)
+
+Closes the dependency deferral left open by the upstream integration, on branch `security/dependency-remediation-4.21.2` cut from the verified integration commit. The upstream checkpoint does not move: this is fork-local work. No packaging build, push, tag, dispatch or publication happened.
+
+| Package | Before | After | Advisories before -> after | Basis |
+| --- | --- | --- | --- | --- |
+| `tar` (direct devDependency) | ^7.5.19, resolved 7.5.22 | ^8.0.2, resolved 8.1.7 | 23 -> 0 | upstream range adopted |
+| `vite` | ^6.4.3, resolved 6.4.3 | ^6.4.5, resolved 6.4.6 | 5 -> 0 | upstream range adopted |
+| `js-yaml` | 3.15.1 and 4.3.1 | 3.15.3 and 4.3.3 | 1 -> 0 | re-resolved inside existing ranges |
+| `ip-address` | 10.7.2 | 10.7.7 | 1 -> 0 | re-resolved inside existing ranges |
+| `brace-expansion` | 1.1.18, 2.1.4, 5.0.9 | 1.1.22, 2.1.8, 5.0.9 | 3 -> 3 | patch floor moved to 5.0.10, see residual |
+| `engines.node` | >=18.0.0 | `^22.17.0 \|\| >=24.2.0` | not a vulnerability surface | upstream policy adopted |
+| `electron` | 39.8.10 | unchanged | 12 -> 12 | `ELECTRON_UPGRADE=NO`; recommendation only |
+
+- `yarn.lock` was regenerated once, deliberately: 28 insertions, 23 deletions, six resolved versions changed (`brace-expansion` 1.1.22 and 2.1.8, `ip-address` 10.7.7, `js-yaml` 3.15.3 and 4.3.3, `tar` 7.5.22 -> 7.5.24 plus the new 8.1.7 block, `vite` 6.4.6). No package was blanket-upgraded and no npm lockfile was introduced. `yarn deps:install` (frozen lockfile, native rebuild) exits 0 on the new lock.
+- `package.json` `resolutions` are not used: the installed Yarn Classic ignores them here. Isolated probes requested a forced downgrade and an exact-match override; both resolved to the newest version inside the requesting range anyway. The gaps were closed by declared ranges and by re-resolution, and the result is proven in the lockfile instead of asserted.
+- Residual, recorded in `dependency-bumps-deferred` `resolution.residual` and unchanged for this pass: `tar` 7.5.24 stays under `electron-builder` and `node-gyp` (22 advisories; `app-builder-lib` 26.16.1 asks for ^7.5.7 and no release in that line takes tar 8), `brace-expansion` 1.x/2.x have no fix inside their lines, `electron` 39.8.10 has 12 advisories with no 39.x fix, and the inherited advisories on `shell-quote` (critical, dev-only via `concurrently`), `@xmldom/xmldom`, `dompurify`, `zod`, `minimatch`, `glob`, `css-what`, `uuid`, `compression`, `@vue/server-renderer`, `extract-zip`, `ip`, `private-ip` and `postcss-selector-parser` are listed there with their resolved versions.
+- `docs/development/upstream-sync.json` gained a `resolved` disposition: a closed deferral keeps its original reason, follow-up and inventory, and must carry `resolution` (`resolvedAt`, `audit`, `rangeChanges`, `after`, `residual`). The validator rejects a resolved entry with no evidence, and rejects one whose `after` package still reports advisories. `test:upstream-sync` re-reads the committed record against `yarn.lock` and `package.json`, so the claim cannot drift from the graph.
+- Verification on this tree: `test:community` 431/431, `test:upstream-sync` 17/17, `test:repo-layout` 11/11, `test:plugin-policy` 71/71, `test:community-workflows` 34/34, `test:community-release-artifacts` 25/25, `test:archive-tool` 9/9, redis port-collision 9/9, redis process ownership 8/8, redis windows start 10/10, redis config relocation 5/5, smoke runtime-root 4/4, smoke runner lifecycle 7/7, community host store 27/27, community branding 9/9, community plugin install 12/12, `check:repo-layout` and `check:upstream-sync --verify-git --require-tag v4.21.2` exit 0, actionlint 1.7.7 exit 0, `git diff --check` exit 0, `tsc --noEmit` 53 errors equal to the same-toolchain baseline. The native build path was disturbed once by an `--ignore-scripts` install and restored by re-running `node node_modules/electron/install.js`; that is why the Electron preflight test passes again rather than being skipped.
+
 ## 4.21.2 — upstream FlyEnv v4.21.2 integrated (2026-12-11, source only)
 
 Not a packaged candidate and not a qualification: no build was produced for this version on this pass. Application version is `4.21.2` in `package.json` and in the builder `buildVersion`.
