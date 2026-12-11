@@ -2,8 +2,8 @@
 
 The community distribution was renamed to **EnvHarbor Community** on 2026-12-10. This file keeps its original title because every row below records an EnvForge-named build; EnvHarbor evidence is source-level only and is marked as such in its own section.
 
-This is the single authoritative acceptance record. `ACCEPTANCE.md`,
-`docs/qa/acceptance-matrix.md`, and `docs/release/release-gates.md` point here.
+This is the single authoritative acceptance record. `docs/archive/2026-12-11-runtime-finalization/ACCEPTANCE.md`
+(superseded and archived), `docs/qa/acceptance-matrix.md`, and `docs/release/release-gates.md` point here.
 
 Status vocabulary: **PASS** · **FAIL** · **BLOCKED** (prerequisite unavailable) ·
 **NOT RUN** · **NOT APPLICABLE** (justification required) · **ACCEPTED (unsigned)**
