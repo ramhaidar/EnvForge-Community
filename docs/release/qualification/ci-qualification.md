@@ -227,3 +227,14 @@ State after the run: validate mode created nothing — no tag, no release, no ar
 | Linux x64 | identical throw persists: `Please specify executable name as linux.executableName instead of linux.desktop.Exec` at LinuxTargetHelper — in electron-builder 26 the mere presence of `desktop.entry.Exec` triggers it (verified in app-builder-lib source); adding `linux.executableName` is insufficient, the `Exec` entry must be removed so it is derived. Builder still aborts before deb/rpm |
 
 State after the run: validate mode mutated nothing. Read-only recheck: release 478483766 unchanged (11 assets, sums digest `56f42565…`), backup at `E:\EnvHarbor-builds\published-v4.21.2-original-1ac542c2dca9\` re-verified OK. No re-dispatch was made; the two fixes above need a separately authorized validate pass.
+
+## Run 48982684241 (validate after the two remaining-fix pass) — Windows/macOS green, Linux stops at FPM author email
+
+| Fact | Value |
+|---|---|
+| Run | 48982684241, `master` at `a1730857ca5d9890de5ffbc658df463fe1a66de6`, `mode=validate`, `legal_clearance=false`; approve/publish skipped |
+| Windows x64 | **success** — two-stage Setup capture (checked outer listing, strict payload root) passes in CI; ZIP assembled from independent Setup identity, staged, verified |
+| macOS arm64 / x64 | both **success** (unchanged from previous run) |
+| Linux x64 | progress, then stops: removing `desktop.entry.Exec` fixed the AppImage throw — `EnvHarbor-Community-4.21.2-linux-x64.AppImage` (200,643,456 B) now builds. New first error in the FPM deb/rpm targets: `Error: Please specify author 'email' in the application package.json`. `package.json` author carries a name only (no email) and the community config sets no author. Verify-step symptom remains the missing `.deb` |
+
+Pre-CI evidence for the Windows capture: exercised against the hash-verified backup published Setup (7za 19.00, flat layout exposed by the NSIS handler, 291-file manifest, strict root checks pass); no same-revision unpacked tree exists for a cross-compare (candidate-22 is 4.21.1). State after the run: release 478483766 unchanged (11 assets, sums digest `56f42565…`), backup re-verified OK. No re-dispatch; adding an author email for the FPM targets and one more validate pass need separate authorization. Validate never exercised cross-job upload/download or the live cutover (publish job skipped).
