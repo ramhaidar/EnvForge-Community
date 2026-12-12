@@ -417,23 +417,11 @@ jobs:
         run: |
           rm -rf zip-assemble zip-out
           mkdir -p zip-out
-          sevenzip=""
-          if command -v 7z >/dev/null 2>&1; then
-            sevenzip="$(command -v 7z)"
-          fi
-          if [ -z "${sevenzip}" ] && [ -f "/c/Program Files/7-Zip/7z.exe" ]; then
-            sevenzip="/c/Program Files/7-Zip/7z.exe"
-          fi
-          if [ -z "${sevenzip}" ]; then
-            echo "::error::7-Zip is required to capture independent payload identity"
-            exit 1
-          fi
           yarn tsx scripts/capture-payload-manifest.ts \
-            --installer "release-community/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe" \
+            --installer "release-community/EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe" \
             --out-dir zip-assemble/installer-payload \
             --manifest zip-assemble/payload-manifest.txt \
-            --build-manifest release-community/SHA256SUMS.txt \
-            --sevenzip "${sevenzip}"
+            --build-manifest release-community/SHA256SUMS.txt
           yarn tsx scripts/assemble-community-zip.ts \
             --from release-community/win-unpacked \
             --out zip-out \
@@ -921,6 +909,39 @@ jobs:
           case "${rpm_contents}" in
             *"app-update.yml"*) echo "::error::the .rpm carries a foreign app-update.yml"; exit 1 ;;
           esac
+          # The generated desktop launchers must resolve to the EnvHarbor executable the
+          # package installs, never to the upstream identity (Exec is derived by the
+          # builder from linux.executableName, not set explicitly).
+          launcher_tmp="$(mktemp -d)"
+          dpkg-deb -x "${deb}" "${launcher_tmp}/deb"
+          deb_desktop="$(find "${launcher_tmp}/deb" -name '*.desktop' -print -quit)"
+          if [ -z "${deb_desktop}" ]; then
+            echo "::error::the .deb carries no .desktop launcher"; exit 1
+          fi
+          deb_exec="$(grep -E '^Exec=' "${deb_desktop}" | head -n 1)"
+          echo "deb launcher: ${deb_exec}"
+          case "${deb_exec}" in
+            *EnvHarbor*) ;;
+            *) echo "::error::the .deb launcher does not resolve to EnvHarbor"; exit 1 ;;
+          esac
+          if grep -qi "flyenv" "${deb_desktop}"; then
+            echo "::error::the .deb launcher points to FlyEnv"; exit 1
+          fi
+          (cd "${launcher_tmp}" && rpm2cpio "${GITHUB_WORKSPACE}/${rpm}" | cpio -idmv --quiet)
+          rpm_desktop="$(find "${launcher_tmp}" -name '*.desktop' -print -quit)"
+          if [ -z "${rpm_desktop}" ]; then
+            echo "::error::the .rpm carries no .desktop launcher"; exit 1
+          fi
+          rpm_exec="$(grep -E '^Exec=' "${rpm_desktop}" | head -n 1)"
+          echo "rpm launcher: ${rpm_exec}"
+          case "${rpm_exec}" in
+            *EnvHarbor*) ;;
+            *) echo "::error::the .rpm launcher does not resolve to EnvHarbor"; exit 1 ;;
+          esac
+          if grep -qi "flyenv" "${rpm_desktop}"; then
+            echo "::error::the .rpm launcher points to FlyEnv"; exit 1
+          fi
+          rm -rf "${launcher_tmp}"
 
       - name: Stage the Linux artifact and manifest its digests
         shell: bash

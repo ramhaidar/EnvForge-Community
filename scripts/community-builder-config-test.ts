@@ -84,7 +84,11 @@ test('community Linux build config uses an EnvHarbor identity and names packages
     ['deb', 'rpm', 'AppImage']
   )
   assert.equal(communityConfig.linux?.desktop?.entry?.Name, 'EnvHarbor Community')
-  assert.equal(communityConfig.linux?.desktop?.entry?.Exec, 'EnvHarbor')
+  assert.equal(
+    'Exec' in (communityConfig.linux?.desktop?.entry ?? {}),
+    false,
+    'electron-builder 26 rejects desktop.entry.Exec; the launcher command is derived from executableName'
+  )
   assert.equal(
     communityConfig.linux?.executableName,
     'EnvHarbor',
