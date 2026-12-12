@@ -238,3 +238,13 @@ State after the run: validate mode mutated nothing. Read-only recheck: release 4
 | Linux x64 | progress, then stops: removing `desktop.entry.Exec` fixed the AppImage throw — `EnvHarbor-Community-4.21.2-linux-x64.AppImage` (200,643,456 B) now builds. New first error in the FPM deb/rpm targets: `Error: Please specify author 'email' in the application package.json`. `package.json` author carries a name only (no email) and the community config sets no author. Verify-step symptom remains the missing `.deb` |
 
 Pre-CI evidence for the Windows capture: exercised against the hash-verified backup published Setup (7za 19.00, flat layout exposed by the NSIS handler, 291-file manifest, strict root checks pass); no same-revision unpacked tree exists for a cross-compare (candidate-22 is 4.21.1). State after the run: release 478483766 unchanged (11 assets, sums digest `56f42565…`), backup re-verified OK. No re-dispatch; adding an author email for the FPM targets and one more validate pass need separate authorization. Validate never exercised cross-job upload/download or the live cutover (publish job skipped).
+
+## Run 48987931240 (validate after the FPM maintainer fix) — Windows/macOS green, DEB/RPM build but carry app-update.yml
+
+| Fact | Value |
+|---|---|
+| Run | 48987931240, `master` at `ba5c11124fc06d9536b73196f44b0dc8283ac602`, `mode=validate`, `legal_clearance=false`, `replace_approval=false`; approve/publish skipped |
+| Windows x64, macOS arm64, macOS x64 | all **success** |
+| Linux x64 | build step **success** — `linux.maintainer` accepted by the installed FpmTarget (maintainer string present in build log), DEB and RPM now created. Verify step fails at the pre-existing contents gate: `##[error]the .deb carries a foreign app-update.yml`. Mechanism: the community Linux config sets `publish: []`, which electron-builder still treats as publish-configured and writes `app-update.yml` into the packaged resources; the builder entrypoint already passes `publish: 'never'` programmatically, so the config key should be removed entirely (absence, not an empty value) in a follow-up pass. Maintainer/launcher assertions added this pass were not reached |
+
+State after the run: release 478483766 unchanged (11 assets, tag `1ac542c2…`, sums `56f42565…`), backup re-verified OK. No re-dispatch. All four platform jobs passing remains unachieved; no replace inputs are frozen.
