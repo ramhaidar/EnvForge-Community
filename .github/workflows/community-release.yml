@@ -58,27 +58,27 @@ on:
         default: true
       replace_release_id:
         description: 'replace only: exact numeric ID of the published v4.21.2 release to retire'
-        required: true
+        required: false
         type: string
         default: ''
       replace_expected_tag_sha:
         description: 'replace only: full 40-hex object SHA the v4.21.2 tag must currently point at'
-        required: true
+        required: false
         type: string
         default: ''
       replace_expected_tag_commit:
         description: 'replace only: full 40-hex commit the v4.21.2 tag must currently resolve to'
-        required: true
+        required: false
         type: string
         default: ''
       replace_expected_sums_sha256:
         description: 'replace only: sha256 digest of the currently published SHA256SUMS.txt asset'
-        required: true
+        required: false
         type: string
         default: ''
       replace_approval:
         description: 'replace only: explicit one-time same-tag replacement approval for v4.21.2'
-        required: true
+        required: false
         type: boolean
         default: false
 
