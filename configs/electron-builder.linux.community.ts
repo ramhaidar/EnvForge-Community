@@ -38,7 +38,6 @@ const config: Configuration = {
       entry: {
         Name: 'EnvHarbor Community',
         Comment: 'All-In-One Full-Stack Environment Management Tool',
-        Exec: 'EnvHarbor',
         Icon: 'org.envharbor.community',
         Terminal: 'false',
         StartupNotify: 'true',
