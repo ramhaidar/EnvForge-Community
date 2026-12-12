@@ -53,6 +53,7 @@ export const REPOSITORY_FULL_NAME = 'ramhaidar/EnvHarbor-Community'
 export const WORKFLOW_PATH = '.github/workflows/community-release.yml'
 export const RELEASE_ENVIRONMENT = 'release'
 export const PLATFORM = 'windows-x64'
+export const PLATFORM_IDS = ['windows-x64', 'macos-arm64', 'macos-x64', 'linux-x64']
 
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex')
 const canonical = (value) => JSON.stringify(value, Object.keys(value).sort())
@@ -163,7 +164,7 @@ export const verifyCandidate = ({ manifestBuffer, expectedManifestSha256, artifa
   if (String(source.commit) !== String(expect.commit)) add('source_commit_mismatch')
   if (!/^\d+\.\d+\.\d+$/.test(String(source.version ?? ''))) add('version_invalid')
   if (String(source.version) !== String(expect.version)) add('version_mismatch')
-  if (source.platform !== PLATFORM) add('platform_mismatch')
+  if (!PLATFORM_IDS.includes(source.platform)) add('platform_mismatch')
   if (String(source.upstreamCheckpoint ?? '') !== String(expect.checkpoint)) add('upstream_checkpoint_mismatch')
 
   if (!isIsoDate(manifest?.builtAt)) add('built_at_missing')

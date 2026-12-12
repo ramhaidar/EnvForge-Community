@@ -40,6 +40,58 @@ test('Windows community build target selector supports nsis, portable, and combi
   assert.throws(() => resolveCommunityWinTargets(['--target=dmg'], {}), /Unsupported Windows community target/)
 })
 
+test('community macOS build config uses an EnvHarbor identity and states the built architecture', async () => {
+  const { default: communityConfig } = await import('../configs/electron-builder.mac.community')
+
+  assert.equal(communityConfig.productName, 'EnvHarbor Community')
+  assert.equal(communityConfig.executableName, 'EnvHarbor')
+  assert.equal(communityConfig.appId, 'org.envharbor.community')
+  assert.equal(communityConfig.directories?.output, 'release-community')
+  assert.deepEqual(communityConfig.publish, [])
+  assert.equal(communityConfig.mac?.identity, null, 'community builds are not Developer ID signed')
+  assert.equal(communityConfig.mac?.notarize, false)
+  assert.equal(communityConfig.afterSign, undefined, 'no notarization hook may run')
+
+  const configuredArch = process.env.ENVFORGE_MAC_ARCH ?? process.env.FLYENV_MAC_BUILD_ARCH
+  const expectedArch = configuredArch === 'arm64' || (configuredArch !== 'x64' && process.arch === 'arm64') ? 'arm64' : 'x64'
+  assert.equal(communityConfig.artifactName, `EnvHarbor-Community-\${version}-mac-${expectedArch}.\${ext}`)
+  assert.deepEqual(communityConfig.mac?.target, [
+    { target: 'dmg', arch: [expectedArch] },
+    { target: 'zip', arch: [expectedArch] }
+  ])
+  assert.ok(
+    (communityConfig.extraResources as any[]).some((entry) => entry.to === 'legal/LICENSE'),
+    'notices travel with the application'
+  )
+})
+
+test('community Linux build config uses an EnvHarbor identity and names packages for the community', async () => {
+  const { default: communityConfig } = await import('../configs/electron-builder.linux.community')
+
+  assert.equal(communityConfig.productName, 'EnvHarbor Community')
+  assert.equal(communityConfig.executableName, 'EnvHarbor')
+  assert.equal(communityConfig.appId, 'org.envharbor.community')
+  assert.equal(communityConfig.directories?.output, 'release-community')
+  assert.deepEqual(communityConfig.publish, [])
+  const expectedArch = process.arch === 'arm64' ? 'arm64' : 'x64'
+  assert.equal(communityConfig.artifactName, `EnvHarbor-Community-\${version}-linux-${expectedArch}.\${ext}`)
+  assert.equal(communityConfig.deb?.packageName, 'envharbor-community')
+  assert.equal(communityConfig.rpm?.packageName, 'envharbor-community')
+  // AppImage is built but held at the stage: its squashed payload cannot be re-packed for
+  // corresponding-source inclusion yet, so the stage refuses it (see the format policy).
+  assert.deepEqual(
+    (communityConfig.linux?.target as any[]).map((entry) => entry.target),
+    ['deb', 'rpm', 'AppImage']
+  )
+  assert.equal(communityConfig.linux?.desktop?.entry?.Name, 'EnvHarbor Community')
+  assert.equal(communityConfig.linux?.desktop?.entry?.Exec, 'EnvHarbor')
+  assert.equal(communityConfig.linux?.desktop?.entry?.Icon, 'org.envharbor.community')
+  assert.ok(
+    (communityConfig.extraResources as any[]).some((entry) => entry.to === 'legal/LICENSE'),
+    'notices travel with the application'
+  )
+})
+
 test('community NSIS include script places /S before mode flag and supports silent uninstall', () => {
   const nsh = readFileSync('build/installer.community.nsh', 'utf8')
   assert.doesNotMatch(nsh, /^\s*RequestExecutionLevel\s+admin/im)

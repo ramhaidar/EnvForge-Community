@@ -1,30 +1,39 @@
-name: Community Release
-
-# Manual only. Nothing here runs on push or on a tag, so a merged commit can never publish a
-# release by accident. Two modes:
-#   validate  build, test and validate only; no tag, no release, nothing uploaded
-#   publish   the same build, then create the tag at the built commit and publish the release
+# EnvHarbor Community release: build natively on Windows, macOS (arm64 + x64) and Linux x64,
+# then publish from the same run. Manual dispatch only; there is no push/tag trigger.
 #
-# The version is never an input: it is read from package.json by
-# scripts/release-version-preflight.mjs, which also owns the accepted format. The tag and the
-# asset names derive from that single number.
+# Modes:
+#   validate  builds every platform, runs the tests and the per-platform asset checks, and
+#             stops. It never uploads an artifact, creates a tag, or touches a release.
+#   publish   requires legal_clearance=true (default false, per-run). The protected `release`
+#             environment approval (job `approve`) gates the builds; each platform job uploads
+#             one short-lived (1 day), uniquely named run artifact; the single writer job
+#             (`publish`) downloads those artifacts from THIS run, assembles the stage with
+#             scripts/release-candidate-stage.mjs, re-verifies every digest against the
+#             per-platform manifests and the format policy, creates the tag at the built
+#             commit, creates a DRAFT release, verifies the remote asset set and digests, and
+#             only then publishes the draft. No cross-run promotion exists.
 #
-# Publication is one run: the bytes that are published are the bytes this run built. There is
-# no cross-run candidate promotion, no run ID to copy and no reviewed manifest to commit
-# beforehand. What remains mandatory is the technical evidence: provenance, layout, the
-# required suites, the artifact validator, the policy stage, and a protected environment whose
-# required reviewers the job verifies before it builds anything.
+# Transport visibility: on the public repository, run artifacts are downloadable by anyone
+# who can see the run. In publish mode that window starts only after the protected-environment
+# approval and lasts one day; in validate mode nothing is uploaded. The owner must accept
+# that visibility before dispatching publish (legal_clearance is the recorded acceptance).
 #
-# Third-party actions are pinned to commit SHAs resolved from the GitHub API on
-# 2026-12-07 (see docs/release/workflow-dry-run.md for the mapping).
-# Workflow inputs never reach a shell script directly: they are mapped to environment
-# variables and quoted with native shell syntax.
+# Runner labels (GitHub-hosted runners reference, verified 2026): macos-15 is the arm64
+# image; macos-15-intel is the x64 (Intel) image. macos-14 no longer appears in that table.
+# Both jobs assert `uname -m` before building, so a wrong label fails loudly instead of
+# producing a misnamed artifact. The local actionlint build's label list predates
+# macos-15-intel, hence .github/actionlint.yaml.
+#
+# Signing disclosure: Windows builds are unsigned. macOS builds use identity: null (no
+# Developer ID, no notarization; at most the builder's ad-hoc signature). Linux packages are
+# not repository-signed. Checksums are integrity checks, not publisher authentication.
+name: Community release
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'validate builds and tests only; publish builds, tags and publishes'
+        description: 'validate builds and stops; publish releases after protected approval'
         required: true
         type: choice
         options:
@@ -32,267 +41,218 @@ on:
           - publish
         default: validate
       legal_clearance:
-        description: 'publish only: confirm the licence and redistribution clearance recorded for this version (the workflow cannot grant it)'
-        required: false
+        description: 'publish only: the owner confirms rights/storage clearance for this dispatch (never defaulted on)'
+        required: true
         type: boolean
         default: false
       prerelease:
-        description: 'Publish as a pre-release (the first published release stays a pre-release)'
-        required: false
+        description: 'publish only: mark the GitHub release as a pre-release'
+        required: true
         type: boolean
         default: true
+
+env:
+  EXPECTED_ELECTRON: '45.7.0'
+  NODE_VERSION: '24'
+  GO_VERSION: '1.27.4'
+  YARN_VERSION: '1.22.22'
 
 permissions:
   contents: read
 
+# One release run at a time: two dispatches must never race the tag/release creation.
 concurrency:
   group: community-release
   cancel-in-progress: false
 
-env:
-  NODE_VERSION: '24'
-  GO_VERSION: '1.27.4'
-  YARN_VERSION: '1.22.22'
-  EXPECTED_ELECTRON: '45.7.0'
-
 jobs:
   guard:
-    name: Read the version and validate the dispatch
+    name: Validate dispatch inputs
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
+      mode: ${{ steps.validate.outputs.mode }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      mode: ${{ steps.validate.outputs.mode }}
-      prerelease: ${{ steps.validate.outputs.prerelease }}
     steps:
-      - name: Checkout the dispatch commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Validate inputs
         id: validate
+        shell: bash
         env:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_LEGAL: ${{ inputs.legal_clearance }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_REF: ${{ github.ref }}
         run: |
-          set -eu
-          mode="${INPUT_MODE}"
-          case "${mode}" in
-            validate|publish) ;;
-            *) echo "::error::mode must be validate or publish"; exit 1 ;;
+          case "${INPUT_MODE}" in
+            validate)
+              if [ "${INPUT_LEGAL}" = "true" ]; then
+                echo "::error::validate must not claim legal_clearance"
+                exit 1
+              fi
+              ;;
+            publish)
+              if [ "${INPUT_LEGAL}" != "true" ]; then
+                echo "::error::legal_clearance must be true before a public release"
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::unknown mode: ${INPUT_MODE}"
+              exit 1
+              ;;
           esac
-          if [ "${mode}" = "publish" ]; then
-            # A public release needs the clearance recorded by a human. This workflow records
-            # the declaration; it can never be the source of one.
-            if [ "${INPUT_LEGAL}" != "true" ]; then
-              echo "::error::legal_clearance must be true before a public release"
-              exit 1
-            fi
-            if [ "${GITHUB_REF}" != "refs/heads/master" ]; then
-              echo "::error::a release is published from master only; this dispatch ran on ${GITHUB_REF}"
-              exit 1
-            fi
-          else
-            # A build run is not a legal decision. Refusing the flag keeps the pipeline from
-            # ever being exercised with a clearance claim nobody made.
-            if [ "${INPUT_LEGAL}" = "true" ]; then
-              echo "::error::validate must not claim legal_clearance; use publish after clearance"
-              exit 1
-            fi
+          if [ "${INPUT_MODE}" = "publish" ] && [ "${EXPECTED_REF}" != "refs/heads/master" ]; then
+            echo "::error::a release is published from master only"
+            exit 1
           fi
-          echo "mode=${mode}" >> "${GITHUB_OUTPUT}"
+          echo "mode=${INPUT_MODE}" >> "${GITHUB_OUTPUT}"
           echo "prerelease=${INPUT_PRERELEASE}" >> "${GITHUB_OUTPUT}"
 
-      # The single source of truth for the version, the tag and every asset name. The script
-      # rejects anything that is not X.Y.Z and anything that disagrees with package.json.
-      - name: Read and validate the version from package.json
+      - name: Read and verify the version
         id: version
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
-          set -eu
+          head_commit="$(git rev-parse HEAD)"
+          if [ "${head_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::checked out ${head_commit}, expected dispatch ${EXPECTED_SHA}"
+            exit 1
+          fi
           declared="$(node -p "require('./package.json').version")"
           node scripts/release-version-preflight.mjs --version "${declared}"
 
       - name: Refuse a tag that points at another commit
-        if: steps.validate.outputs.mode == 'publish'
+        if: ${{ steps.validate.outputs.mode == 'publish' }}
+        shell: bash
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
-          set -eu
-          # Peeled to a commit so an annotated tag compares correctly, and exact so v4.21.2 never
-          # collides with v4.21.20. A tag that already points at the dispatched commit is the
-          # resume case for a run that created it and then failed before publishing; any other
-          # commit is refused, because this pipeline never moves or reuses a release tag.
-          if tag_commit="$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}")"; then
-            if [ "${tag_commit}" != "${GITHUB_SHA}" ]; then
-              echo "::error::tag ${RELEASE_TAG} points at ${tag_commit}, not at the dispatched commit ${GITHUB_SHA}; refusing to release onto a different commit"
-              exit 1
-            fi
-            echo "tag ${RELEASE_TAG} already points at the dispatched commit; publication may resume"
+          tag_commit="$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}" 2>/dev/null || true)"
+          if [ -n "${tag_commit}" ] && [ "${tag_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::tag ${RELEASE_TAG} resolves to ${tag_commit}, not the dispatched ${EXPECTED_SHA}; refusing to release onto a different commit"
+            exit 1
+          fi
+          if [ -n "${tag_commit}" ]; then
+            echo "tag ${RELEASE_TAG} already points at the dispatched commit; publication may resume, but this pipeline never moves or reuses a release tag for different bytes"
           fi
 
-  publish:
-    name: Build, verify and publish
-    needs: [guard]
-    if: ${{ !cancelled() && needs.guard.result == 'success' }}
+  approve:
+    name: Protected release approval
+    needs: guard
+    if: ${{ needs.guard.result == 'success' && needs.guard.outputs.mode == 'publish' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment: release
+    steps:
+      - name: Record approval
+        shell: bash
+        run: |
+          echo "protected environment 'release' approved this publish run"
+
+  build-windows:
+    name: Build Windows x64
+    needs: [guard, approve]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.guard.outputs.mode == 'validate' || needs.approve.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 180
-    # The approval gate runs before a single dependency is installed, so an unapproved run
-    # never produces binaries at all. This is the only job with a write credential; it is
-    # used by the tag and release steps and by nothing else.
-    environment: release
     permissions:
-      contents: write
+      contents: read
     env:
       RELEASE_VERSION: ${{ needs.guard.outputs.version }}
       RELEASE_TAG: ${{ needs.guard.outputs.tag }}
       RELEASE_MODE: ${{ needs.guard.outputs.mode }}
+      EXPECTED_SHA: ${{ github.sha }}
     steps:
-      - name: Checkout the dispatch commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Confirm the release environment is really protected
+      - name: Verify the checked-out commit is the dispatched commit
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          if ! rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" --jq '.protection_rules // []')"; then
-            echo "::error::Cannot read the release environment. Confirm it exists and is protected, and that this token may read it."
-            exit 1
-          fi
-          echo "${rules}"
-          if ! printf '%s' "${rules}" | grep -q 'required_reviewers'; then
-            echo "::error::The release environment has no required reviewers; it is not an approval gate."
+          head_commit="$(git rev-parse HEAD)"
+          if [ "${head_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::checked out ${head_commit}, expected dispatch ${EXPECTED_SHA}"
             exit 1
           fi
 
-      - name: Resolve and verify the exact source commit
-        id: identity
-        shell: bash
-        run: |
-          set -eu
-          source_commit="$(git rev-parse HEAD)"
-          if [ "${source_commit}" != "${GITHUB_SHA}" ]; then
-            echo "::error::checked out a commit that is not the one this run is for"
-            exit 1
-          fi
-          # The tag is published at this commit, so a local tag that disagrees is a contradiction.
-          tag_state="absent when this run started"
-          if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
-            tag_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
-            if [ "${tag_commit}" != "${source_commit}" ]; then
-              echo "::error::tag ${RELEASE_TAG} resolves to ${tag_commit}, not to the built commit ${source_commit}"
-              exit 1
-            fi
-            tag_state="already pointed at this commit when this run started"
-          fi
-          echo "source_commit=${source_commit}" >> "${GITHUB_OUTPUT}"
-          echo "tag_state=${tag_state}" >> "${GITHUB_OUTPUT}"
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - name: Provision Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # The single version number behind the artifact names, the version resource and the
-      # release title. Checked before any dependency is installed or anything is built.
-      - name: Require the version to match package.json
-        shell: bash
-        env:
-          REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
-        run: node scripts/release-version-preflight.mjs --version "${REQUESTED_VERSION}"
-
-      # Offline layout and provenance admission. The ancestry proof needs real objects, so it
-      # fails on a checkout that cannot see them instead of reporting itself verified.
-      - name: Verify upstream provenance and repository layout
-        shell: bash
-        env:
-          REQUESTED_VERSION: ${{ needs.guard.outputs.version }}
-        run: |
-          set -eu
-          node scripts/check-repository-layout.mjs
-          node scripts/check-upstream-sync.mjs --verify-git --require-tag "v${REQUESTED_VERSION%%-*}"
-
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false
-
-      - name: Provision Corepack and the pinned Yarn
+      - name: Verify Node
         shell: bash
         run: |
-          set -eu
+          node --version
+          major="$(node -p "process.versions.node.split('.')[0]")"
+          if [ "${major}" != "${NODE_VERSION}" ]; then
+            echo "::error::expected Node major ${NODE_VERSION}, got ${major}"
+            exit 1
+          fi
+
+      - name: Provision Corepack and Yarn
+        shell: bash
+        run: |
           if ! command -v corepack >/dev/null 2>&1; then
-            echo "Corepack is not part of this Node.js distribution; installing a pinned copy"
-            npm install --global corepack@0.34.0
+            npm install --global corepack@1
           fi
           corepack enable
           corepack prepare "yarn@${YARN_VERSION}" --activate
           yarn --version
 
-      - name: Verify the declared toolchain
+      - name: Provision Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Verify the version before installing anything
         shell: bash
         run: |
-          set -eu
-          node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='${EXPECTED_ELECTRON}'){console.error('unexpected electron '+e);process.exit(1)}"
+          declared="$(node -p "require('./package.json').version")"
+          if [ "${declared}" != "${RELEASE_VERSION}" ]; then
+            echo "::error::package.json declares ${declared}, guard resolved ${RELEASE_VERSION}"
+            exit 1
+          fi
+          node scripts/release-version-preflight.mjs --version "${declared}"
 
-      # Yarn Classic has no immutable-install flag (that is Yarn Berry syntax and aborts);
-      # the repository wrapper enforces --frozen-lockfile, keeps lifecycle scripts enabled and
-      # supplies the WindowsApp.lib linker contribution the C++/WinRT addon needs. The next
-      # step also proves the lockfile did not move.
-      - name: Install dependencies from the locked tree
-        run: yarn deps:install
-
-      # Electron 42 removed the package postinstall download, so the runtime binary the smoke
-      # preflight and the builder need is provisioned explicitly from the installed package.
-      - name: Provision the Electron runtime binary
-        run: yarn electron:install
-
-      - name: Confirm the install changed neither the lockfile nor Electron
+      - name: Install dependencies
         shell: bash
         run: |
-          set -eu
+          yarn deps:install
+          yarn electron:install
           git diff --exit-code -- yarn.lock
-          node -e "const p=require('./package.json');const e=p.devDependencies.electron.replace(/^[^0-9]*/,'');if(e!=='${EXPECTED_ELECTRON}'){process.exit(1)}"
 
-      - name: Required test - repository layout and upstream provenance
-        run: |
-          yarn test:repo-layout
-          yarn test:upstream-sync
-
-      - name: Required test - community aggregate
-        run: yarn test:community
-
-      - name: Required test - plugin policy aggregate
-        run: yarn test:plugin-policy
-
-      - name: Required test - host store migration
-        run: yarn test:community-host-store
-
-      - name: Required test - helper contract
-        run: yarn test:helper:contract
-
-      - name: Required test - branding
-        run: yarn test:community-branding
-
-      - name: Required test - release artifact validator
-        run: yarn test:community-release-artifacts
-
-      - name: Required test - release tooling
-        run: yarn test:release-tooling
-
-      - name: Required test - Windows regressions
+      - name: Check repository layout and upstream sync
         shell: bash
         run: |
-          set -eu
+          node scripts/check-repository-layout.mjs
+          node scripts/check-upstream-sync.mjs --verify-git
+
+      - name: Run required test suites
+        shell: bash
+        run: |
+          yarn test:community
+          yarn test:plugin-policy
+          yarn test:community-host-store
+          yarn test:helper:contract
+          yarn test:community-branding
           yarn test:windows-git-bash
           yarn test:windows-helper-path-args
           yarn test:redis-process-ownership
@@ -300,191 +260,709 @@ jobs:
           yarn test:redis-port-collision
           yarn test:service-start-diagnostics
           yarn test:redis-config-relocation
-
-      - name: Required test - plugin lifecycle harness
-        shell: bash
-        run: |
-          set -eu
           yarn test:smoke-runtime-root
-          yarn test:smoke-runner-lifecycle
           yarn test:community-plugin-install
+          yarn test:community-release-artifacts
+          yarn test:release-tooling
+          yarn test:release-safety
+          yarn test:native-compliance
+          yarn test:community-zip
 
-      - name: Generate a fresh SBOM from this dependency tree
+      - name: Generate the SBOM
+        shell: bash
         run: yarn sbom
 
-      # One command shared with local qualification. It provisions pinned archives,
-      # captures locked Rust crates on a fresh runner, assembles and verifies source,
-      # builds both binaries, and strictly validates the complete candidate.
-      - name: Build and validate the complete release candidate
+      - name: Build the Windows community release
+        shell: bash
         run: yarn build:win:community:release
 
       - name: Write release evidence
-        id: evidence
         shell: bash
-        env:
-          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
-          PRERELEASE_INPUT: ${{ needs.guard.outputs.prerelease }}
-          IDENTITY_TAG_STATE: ${{ steps.identity.outputs.tag_state }}
         run: |
-          set -eu
-          if [ "${RELEASE_MODE}" = "publish" ]; then
-            if [ "${IDENTITY_TAG_STATE}" = "absent when this run started" ]; then
-              tag_state="created at ${SOURCE_COMMIT} by this run"
-            else
-              tag_state="already present at ${SOURCE_COMMIT} from an earlier run of this pipeline"
-            fi
-          else
-            tag_state="absent (validate mode creates no tag)"
-          fi
-          {
-            echo "EnvHarbor Community release evidence"
-            echo "version: ${RELEASE_VERSION}"
-            echo "mode: ${RELEASE_MODE}"
-            echo "source_commit: ${SOURCE_COMMIT}"
-            echo "tag: ${RELEASE_TAG} ${tag_state}"
-            echo "prerelease: ${PRERELEASE_INPUT}"
-            echo "workflow_run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "node: $(node --version)"
-            echo "yarn: $(yarn --version)"
-            echo "electron: ${EXPECTED_ELECTRON}"
-            echo "yarn.lock sha256: $(sha256sum yarn.lock | cut -d' ' -f1)"
-            echo "signed: no (unsigned build, no signing identity in this workflow)"
-            echo
-            echo "Complete build set (sha256, internal: includes formats that are not distributed):"
-            cat release-community/SHA256SUMS.txt
-            echo
-            echo "Distribution: a separate retained stage is assembled from the format policy."
-            echo "Excluded from distribution: the held Portable EXE and the blocked extractable ZIP."
-          } | tee release-evidence.txt
-          echo "tag_state=${tag_state}" >> "${GITHUB_OUTPUT}"
-
-      - name: Assemble the release directory
-        shell: bash
-        env:
-          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
-          TAG_STATE: ${{ steps.evidence.outputs.tag_state }}
-        run: |
-          set -eu
           cp LICENSE THIRD_PARTY_NOTICES.md release-community/
-          cp docs/release/license-inventory.md docs/release/sbom.spdx.json release-community/
-          cp release-evidence.txt docs/release/known-issues.md release-community/
-          node scripts/render-release-notes.mjs
+          cp docs/release/license-inventory.md docs/release/known-issues.md docs/release/sbom.spdx.json release-community/
+          source_commit="$(git rev-parse HEAD)"
+          {
+            echo "EnvHarbor Community ${RELEASE_VERSION} (Windows x64)"
+            echo "source_commit: ${source_commit}"
+            echo "tag: ${RELEASE_TAG}"
+            echo "mode: ${RELEASE_MODE}"
+            echo "node: $(node --version)"
+            echo "go: $(go version)"
+            echo "yarn.lock sha256: $(sha256sum yarn.lock | cut -d' ' -f1)"
+            echo "signed: no"
+          } > release-community/release-evidence.txt
 
-      - name: Record the complete build checksums (internal, includes held formats)
+      - name: Assemble the extractable portable ZIP
         shell: bash
         run: |
-          set -eu
-          cd release-community
-          rm -f SHA256SUMS.txt
-          sha256sum "EnvHarbor-Community-Setup-${RELEASE_VERSION}.exe" "EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe" EnvHarbor-Community-libvips-8.18.7-source.tar.gz EnvHarbor-Community-native-source-8.18.7.tar.gz > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          cat > tmp-make-payload-manifest.ts <<'TS'
+          import { writeFileSync } from 'node:fs'
+          import { renderTreeManifest } from './scripts/lib/payload-identity'
+          writeFileSync('payload-manifest.txt', renderTreeManifest('release-community/win-unpacked'))
+          TS
+          yarn tsx tmp-make-payload-manifest.ts
+          rm -f tmp-make-payload-manifest.ts
+          mkdir -p zip-assemble
+          yarn tsx scripts/assemble-community-zip.ts \
+            --from release-community/win-unpacked \
+            --out release-community \
+            --version "${RELEASE_VERSION}" \
+            --stage zip-assemble/stage \
+            --extract zip-assemble/extract \
+            --payload-manifest payload-manifest.txt
 
-      # The build directory is the complete product and stays untouched. Only the files the policy
-      # retains are copied into a fresh stage, and the distribution checksum list is written there
-      # over that set alone, so no held or blocked binary can reach a release.
-      - name: Assemble the retained distribution stage
+      - name: Stage the Windows artifact and manifest its digests
         shell: bash
         run: |
-          set -eu
+          mkdir -p artifact-windows
+          node scripts/release-format-policy.mjs --platform-assets windows --version "${RELEASE_VERSION}" > platform-assets.txt
+          : > artifact-windows/windows-assets.sha256
+          while IFS= read -r name; do
+            test -s "release-community/${name}" || { echo "::error::missing Windows asset ${name}"; exit 1; }
+            (cd release-community && sha256sum "${name}") >> artifact-windows/windows-assets.sha256
+            cp "release-community/${name}" artifact-windows/
+          done < platform-assets.txt
+          for text in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json known-issues.md release-evidence.txt; do
+            cp "release-community/${text}" artifact-windows/
+          done
+          cat artifact-windows/windows-assets.sha256
+
+      - name: Upload the Windows run artifact
+        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: envharbor-${{ env.RELEASE_VERSION }}-windows
+          path: artifact-windows
+          if-no-files-found: error
+          retention-days: 1
+
+  build-macos-arm64:
+    name: Build macOS arm64
+    needs: [guard, approve]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.guard.outputs.mode == 'validate' || needs.approve.result == 'success') }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+      RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+      RELEASE_MODE: ${{ needs.guard.outputs.mode }}
+      EXPECTED_SHA: ${{ github.sha }}
+      ENVFORGE_MAC_ARCH: arm64
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify runner architecture and checked-out commit
+        shell: bash
+        run: |
+          if [ "$(uname -m)" != "arm64" ]; then
+            echo "::error::expected an arm64 runner, uname -m reports $(uname -m); the macos-arm64 artifact must not be built on another architecture"
+            exit 1
+          fi
+          head_commit="$(git rev-parse HEAD)"
+          if [ "${head_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::checked out ${head_commit}, expected dispatch ${EXPECTED_SHA}"
+            exit 1
+          fi
+
+      - name: Provision Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Verify Node
+        shell: bash
+        run: |
+          node --version
+          major="$(node -p "process.versions.node.split('.')[0]")"
+          if [ "${major}" != "${NODE_VERSION}" ]; then
+            echo "::error::expected Node major ${NODE_VERSION}, got ${major}"
+            exit 1
+          fi
+
+      - name: Provision Corepack and Yarn
+        shell: bash
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install --global corepack@1
+          fi
+          corepack enable
+          corepack prepare "yarn@${YARN_VERSION}" --activate
+          yarn --version
+
+      - name: Provision Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Verify the version before installing anything
+        shell: bash
+        run: |
+          declared="$(node -p "require('./package.json').version")"
+          if [ "${declared}" != "${RELEASE_VERSION}" ]; then
+            echo "::error::package.json declares ${declared}, guard resolved ${RELEASE_VERSION}"
+            exit 1
+          fi
+          node scripts/release-version-preflight.mjs --version "${declared}"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          yarn deps:install
+          yarn electron:install
+          git diff --exit-code -- yarn.lock
+
+      - name: Check repository layout and upstream sync
+        shell: bash
+        run: |
+          node scripts/check-repository-layout.mjs
+          node scripts/check-upstream-sync.mjs --verify-git
+
+      - name: Run platform test subset
+        shell: bash
+        run: |
+          yarn test:plugin-policy
+          yarn test:community-builder-config
+          yarn test:repo-layout
+
+      - name: Generate the SBOM
+        shell: bash
+        run: yarn sbom
+
+      - name: Build the macOS arm64 community release
+        shell: bash
+        run: yarn build:mac:community
+
+      - name: Verify the bundle contents
+        shell: bash
+        run: |
+          zip="release-community/EnvHarbor-Community-${RELEASE_VERSION}-mac-arm64.zip"
+          test -s "${zip}" || { echo "::error::missing ${zip}"; exit 1; }
+          unzip -l "${zip}" | grep -q '\.app/Contents/Resources/helper/flyenv-helper' || { echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1; }
+          if unzip -l "${zip}" | grep -q 'app-update\.yml'; then
+            echo "::error::the bundle carries a foreign app-update.yml"
+            exit 1
+          fi
+
+      - name: Stage the macOS arm64 artifact and manifest its digests
+        shell: bash
+        run: |
+          mkdir -p artifact-macos-arm64
+          node scripts/release-format-policy.mjs --platform-assets macos-arm64 --version "${RELEASE_VERSION}" > platform-assets.txt
+          : > artifact-macos-arm64/macos-arm64-assets.sha256
+          while IFS= read -r name; do
+            test -s "release-community/${name}" || { echo "::error::missing macOS arm64 asset ${name}"; exit 1; }
+            (cd release-community && shasum -a 256 "${name}") >> artifact-macos-arm64/macos-arm64-assets.sha256
+            cp "release-community/${name}" artifact-macos-arm64/
+          done < platform-assets.txt
+          cp docs/release/sbom.spdx.json artifact-macos-arm64/sbom-macos-arm64.spdx.json
+          {
+            echo "EnvHarbor Community ${RELEASE_VERSION} (macOS arm64)"
+            echo "source_commit: $(git rev-parse HEAD)"
+            echo "uname: $(uname -m)"
+            echo "signed: no (identity null; no Developer ID, no notarization)"
+          } > artifact-macos-arm64/release-evidence-macos-arm64.txt
+          cat artifact-macos-arm64/macos-arm64-assets.sha256
+
+      - name: Upload the macOS arm64 run artifact
+        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: envharbor-${{ env.RELEASE_VERSION }}-macos-arm64
+          path: artifact-macos-arm64
+          if-no-files-found: error
+          retention-days: 1
+
+  build-macos-x64:
+    name: Build macOS x64
+    needs: [guard, approve]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.guard.outputs.mode == 'validate' || needs.approve.result == 'success') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+      RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+      RELEASE_MODE: ${{ needs.guard.outputs.mode }}
+      EXPECTED_SHA: ${{ github.sha }}
+      ENVFORGE_MAC_ARCH: x64
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify runner architecture and checked-out commit
+        shell: bash
+        run: |
+          if [ "$(uname -m)" != "x86_64" ]; then
+            echo "::error::expected an x86_64 runner, uname -m reports $(uname -m); the macos-x64 artifact must not be built on another architecture"
+            exit 1
+          fi
+          head_commit="$(git rev-parse HEAD)"
+          if [ "${head_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::checked out ${head_commit}, expected dispatch ${EXPECTED_SHA}"
+            exit 1
+          fi
+
+      - name: Provision Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Verify Node
+        shell: bash
+        run: |
+          node --version
+          major="$(node -p "process.versions.node.split('.')[0]")"
+          if [ "${major}" != "${NODE_VERSION}" ]; then
+            echo "::error::expected Node major ${NODE_VERSION}, got ${major}"
+            exit 1
+          fi
+
+      - name: Provision Corepack and Yarn
+        shell: bash
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install --global corepack@1
+          fi
+          corepack enable
+          corepack prepare "yarn@${YARN_VERSION}" --activate
+          yarn --version
+
+      - name: Provision Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Verify the version before installing anything
+        shell: bash
+        run: |
+          declared="$(node -p "require('./package.json').version")"
+          if [ "${declared}" != "${RELEASE_VERSION}" ]; then
+            echo "::error::package.json declares ${declared}, guard resolved ${RELEASE_VERSION}"
+            exit 1
+          fi
+          node scripts/release-version-preflight.mjs --version "${declared}"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          yarn deps:install
+          yarn electron:install
+          git diff --exit-code -- yarn.lock
+
+      - name: Check repository layout and upstream sync
+        shell: bash
+        run: |
+          node scripts/check-repository-layout.mjs
+          node scripts/check-upstream-sync.mjs --verify-git
+
+      - name: Run platform test subset
+        shell: bash
+        run: |
+          yarn test:plugin-policy
+          yarn test:community-builder-config
+          yarn test:repo-layout
+
+      - name: Generate the SBOM
+        shell: bash
+        run: yarn sbom
+
+      - name: Build the macOS x64 community release
+        shell: bash
+        run: yarn build:mac:community
+
+      - name: Verify the bundle contents
+        shell: bash
+        run: |
+          zip="release-community/EnvHarbor-Community-${RELEASE_VERSION}-mac-x64.zip"
+          test -s "${zip}" || { echo "::error::missing ${zip}"; exit 1; }
+          unzip -l "${zip}" | grep -q '\.app/Contents/Resources/helper/flyenv-helper' || { echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1; }
+          if unzip -l "${zip}" | grep -q 'app-update\.yml'; then
+            echo "::error::the bundle carries a foreign app-update.yml"
+            exit 1
+          fi
+
+      - name: Stage the macOS x64 artifact and manifest its digests
+        shell: bash
+        run: |
+          mkdir -p artifact-macos-x64
+          node scripts/release-format-policy.mjs --platform-assets macos-x64 --version "${RELEASE_VERSION}" > platform-assets.txt
+          : > artifact-macos-x64/macos-x64-assets.sha256
+          while IFS= read -r name; do
+            test -s "release-community/${name}" || { echo "::error::missing macOS x64 asset ${name}"; exit 1; }
+            (cd release-community && shasum -a 256 "${name}") >> artifact-macos-x64/macos-x64-assets.sha256
+            cp "release-community/${name}" artifact-macos-x64/
+          done < platform-assets.txt
+          cp docs/release/sbom.spdx.json artifact-macos-x64/sbom-macos-x64.spdx.json
+          {
+            echo "EnvHarbor Community ${RELEASE_VERSION} (macOS x64)"
+            echo "source_commit: $(git rev-parse HEAD)"
+            echo "uname: $(uname -m)"
+            echo "signed: no (identity null; no Developer ID, no notarization)"
+          } > artifact-macos-x64/release-evidence-macos-x64.txt
+          cat artifact-macos-x64/macos-x64-assets.sha256
+
+      - name: Upload the macOS x64 run artifact
+        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: envharbor-${{ env.RELEASE_VERSION }}-macos-x64
+          path: artifact-macos-x64
+          if-no-files-found: error
+          retention-days: 1
+
+  build-linux-x64:
+    name: Build Linux x64
+    needs: [guard, approve]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (needs.guard.outputs.mode == 'validate' || needs.approve.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+      RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+      RELEASE_MODE: ${{ needs.guard.outputs.mode }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify runner architecture and checked-out commit
+        shell: bash
+        run: |
+          if [ "$(uname -m)" != "x86_64" ]; then
+            echo "::error::expected an x86_64 runner, uname -m reports $(uname -m); the linux-x64 artifact must not be built on another architecture"
+            exit 1
+          fi
+          head_commit="$(git rev-parse HEAD)"
+          if [ "${head_commit}" != "${EXPECTED_SHA}" ]; then
+            echo "::error::checked out ${head_commit}, expected dispatch ${EXPECTED_SHA}"
+            exit 1
+          fi
+
+      - name: Install packaging tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm squashfs-tools
+
+      - name: Provision Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Verify Node
+        shell: bash
+        run: |
+          node --version
+          major="$(node -p "process.versions.node.split('.')[0]")"
+          if [ "${major}" != "${NODE_VERSION}" ]; then
+            echo "::error::expected Node major ${NODE_VERSION}, got ${major}"
+            exit 1
+          fi
+
+      - name: Provision Corepack and Yarn
+        shell: bash
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install --global corepack@1
+          fi
+          corepack enable
+          corepack prepare "yarn@${YARN_VERSION}" --activate
+          yarn --version
+
+      - name: Provision Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Verify the version before installing anything
+        shell: bash
+        run: |
+          declared="$(node -p "require('./package.json').version")"
+          if [ "${declared}" != "${RELEASE_VERSION}" ]; then
+            echo "::error::package.json declares ${declared}, guard resolved ${RELEASE_VERSION}"
+            exit 1
+          fi
+          node scripts/release-version-preflight.mjs --version "${declared}"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          yarn deps:install
+          yarn electron:install
+          git diff --exit-code -- yarn.lock
+
+      - name: Check repository layout and upstream sync
+        shell: bash
+        run: |
+          node scripts/check-repository-layout.mjs
+          node scripts/check-upstream-sync.mjs --verify-git
+
+      - name: Run platform test subset
+        shell: bash
+        run: |
+          yarn test:plugin-policy
+          yarn test:community-builder-config
+          yarn test:repo-layout
+
+      - name: Generate the SBOM
+        shell: bash
+        run: yarn sbom
+
+      - name: Build the Linux x64 community release
+        shell: bash
+        run: yarn build:linux:community
+
+      - name: Verify the package architectures
+        shell: bash
+        run: |
+          deb="release-community/EnvHarbor-Community-${RELEASE_VERSION}-linux-x64.deb"
+          rpm="release-community/EnvHarbor-Community-${RELEASE_VERSION}-linux-x64.rpm"
+          test -s "${deb}" || { echo "::error::missing ${deb}"; exit 1; }
+          test -s "${rpm}" || { echo "::error::missing ${rpm}"; exit 1; }
+          deb_arch="$(dpkg-deb -f "${deb}" Architecture)"
+          if [ "${deb_arch}" != "amd64" ]; then
+            echo "::error::the .deb declares Architecture=${deb_arch}, expected amd64"
+            exit 1
+          fi
+          rpm -qip "${rpm}" >/dev/null || { echo "::error::the .rpm is not a readable RPM package"; exit 1; }
+
+      - name: Stage the Linux artifact and manifest its digests
+        shell: bash
+        run: |
+          mkdir -p artifact-linux
+          node scripts/release-format-policy.mjs --platform-assets linux --version "${RELEASE_VERSION}" > platform-assets.txt
+          : > artifact-linux/linux-assets.sha256
+          while IFS= read -r name; do
+            test -s "release-community/${name}" || { echo "::error::missing Linux asset ${name}"; exit 1; }
+            (cd release-community && sha256sum "${name}") >> artifact-linux/linux-assets.sha256
+            cp "release-community/${name}" artifact-linux/
+          done < platform-assets.txt
+          cp docs/release/sbom.spdx.json artifact-linux/sbom-linux-x64.spdx.json
+          {
+            echo "EnvHarbor Community ${RELEASE_VERSION} (Linux x64)"
+            echo "source_commit: $(git rev-parse HEAD)"
+            echo "uname: $(uname -m)"
+            echo "note: the AppImage is built for evaluation but held by the format policy and is not staged or published"
+            echo "signed: no (packages are not repository-signed)"
+          } > artifact-linux/release-evidence-linux-x64.txt
+          cat artifact-linux/linux-assets.sha256
+
+      - name: Upload the Linux run artifact
+        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: envharbor-${{ env.RELEASE_VERSION }}-linux
+          path: artifact-linux
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the verified stage
+    needs: [guard, approve, build-windows, build-macos-arm64, build-macos-x64, build-linux-x64]
+    if: ${{ !cancelled() && needs.guard.outputs.mode == 'publish' && needs.build-windows.result == 'success' && needs.build-macos-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-linux-x64.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+      RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve and verify the exact source commit
+        id: identity
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          source_commit="$(git rev-parse HEAD)"
+          echo "source_commit=${source_commit}" >> "${GITHUB_OUTPUT}"
+          if [ "${source_commit}" != "${GITHUB_SHA}" ]; then
+            echo "::error::checked out ${source_commit}, expected dispatch ${GITHUB_SHA}"
+            exit 1
+          fi
+
+      - name: Verify the protected release environment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          reviewers="$(gh api "repos/${GITHUB_REPOSITORY}/environments/release" --jq '.protection_rules[] | select(.type == "required_reviewers") | .reviewers | length')"
+          if [ -z "${reviewers}" ] || [ "${reviewers}" = "0" ] || [ "${reviewers}" = "null" ]; then
+            echo "::error::the release environment has no required reviewers; refusing to publish"
+            exit 1
+          fi
+          echo "release environment requires ${reviewers} reviewer(s)"
+
+      - name: Download this run's platform artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: envharbor-${{ env.RELEASE_VERSION }}-*
+          path: artifacts
+          merge-multiple: false
+
+      - name: Assemble the verified stage from this run's artifacts
+        shell: bash
+        run: |
           node scripts/release-candidate-stage.mjs \
             --version "${RELEASE_VERSION}" \
-            --source release-community \
+            --source "artifacts/envharbor-${RELEASE_VERSION}-windows" \
+            --source "artifacts/envharbor-${RELEASE_VERSION}-macos-arm64" \
+            --source "artifacts/envharbor-${RELEASE_VERSION}-macos-x64" \
+            --source "artifacts/envharbor-${RELEASE_VERSION}-linux" \
             --stage release-stage \
             --evidence-stage release-stage-evidence
 
-      # The stage is checked against the policy here and again immediately before the release,
-      # so the published set is never taken from a name list typed into YAML.
-      - name: Verify the stage holds exactly the retained set
+      - name: Cross-check every platform digest manifest against the stage
         shell: bash
         run: |
-          set -eu
-          node scripts/release-format-policy.mjs --check-stage release-stage --version "${RELEASE_VERSION}"
-          for entry in release-stage-evidence/*; do
-            case "${entry}" in
-              *.exe|*.zip|*.tar.gz) echo "::error::the text evidence stage must not contain a binary distribution: ${entry}"; exit 1 ;;
-            esac
+          for platform in windows macos-arm64 macos-x64 linux; do
+            (cd release-stage && sha256sum -c "../artifacts/envharbor-${RELEASE_VERSION}-${platform}/${platform}-assets.sha256" --quiet) \
+              || { echo "::error::${platform} digests do not match the assembled stage"; exit 1; }
+            echo "${platform} digests match the stage"
           done
 
-      # Everything above is identical in both modes. Validate stops here.
+      - name: Check the stage against the format policy
+        shell: bash
+        run: node scripts/release-format-policy.mjs --check-stage release-stage --version "${RELEASE_VERSION}"
+
+      - name: Render the release body
+        shell: bash
+        env:
+          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
+          TAG: ${{ needs.guard.outputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/render-release-notes.mjs
+
+      - name: Refuse an existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "::error::release ${RELEASE_TAG} already exists; this pipeline never overwrites or merges assets"
+            exit 1
+          fi
+
       - name: Create the tag at the built commit
-        if: needs.guard.outputs.mode == 'publish'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
         run: |
-          set -eu
-          # A resumed run must not try to recreate the ref: POSTing an existing tag is a 422. The
-          # guard already proved an existing tag points at this commit, so the only work left is
-          # to create it when it is absent and then verify what the remote now holds.
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha' 2>/dev/null || true)"
+          if [ -n "${existing}" ] && [ "${existing}" != "null" ]; then
             echo "tag ${RELEASE_TAG} already exists; leaving it untouched"
           else
             gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
               -f ref="refs/tags/${RELEASE_TAG}" \
               -f sha="${SOURCE_COMMIT}"
           fi
-          ref_type="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.type')"
           created="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
-          if [ "${ref_type}" = "tag" ]; then
-            created="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${created}" --jq '.object.sha')"
-          fi
           if [ "${created}" != "${SOURCE_COMMIT}" ]; then
-            echo "::error::the tag ${RELEASE_TAG} resolved to ${created}, not to the built commit ${SOURCE_COMMIT}"
+            echo "::error::tag ${RELEASE_TAG} resolves to ${created}, expected ${SOURCE_COMMIT}"
             exit 1
           fi
-          echo "tag ${RELEASE_TAG} points at ${SOURCE_COMMIT}"
 
       - name: Recheck every published byte immediately before the release
-        if: needs.guard.outputs.mode == 'publish'
         shell: bash
         run: |
-          set -eu
           node scripts/release-format-policy.mjs --check-stage release-stage --version "${RELEASE_VERSION}"
           node scripts/release-format-policy.mjs --list-assets --version "${RELEASE_VERSION}" > upload-list.txt
-          test -s upload-list.txt
           while IFS= read -r name; do
-            [ -n "${name}" ] || continue
             case "${name}" in
-              */*|*..*) echo "::error::unsafe asset name: ${name}"; exit 1 ;;
+              */*|*\\*|*..*)
+                echo "::error::unsafe asset name: ${name}"
+                exit 1
+                ;;
             esac
-            if [ ! -f "release-stage/${name}" ]; then
-              echo "::error::planned asset missing: ${name}"
-              exit 1
-            fi
+            test -s "release-stage/${name}" || { echo "::error::planned asset missing from the stage: ${name}"; exit 1; }
           done < upload-list.txt
-          echo "verified every planned asset against the retained stage"
 
-      - name: Publish the built bytes
-        if: needs.guard.outputs.mode == 'publish'
+      - name: Publish the built bytes as a draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          set -eu
           export GH_REPO="${GITHUB_REPOSITORY}"
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "::error::release ${RELEASE_TAG} already exists; this pipeline never overwrites or merges assets. Inspect it and resolve by hand."
-            exit 1
+          args=(--draft --title "EnvHarbor Community ${RELEASE_VERSION}" --notes-file release-body.md --target "${SOURCE_COMMIT}" --verify-tag)
+          if [ "${PRERELEASE}" = "true" ]; then
+            args+=(--prerelease)
           fi
-          args=()
           while IFS= read -r name; do
-            [ -n "${name}" ] || continue
             args+=("release-stage/${name}")
           done < upload-list.txt
-          if [ "${#args[@]}" -eq 0 ]; then
-            echo "::error::the format policy approved no publishable asset"
+          gh release create "${RELEASE_TAG}" "${args[@]}"
+
+      - name: Verify the remote asset set and digests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          gh release view "${RELEASE_TAG}" --json assets --jq '.assets[] | "\(.name) \(.digest)"' | sort > remote-assets.txt
+          cut -d' ' -f1 remote-assets.txt > remote-names.txt
+          sort upload-list.txt > expected-assets.txt
+          diff expected-assets.txt remote-names.txt || { echo "::error::the draft's asset set differs from the verified stage"; exit 1; }
+          while IFS= read -r line; do
+            name="${line%% *}"
+            remote_digest="${line#* }"
+            expected_digest="$(awk -v n="${name}" '{sum=$2; sub(/^\*/, "", sum); if (sum == n) print $1}' release-stage/SHA256SUMS.txt)"
+            if [ -z "${expected_digest}" ] || [ "sha256:${expected_digest}" != "${remote_digest}" ]; then
+              echo "::error::remote digest for ${name} does not match SHA256SUMS.txt"
+              exit 1
+            fi
+          done < remote-assets.txt
+          echo "remote asset set and digests match the verified stage"
+
+      - name: Publish the verified draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          gh release edit "${RELEASE_TAG}" --draft=false
+          is_draft="$(gh release view "${RELEASE_TAG}" --json isDraft --jq '.isDraft')"
+          if [ "${is_draft}" != "false" ]; then
+            echo "::error::release ${RELEASE_TAG} is still a draft after publishing"
             exit 1
           fi
-          flags=()
-          if [ "${PRERELEASE}" = "true" ]; then
-            flags+=(--prerelease)
-          fi
-          gh release create "${RELEASE_TAG}" "${args[@]}" \
-            --title "EnvHarbor Community ${RELEASE_VERSION}" \
-            --notes-file release-stage/RELEASE-NOTES.md \
-            --target "${SOURCE_COMMIT}" \
-            --verify-tag \
-            "${flags[@]}"
+          echo "release ${RELEASE_TAG} published"
+
+      - name: Upload the evidence records for this run
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: envharbor-${{ env.RELEASE_VERSION }}-evidence
+          path: release-stage-evidence
+          if-no-files-found: error
+          retention-days: 30

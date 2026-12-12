@@ -3,9 +3,11 @@
  *
  * GitHub Actions cannot be executed locally, so this test asserts the properties that make
  * the workflow safe rather than claiming a live run: manual-only trigger, a version read from
- * package.json instead of typed by a dispatcher, an immutable tag created at the built commit,
- * one approval gate before any binary exists, one writer, and a publishable set that comes from
- * the format policy rather than from a name list in YAML.
+ * package.json instead of typed by a dispatcher, protected-environment approval before any
+ * binary is built in publish mode, native per-platform build jobs, same-run artifact transport
+ * only, one writer job that verifies the assembled stage before creating the tag, creates a
+ * draft, verifies the remote asset set and digests, and only then publishes. The publishable
+ * set comes from the format policy rather than from a name list in YAML.
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -23,6 +25,7 @@ const triggers: any = doc?.on ?? (doc as any)?.true
 const inputs: Record<string, any> = triggers?.workflow_dispatch?.inputs ?? {}
 const jobs: Record<string, any> = doc?.jobs ?? {}
 const jobNames = Object.keys(jobs)
+const BUILD_JOBS = ['build-windows', 'build-macos-arm64', 'build-macos-x64', 'build-linux-x64']
 
 const jobText = (name: string): string =>
   (jobs[name]?.steps ?? [])
@@ -61,8 +64,8 @@ test('the version is an input nowhere: package.json is the only source', () => {
   assert.match(read, /node scripts\/release-version-preflight\.mjs --version "\$\{declared\}"/)
   assert.equal(
     (text.match(/node scripts\/release-version-preflight\.mjs --version/g) ?? []).length,
-    2,
-    'the guard reads the version and the build re-proves it before installing anything'
+    5,
+    'the guard reads the version and every platform build re-proves it before installing anything'
   )
 })
 
@@ -83,7 +86,7 @@ test('publish requires an explicit legal clearance and refuses a fabricated one'
 })
 
 test('a release is published from master only', () => {
-  assert.match(jobText('guard'), /\[ "\$\{GITHUB_REF\}" != "refs\/heads\/master" \]/)
+  assert.match(jobText('guard'), /EXPECTED_REF.*refs\/heads\/master/)
   assert.match(jobText('guard'), /a release is published from master only/)
 })
 
@@ -91,7 +94,7 @@ test('a tag that already carries another commit is refused, and a resume at this
   const guard = jobText('guard')
   // Peeled to a commit so an annotated tag compares correctly.
   assert.match(guard, /git rev-parse -q --verify "refs\/tags\/\$\{RELEASE_TAG\}\^\{commit\}"/)
-  assert.match(guard, /if \[ "\$\{tag_commit\}" != "\$\{GITHUB_SHA\}" \]/)
+  assert.match(guard, /\[ "\$\{tag_commit\}" != "\$\{EXPECTED_SHA\}" \]/)
   assert.match(guard, /refusing to release onto a different commit/)
   // A tag left behind by a run that failed after tagging must be publishable, not a rewrite.
   assert.match(guard, /publication may resume/)
@@ -101,32 +104,55 @@ test('a tag that already carries another commit is refused, and a resume at this
 })
 
 test('the approval gate runs before any binary is built or uploaded', () => {
+  const approve = jobs.approve
+  assert.ok(approve, 'the approval job must exist')
+  assert.equal(approve.environment, 'release', 'the protected environment gates the builds in publish mode')
+  assert.match(String(approve.if), /needs\.guard\.outputs\.mode == 'publish'/)
+  for (const name of BUILD_JOBS) {
+    assert.deepEqual([...jobs[name].needs].sort(), ['approve', 'guard'], `${name} must wait for approval in publish mode`)
+    assert.match(String(jobs[name].if), /needs\.approve\.result == 'success'/, `${name} must not build before approval`)
+    assert.match(String(jobs[name].if), /mode == 'validate'/, `${name} must still run in validate mode without approval`)
+  }
   const publish = jobs.publish
-  assert.equal(publish.environment, 'release', 'the protected environment gates the whole job')
-  assert.deepEqual([...publish.needs].sort(), ['guard'])
-  assert.match(String(publish.if), /needs\.guard\.result == 'success'/)
+  assert.deepEqual(
+    [...publish.needs].sort(),
+    ['approve', 'build-linux-x64', 'build-macos-arm64', 'build-macos-x64', 'build-windows', 'guard']
+  )
   const steps = publishSteps()
   const verifyIndex = steps.findIndex((s) => String(s.run ?? '').includes('required_reviewers'))
-  const installIndex = steps.findIndex((s) => String(s.run ?? '').includes('yarn deps:install'))
-  const buildIndex = steps.findIndex((s) => String(s.run ?? '').includes('yarn build:win:community:release'))
-  assert.ok(verifyIndex >= 0, 'an unprotected environment must fail the job')
-  assert.ok(verifyIndex < installIndex, 'the environment proof precedes the install')
-  assert.ok(verifyIndex < buildIndex, 'no binary is built before the gate is proven')
-  assert.equal((text.match(/YML_PLACEHOLDER/g) ?? []).length, 0)
+  const assembleIndex = steps.findIndex((s) => String(s.run ?? '').includes('release-candidate-stage.mjs'))
+  assert.ok(verifyIndex >= 0, 'an unprotected environment must fail the writer job')
+  assert.ok(assembleIndex >= 0, 'the writer must assemble the stage')
+  assert.ok(verifyIndex < assembleIndex, 'the environment proof precedes any byte handling in the writer')
 })
 
 test('one job writes and it is the only one', () => {
   const writers = jobNames.filter((name) => jobs[name]?.permissions?.contents === 'write')
   assert.deepEqual(writers, ['publish'])
   assert.equal(jobs.guard?.permissions?.contents, 'read')
+  for (const name of BUILD_JOBS.concat('approve')) {
+    assert.equal(jobs[name]?.permissions?.contents, 'read', `${name} must stay read-only`)
+  }
   assert.equal(doc.permissions?.contents, 'read', 'the workflow default stays read-only')
   assert.equal((text.match(/gh release create/g) ?? []).length, 1, 'exactly one publication point may exist')
   assert.equal(text.includes('--clobber'), false)
 })
 
-test('nothing in the run is uploaded as a workflow artifact', () => {
-  assert.equal(text.includes('actions/upload-artifact'), false, 'no artifact may hold a binary or the evidence')
-  assert.equal(text.includes('actions/download-artifact'), false, 'the bytes never travel between runs')
+test('run artifacts are same-run transport only, never cross-run promotion', () => {
+  // Binary artifacts exist only in publish mode (after the approval gate), live one day, and
+  // are downloaded only by the writer job of the same run. No step looks up another run.
+  for (const name of BUILD_JOBS) {
+    const builds = jobText(name)
+    assert.match(builds, /actions\/upload-artifact@/, `${name} must upload its same-run artifact`)
+    const uploads = (jobs[name].steps ?? []).filter((s: any) => String(s.uses ?? '').includes('actions/upload-artifact'))
+    assert.equal(uploads.length, 1, `${name} must upload exactly one artifact`)
+    assert.match(String(uploads[0].if), /needs\.guard\.outputs\.mode == 'publish'/, `${name} uploads nothing in validate mode`)
+    assert.equal(uploads[0].with?.['retention-days'], 1, `${name} artifacts are short-lived`)
+    assert.match(String(uploads[0].with?.name ?? ''), /envharbor-/, `${name} artifact names are unique per version and platform`)
+  }
+  const downloads = Object.entries<any>(jobs)
+    .flatMap(([job, value]) => (value?.steps ?? []).filter((s: any) => String(s.uses ?? '').includes('actions/download-artifact')).map((s: any) => ({ job, step: s })))
+  assert.deepEqual(downloads.map((d) => d.job), ['publish'], 'only the writer downloads, and only this run\'s artifacts')
   assert.equal(/gh api[^\n]*actions\/runs/.test(text), false, 'no cross-run lookup may exist')
 })
 
@@ -146,7 +172,8 @@ test('the published bytes are the bytes this run built', () => {
   const postIndex = String(tag.run).indexOf('--method POST')
   assert.ok(skipIndex > 0 && postIndex > skipIndex, 'the ref is only created when it is absent')
 
-  const release = stepNamed('Publish the built bytes')
+  const release = stepNamed('Publish the built bytes as a draft')
+  assert.match(String(release.run), /--draft/)
   assert.match(String(release.run), /--target "\$\{SOURCE_COMMIT\}"/)
   assert.match(String(release.run), /--verify-tag/)
 })
@@ -158,12 +185,18 @@ test('the stage is verified against the format policy before the tag exists', ()
     .filter((entry) => entry.run.includes('release-format-policy.mjs --check-stage'))
   assert.equal(checks.length, 2, 'once after assembly and once immediately before the release')
   const tagIndex = steps.findIndex((s) => s.name === 'Create the tag at the built commit')
-  const releaseIndex = steps.findIndex((s) => s.name === 'Publish the built bytes')
+  const releaseIndex = steps.findIndex((s) => s.name === 'Publish the built bytes as a draft')
   assert.ok(checks[0].index < tagIndex, 'the built set is proven before a tag points at it')
   assert.ok(checks[1].index > tagIndex && checks[1].index < releaseIndex, 'and re-proven after tagging')
   for (const check of checks) {
     assert.match(check.run, /--version "\$\{RELEASE_VERSION\}"/)
   }
+
+  const crossCheck = stepNamed('Cross-check every platform digest manifest against the stage')
+  assert.match(String(crossCheck.run), /sha256sum -c/)
+  assert.match(String(crossCheck.run), /-assets\.sha256/)
+  const crossIndex = steps.indexOf(crossCheck)
+  assert.ok(crossIndex > 0 && crossIndex < tagIndex, 'transported digests are proven before the tag exists')
 })
 
 test('the asset set comes from the policy list, never from a wildcard', () => {
@@ -172,46 +205,62 @@ test('the asset set comes from the policy list, never from a wildcard', () => {
   assert.match(String(recheck.run), /release-stage\/\$\{name\}/, 'every planned asset must exist on disk')
   assert.match(String(recheck.run), /unsafe asset name/)
 
-  const release = stepNamed('Publish the built bytes')
+  const release = stepNamed('Publish the built bytes as a draft')
   assert.doesNotMatch(String(release.run), /\.\/\*|\*\.exe/, 'no wildcard arguments')
   assert.match(String(release.run), /release-stage\/\$\{name\}/, 'the policy list decides the attached set')
   assert.doesNotMatch(String(release.run), /Portable/, 'the held portable stays out')
-  assert.doesNotMatch(String(release.run), /\.zip/, 'the blocked extractable zip stays out')
-  assert.match(String(release.run), /--notes-file release-stage\/RELEASE-NOTES\.md/)
+  assert.doesNotMatch(String(release.run), /\.AppImage/, 'the held AppImage stays out')
+  assert.match(String(release.run), /--notes-file release-body\.md/)
+  assert.doesNotMatch(text, /--notes-file release-stage\/RELEASE-NOTES\.md/, 'release notes are the body, not an attachment')
 })
 
 test('a release is never overwritten', () => {
-  const release = stepNamed('Publish the built bytes')
-  assert.match(String(release.run), /already exists; this pipeline never overwrites or merges assets/)
-  assert.match(String(release.run), /export GH_REPO="\$\{GITHUB_REPOSITORY\}"/, 'gh needs an explicit repository')
+  const refuse = stepNamed('Refuse an existing release')
+  assert.match(String(refuse.run), /already exists; this pipeline never overwrites or merges assets/)
+  assert.match(String(refuse.run), /export GH_REPO="\$\{GITHUB_REPOSITORY\}"/, 'gh needs an explicit repository')
+})
+
+test('the draft is published only after the remote asset set and digests verify', () => {
+  const steps = publishSteps()
+  const verifyIndex = steps.findIndex((s) => s.name === 'Verify the remote asset set and digests')
+  const publishIndex = steps.findIndex((s) => s.name === 'Publish the verified draft')
+  assert.ok(verifyIndex >= 0 && publishIndex > verifyIndex, 'remote verification must precede publishing')
+  const verifyRun = String(steps[verifyIndex].run)
+  assert.match(verifyRun, /gh release view/)
+  assert.match(verifyRun, /SHA256SUMS\.txt/)
+  assert.match(String(steps[publishIndex].run), /--draft=false/)
 })
 
 test('the first release can be marked a pre-release', () => {
   assert.equal(inputs.prerelease?.type, 'boolean')
   assert.equal(inputs.prerelease?.default, true, 'the first published release defaults to a pre-release')
-  const release = stepNamed('Publish the built bytes')
+  const release = stepNamed('Publish the built bytes as a draft')
   assert.match(String(release.run), /if \[ "\$\{PRERELEASE\}" = "true" \]; then/)
-  assert.match(String(release.run), /flags\+=\(--prerelease\)/)
-  assert.equal(jobs.publish?.env?.PRERELEASE, undefined, 'the flag is a step env, not a job-wide default')
+  assert.match(String(release.run), /args\+=\(--prerelease\)/)
+  assert.equal(release.env?.PRERELEASE, '${{ inputs.prerelease }}', 'the flag is a step env, not a job-wide default')
+  assert.equal(jobs.publish?.env?.PRERELEASE, undefined)
 })
 
-test('validate mode builds and then stops', () => {
-  const publishing = publishSteps().filter((step) => {
-    const run = String(step.run ?? '')
-    return run.includes('gh api --method POST') || run.includes('gh release create')
-  })
-  assert.equal(publishing.length, 2, 'tag creation and release creation are the only publishing steps')
-  for (const step of publishing) {
-    assert.match(String(step.if), /needs\.guard\.outputs\.mode == 'publish'/, `${step.name} must be publish-only`)
+test('validate mode builds and then stops, writing nothing', () => {
+  assert.match(String(jobs.publish.if), /needs\.guard\.outputs\.mode == 'publish'/, 'the writer job itself is publish-only')
+  assert.match(String(jobs.approve.if), /needs\.guard\.outputs\.mode == 'publish'/, 'approval is publish-only')
+  // Every remote-writing command lives in the publish job, which validate mode never runs.
+  const writers: string[] = []
+  for (const [jobName, job] of Object.entries<any>(jobs)) {
+    for (const step of job?.steps ?? []) {
+      const run = String(step?.run ?? '')
+      if (run.includes('gh release create') || run.includes('gh release edit') || run.includes('--method POST')) {
+        writers.push(`${jobName}:${step.name}`)
+      }
+    }
   }
-  const recheck = stepNamed('Recheck every published byte immediately before the release')
-  assert.match(String(recheck.if), /mode == 'publish'/)
+  assert.ok(writers.length > 0 && writers.every((w) => w.startsWith('publish:')), `only the publish job may write: ${writers.join(', ')}`)
   const evidence = stepNamed('Write release evidence')
-  assert.match(String(evidence.run), /absent \(validate mode creates no tag\)/)
+  assert.match(String(evidence.run), /signed: no/)
 })
 
 test('the required evidence still runs in both modes', () => {
-  const build = jobText('publish')
+  const build = jobText('build-windows')
   for (const required of [
     'node scripts/check-repository-layout.mjs',
     'node scripts/check-upstream-sync.mjs --verify-git',
@@ -220,14 +269,31 @@ test('the required evidence still runs in both modes', () => {
     'yarn test:release-tooling',
     'yarn sbom',
     'yarn build:win:community:release',
-    'node scripts/release-candidate-stage.mjs',
+    'scripts/assemble-community-zip.ts',
     'cp LICENSE THIRD_PARTY_NOTICES.md release-community/'
   ]) {
     assert.ok(build.includes(required), `${required} must still run`)
   }
+  assert.ok(jobText('publish').includes('node scripts/release-candidate-stage.mjs'), 'the writer assembles the stage from this run\'s artifacts')
+  assert.ok(jobText('publish').includes('node scripts/render-release-notes.mjs'), 'the writer renders the release body')
   const evidence = stepNamed('Write release evidence')
   assert.match(String(evidence.run), /yarn\.lock sha256:/)
   assert.match(String(evidence.run), /signed: no/)
+})
+
+test('native runners are asserted by architecture before building', () => {
+  assert.equal(jobs['build-macos-arm64']['runs-on'], 'macos-15')
+  assert.equal(jobs['build-macos-x64']['runs-on'], 'macos-15-intel')
+  assert.equal(jobs['build-linux-x64']['runs-on'], 'ubuntu-latest')
+  assert.match(jobText('build-macos-arm64'), /uname -m.*arm64/)
+  assert.match(jobText('build-macos-x64'), /uname -m.*x86_64/)
+  assert.match(jobText('build-linux-x64'), /uname -m.*x86_64/)
+  for (const [job, platform] of [
+    ['build-windows', 'windows'],
+    ['build-linux-x64', 'linux']
+  ] as const) {
+    assert.match(jobText(job), new RegExp(`--platform-assets ${platform}`), `${job} must stage exactly its policy assets`)
+  }
 })
 
 test('no signing identity, upstream identity or secret is introduced', () => {
@@ -241,7 +307,7 @@ test('the two pinned toolchain claims are unchanged', () => {
   assert.equal(doc.env?.EXPECTED_ELECTRON, '45.7.0')
   assert.equal(doc.env?.NODE_VERSION, '24')
   assert.equal(doc.env?.GO_VERSION, '1.27.4')
-  assert.match(jobText('publish'), /git diff --exit-code -- yarn\.lock/)
+  assert.match(jobText('build-windows'), /git diff --exit-code -- yarn\.lock/)
 })
 
 // The publication run failed here: the documented --list-assets form was parsed pairwise, so the
@@ -256,7 +322,12 @@ test('the policy CLI accepts the documented --list-assets form', () => {
   const names = result.stdout.split('\n').filter(Boolean)
   assert.ok(names.includes('EnvHarbor-Community-Setup-4.21.2.exe'), 'the installer is published')
   assert.ok(names.includes('SHA256SUMS.txt'), 'the checksum list is published')
-  assert.ok(!names.some((name) => name.includes('Portable') || name.endsWith('.zip')), 'held and blocked formats stay out')
+  assert.ok(names.includes('EnvHarbor-Community-4.21.2-win64-portable.zip'), 'the qualified extractable ZIP is published')
+  assert.ok(names.includes('EnvHarbor-Community-4.21.2-mac-arm64.dmg'), 'the macOS arm64 installer is published')
+  assert.ok(names.includes('EnvHarbor-Community-4.21.2-linux-x64.deb'), 'the Linux package is published')
+  assert.ok(!names.some((name) => name.includes('Portable') && name.endsWith('.exe')), 'the held portable stays out')
+  assert.ok(!names.some((name) => name.endsWith('.AppImage')), 'the held AppImage stays out')
+  assert.ok(!names.includes('LICENSE'), 'evidence records are not attachments')
 })
 
 test('the policy CLI still takes a value for --check-stage', () => {
@@ -267,4 +338,20 @@ test('the policy CLI still takes a value for --check-stage', () => {
   )
   assert.equal(result.status, 1)
   assert.doesNotMatch(result.stderr, /--version must be X\.Y\.Z/, 'the version was parsed alongside a valued flag')
+})
+
+test('the policy CLI lists exactly one platform\'s publishable assets', () => {
+  const list = (platform: string) =>
+    spawnSync(process.execPath, ['scripts/release-format-policy.mjs', '--platform-assets', platform, '--version', '4.21.2'], {
+      encoding: 'utf8'
+    }).stdout.split('\n').filter(Boolean)
+  assert.deepEqual(list('linux'), [
+    'EnvHarbor-Community-4.21.2-linux-x64.deb',
+    'EnvHarbor-Community-4.21.2-linux-x64.rpm'
+  ])
+  const windows = list('windows')
+  assert.ok(windows.includes('EnvHarbor-Community-4.21.2-win64-portable.zip'))
+  assert.ok(windows.includes('EnvHarbor-Community-libvips-8.18.7-source.tar.gz'))
+  assert.ok(!windows.some((name) => name.includes('Portable') && name.endsWith('.exe')))
+  assert.ok(!list('macos-arm64').some((name) => name.includes('x64')))
 })

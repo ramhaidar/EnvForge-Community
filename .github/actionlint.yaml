@@ -1,0 +1,7 @@
+# The actionlint build used locally bundles a runner-label list that predates the
+# macos-15-intel Intel image (current in GitHub's hosted-runners reference). Listing the
+# label here keeps the lint green without weakening it for any other label. Remove this
+# entry once the bundled list catches up.
+self-hosted-runner:
+  labels:
+    - macos-15-intel

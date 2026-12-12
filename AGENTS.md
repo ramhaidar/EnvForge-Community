@@ -14,7 +14,7 @@ requirement.
 - **Licence**: BSD-3-Clause (see `LICENSE`; metadata aligned to it by owner decision on 2026-12-11)
 - **Upstream**: FlyEnv by Pengfei Xu, <https://github.com/xpf0000/FlyEnv>. This fork is not endorsed
   by upstream; `THIRD_PARTY_NOTICES.md` and `LICENSE` carry the attribution.
-- **This repository**: `ramhaidar/EnvHarbor`
+- **This repository**: `ramhaidar/EnvHarbor-Community`
 - **Qualification scope**: Windows 11 x64, community edition, unsigned local build. macOS and Linux
   code paths exist upstream and must not be broken casually, but they are not qualified here.
 - **Release status**: public binary release is blocked. `docs/release/final-verdict.md` is the

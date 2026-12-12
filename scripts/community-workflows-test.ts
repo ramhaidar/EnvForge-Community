@@ -164,7 +164,7 @@ test('the toolchain is provisioned before Yarn is used', () => {
 
 test('the build runs every required suite before packaging', () => {
   const { text, doc } = load('community-release.yml')
-  const buildSteps = doc.jobs.publish.steps.map((s: any) => s.run ?? '').join('\n')
+  const buildSteps = doc.jobs['build-windows'].steps.map((s: any) => s.run ?? '').join('\n')
   const required = [
     'yarn test:community',
     'yarn test:plugin-policy',
@@ -185,10 +185,10 @@ test('the build runs every required suite before packaging', () => {
   for (const suite of required) {
     assert.ok(buildSteps.includes(suite), `${suite} must run before packaging`)
   }
-  const firstTest = text.indexOf('yarn test:community\n')
-  const buildIndex = text.indexOf('yarn build:win:community')
+  const firstTest = buildSteps.indexOf('yarn test:community\n')
+  const buildIndex = buildSteps.indexOf('yarn build:win:community')
   assert.ok(firstTest > 0 && buildIndex > firstTest, 'tests must precede the build')
-  const releaseArtifactTestIndex = text.indexOf('yarn test:community-release-artifacts')
+  const releaseArtifactTestIndex = buildSteps.indexOf('yarn test:community-release-artifacts')
   assert.ok(
     releaseArtifactTestIndex > 0 && buildIndex > releaseArtifactTestIndex,
     'release-artifact tests must precede packaging'
@@ -211,8 +211,9 @@ test('the source commit is the built commit and the tag is created at it', () =>
   const identity = doc.jobs.publish.steps.find((s: any) => s.id === 'identity')
   assert.ok(identity, 'an identity step must exist')
   assert.match(identity.run, /git rev-parse HEAD/)
-  assert.match(identity.run, /refs\/tags\/\$\{RELEASE_TAG\}\^\{commit\}/)
-  assert.match(identity.run, /resolves to/)
+  const guardRuns = doc.jobs.guard.steps.map((s: any) => s.run ?? '').join('\n')
+  assert.match(guardRuns, /refs\/tags\/\$\{RELEASE_TAG\}\^\{commit\}/)
+  assert.match(guardRuns, /resolves to/)
   assert.match(text, /source_commit:/, 'the source revision must be recorded in evidence')
 
   // The tag is created by the run, at the commit the run built, and never forced or moved.
@@ -232,29 +233,42 @@ test('release workflow is manual-only with a protected environment gate before a
   assert.ok(inputs.legal_clearance, 'legal_clearance input is required')
   assert.match(text, /validate must not claim legal_clearance/)
 
-  // The environment sits on the one job that builds, so approval is granted before the first
-  // dependency is installed and before any executable exists on the runner.
-  assert.equal(doc.jobs.publish.environment, 'release')
+  // The environment sits on the approval job, so in publish mode no binary is built before a
+  // reviewer approves, and the writer re-proves the environment before touching any byte.
+  assert.equal(doc.jobs.approve.environment, 'release')
+  for (const name of ['build-windows', 'build-macos-arm64', 'build-macos-x64', 'build-linux-x64']) {
+    assert.deepEqual([...doc.jobs[name].needs].sort(), ['approve', 'guard'])
+    assert.match(String(doc.jobs[name].if), /needs\.approve\.result == 'success'/, 'a failed guard or approval must prevent the build')
+  }
   const steps = doc.jobs.publish.steps as any[]
   const gate = steps.findIndex((s) => String(s.run ?? '').includes('required_reviewers'))
-  const install = steps.findIndex((s) => String(s.run ?? '').includes('yarn deps:install'))
-  assert.ok(gate >= 0 && gate < install, 'the environment proof must precede the install')
-  assert.deepEqual([...doc.jobs.publish.needs].sort(), ['guard'])
-  assert.match(doc.jobs.publish.if, /needs\.guard\.result == 'success'/, 'a failed input guard must prevent the build')
+  const assemble = steps.findIndex((s) => String(s.run ?? '').includes('release-candidate-stage.mjs'))
+  assert.ok(gate >= 0 && gate < assemble, 'the environment proof must precede stage assembly')
+  assert.match(String(doc.jobs.publish.if), /needs\.guard\.outputs\.mode == 'publish'/)
 })
 
 test('validate mode exists and cannot tag or publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
   assert.deepEqual(modes, ['validate', 'publish'])
-  const steps = doc.jobs.publish.steps as any[]
-  const publishing = steps.filter((s) => {
-    const run = String(s.run ?? '')
-    return run.includes('git/refs') || run.includes('gh release create')
-  })
-  assert.equal(publishing.length, 2, 'only tag creation and release creation can write')
-  for (const step of publishing) {
-    assert.match(String(step.if), /needs\.guard\.outputs\.mode == 'publish'/)
+  // Every remote-writing step lives in the publish job, whose job-level if is publish-only;
+  // validate still builds on every platform and uploads nothing.
+  assert.match(String(doc.jobs.publish.if), /needs\.guard\.outputs\.mode == 'publish'/)
+  const writers: string[] = []
+  for (const [jobName, job] of Object.entries<any>(doc.jobs)) {
+    for (const step of job?.steps ?? []) {
+      const run = String(step?.run ?? '')
+      if (run.includes('git/refs') || run.includes('gh release create') || run.includes('gh release edit') || run.includes('--method POST')) {
+        writers.push(jobName)
+      }
+    }
+  }
+  assert.ok(writers.length > 0 && writers.every((job) => job === 'publish'), `only the publish job may write: ${writers.join(', ')}`)
+  for (const name of ['build-windows', 'build-macos-arm64', 'build-macos-x64', 'build-linux-x64']) {
+    const uploads = (doc.jobs[name].steps ?? []).filter((s: any) => String(s.uses ?? '').includes('actions/upload-artifact'))
+    assert.equal(uploads.length, 1)
+    assert.match(String(uploads[0].if), /mode == 'publish'/, `${name} uploads nothing in validate mode`)
+    assert.equal(uploads[0].with?.['retention-days'], 1)
   }
 })
 
@@ -271,8 +285,9 @@ test('only the publishing job may write, and it consumes no repository secret', 
 test('the publish job is gated, proves the environment protects it, and is the only writer', () => {
   const { doc } = load('community-release.yml')
   const publish = doc.jobs.publish
-  assert.deepEqual([...publish.needs].sort(), ['guard'])
-  assert.equal(publish.environment, 'release')
+  assert.deepEqual([...publish.needs].sort(), ['approve', 'build-linux-x64', 'build-macos-arm64', 'build-macos-x64', 'build-windows', 'guard'])
+  assert.equal(doc.jobs.approve.environment, 'release')
+  assert.equal(publish.environment, undefined, 'the environment guards approval, not byte assembly')
   assert.equal(publish.permissions?.contents, 'write')
   // This is the only write-scoped path; the guard stays read-only.
   const writers = Object.entries<any>(doc.jobs)
@@ -312,14 +327,16 @@ test('publication re-verifies the built bytes and attaches exactly the planned a
   const releaseRun = String(steps[releaseIndex].run)
   assert.match(releaseRun, /release-stage\/\$\{name\}/, 'the writer attaches the planned names only')
   assert.match(releaseRun, /--verify-tag/)
-  assert.match(releaseRun, /already exists; this pipeline never overwrites or merges assets/)
+  const refuseRun = String(steps.find((s) => s.name === 'Refuse an existing release')?.run ?? '')
+  assert.match(refuseRun, /already exists; this pipeline never overwrites or merges assets/)
   assert.doesNotMatch(releaseRun, /--clobber/)
 })
 
-test('no workflow artifact carries a binary and the stage is the only distribution set', () => {
+test('same-run artifacts only carry the bytes and the stage is the only distribution set', () => {
   const { doc, text } = load('community-release.yml')
-  assert.equal(text.includes('actions/upload-artifact'), false, 'a public artifact is distribution')
-  assert.equal(text.includes('actions/download-artifact'), false, 'the bytes never travel between runs')
+  assert.equal(text.includes('actions/upload-artifact'), true, 'platform jobs upload same-run artifacts')
+  assert.equal(text.includes('actions/download-artifact'), true, 'only the writer downloads, in the same run')
+  assert.equal(/gh api[^\n]*actions\/runs/.test(text), false, 'no cross-run lookup may exist')
 
   // No filename list may live in YAML: the stage script derives it from the canonical policy.
   const buildSteps = jobSteps(doc, 'publish')
@@ -364,7 +381,7 @@ function runNodeScript(script: string, args: string[], env: Record<string, strin
 
 test('the requested version is compared with package.json before anything is installed', () => {
   const { doc } = load('community-release.yml')
-  const steps = jobSteps(doc, 'publish')
+  const steps = jobSteps(doc, 'build-windows')
   const preflight = indexOfStep(steps, 'release-version-preflight.mjs')
   const install = indexOfStep(steps, 'yarn deps:install')
   assert.ok(preflight >= 0, 'the build must run the version preflight script')
@@ -481,7 +498,7 @@ test('a public repository never retains binaries; restricted storage does', () =
     })
     assert.equal(restricted.status, 0)
     assert.match(restricted.stdout, /allow_candidate_storage=true/)
-    assert.match(restricted.stdout, /retained_formats=installer,source-archive,evidence/)
+    assert.match(restricted.stdout, /retained_formats=win-setup,win-portable-zip,mac-arm64-dmg,mac-arm64-zip,mac-x64-dmg,mac-x64-zip,linux-x64-deb,linux-x64-rpm,source-archive,evidence/)
     assert.doesNotMatch(restricted.stdout, /portable-exe/, 'the held portable is never retained')
   }
 })
@@ -611,7 +628,7 @@ const LIBVIPS_SOURCE = 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz'
 
 test('the release workflow invokes the canonical full-release command, not binary-only packaging', () => {
   const { doc } = load('community-release.yml')
-  const steps = doc.jobs.publish.steps as any[]
+  const steps = doc.jobs['build-windows'].steps as any[]
   const build = steps.find((s) => s.run === 'yarn build:win:community:release')
   assert.ok(build, 'clean runners must execute the full-release command')
   assert.equal(build.if, undefined)
@@ -649,24 +666,26 @@ test('Rust capture uses the locked dependency graph and checks reviewed identity
 
 test('the native corresponding-source bundle is checksummed and staged', () => {
   const { doc } = load('community-release.yml')
-  const buildSteps = jobSteps(doc, 'publish')
+  const buildSteps = jobSteps(doc, 'build-windows')
   const checksumStep = buildSteps.find(
-    (s) => s.name === 'Record the complete build checksums (internal, includes held formats)'
+    (s) => s.name === 'Stage the Windows artifact and manifest its digests'
   )
-  assert.ok(checksumStep && checksumStep.run, 'the internal complete checksum step must exist')
+  assert.ok(checksumStep && checksumStep.run, 'the per-platform manifest step must exist')
   assert.ok(
-    String(checksumStep.run).includes(NATIVE_SOURCE),
-    'the native source bundle must be covered by the internal SHA256SUMS.txt'
+    String(checksumStep.run).includes('--platform-assets windows'),
+    'the Windows job stages exactly its policy assets, including the native source bundle'
   )
+  assert.ok(String(checksumStep.run).includes('sha256sum'), 'the platform digests are recorded for the writer')
 
-  const stageStep = buildSteps.find(
+  const publishSteps = jobSteps(doc, 'publish')
+  const stageStep = publishSteps.find(
     (s) => typeof s.run === 'string' && s.run.includes('scripts/release-candidate-stage.mjs')
   )
   assert.ok(stageStep && stageStep.run, 'the retained stage must be assembled from the policy')
-  assert.match(String(stageStep.run), /--source release-community/)
+  assert.match(String(stageStep.run), /--source "artifacts\/envharbor-/)
   assert.match(String(stageStep.run), /--stage release-stage/)
 
-  const upload = buildSteps.find(
+  const upload = publishSteps.find(
     (s) => String(s.run ?? '').includes('--check-stage release-stage')
   )
   assert.ok(upload, 'the assembled stage must be checked against the policy')

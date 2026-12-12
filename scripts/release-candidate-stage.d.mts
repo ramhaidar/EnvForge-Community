@@ -7,7 +7,8 @@ export type StageResult = {
 
 export declare const stageCandidate: (input: {
   version: string
-  sourceDir: string
+  sourceDir?: string
+  sourceDirs?: string[]
   stageDir: string
   evidenceDir: string
 }) => StageResult

@@ -17,7 +17,7 @@ Four local pieces share one source of truth, `scripts/release-format-policy.mjs`
 | `scripts/release-candidate-promotion.mjs` | `verifyCandidate` for the producer, `verifyPlan` for the final writer | `test:release-candidate-promotion` (24), `test:release-candidate-final-writer` (7) |
 | `scripts/release-candidate-metadata.mjs` | Refuses a wrong run or artifact through the API | `test:release-candidate-metadata` (12) |
 
-All four run together as `yarn test:release-tooling` (64 cases), and both `community-ci.yml` and `community-release.yml` invoke that script, so the policy, the stage, the verifier and the promotion workflow cannot drift apart silently.
+All four run together as `yarn test:release-tooling`, and both `community-ci.yml` and `community-release.yml` invoke that script, so the policy, the stage, the verifier and the promotion workflow cannot drift apart silently. (Cross-run publication through this mechanism is superseded by the single-run workflow in `docs/release/workflow-dry-run.md`.)
 
 ## Candidate manifest
 

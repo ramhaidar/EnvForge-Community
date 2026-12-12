@@ -12,7 +12,8 @@ import {
   LIBVIPS_SOURCE,
   NATIVE_SOURCE,
   PUBLISHABLE_FORMATS,
-  classifyAsset
+  classifyAsset,
+  requiredAssetNames
 } from './release-format-policy.mjs'
 import { REPOSITORY_FULL_NAME, REPOSITORY_ID, WORKFLOW_PATH } from './release-candidate-promotion.mjs'
 
@@ -40,9 +41,7 @@ const approval = () => ({
 
 const candidateFiles = () => {
   const files = new Map<string, Buffer>([
-    [SETUP, Buffer.from('TEST ONLY installer bytes')],
-    [LIBVIPS_SOURCE, Buffer.from('TEST ONLY libvips source')],
-    [NATIVE_SOURCE, Buffer.from('TEST ONLY native source')],
+    ...requiredAssetNames(VERSION).map((name) => [name, Buffer.from(`TEST ONLY bytes ${name}`)] as [string, Buffer]),
     ...EVIDENCE_ASSETS.map((name) => [name, Buffer.from(`TEST ONLY evidence ${name}`)] as [string, Buffer])
   ])
   return files
@@ -79,8 +78,7 @@ const makeWorkspace = (): Workspace => {
     assets,
     approvals: {
       formats: {
-        installer: approval(),
-        'source-archive': approval(),
+        ...Object.fromEntries(PUBLISHABLE_FORMATS.map((id) => [id, approval()])),
         evidence: approval()
       },
       rights: { cleared: true, reference: 'TEST ONLY rights' },
@@ -199,11 +197,11 @@ test('the final writer refuses a plan that smuggles a held format, even with a m
     const bytes = Buffer.from('TEST ONLY portable')
     writeFileSync(join(space.work, 'candidate', PORTABLE), bytes)
     const digest = rewritePlan(space, (plan) => {
-      plan.assets = [...plan.assets, { name: PORTABLE, format: 'portable-exe', size: bytes.length, sha256: sha256(bytes) }]
+      plan.assets = [...plan.assets, { name: PORTABLE, format: 'win-portable-exe', size: bytes.length, sha256: sha256(bytes) }]
     })
     const result = finalWriter(space, { '--expect-plan-digest': digest })
     assert.equal(result.status, 1)
-    assert.match(result.stderr, /plan_format_held:portable-exe/)
+    assert.match(result.stderr, /plan_format_held:win-portable-exe/)
   } finally {
     space.cleanup()
   }

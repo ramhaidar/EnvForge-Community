@@ -30,7 +30,14 @@ type Fixture = {
 }
 
 const baseFiles = (): Array<{ name: string; format: string; bytes: Buffer }> => [
-  { name: `EnvHarbor-Community-Setup-${VERSION}.exe`, format: 'installer', bytes: Buffer.from('setup-bytes') },
+  { name: `EnvHarbor-Community-Setup-${VERSION}.exe`, format: 'win-setup', bytes: Buffer.from('setup-bytes') },
+  { name: `EnvHarbor-Community-${VERSION}-win64-portable.zip`, format: 'win-portable-zip', bytes: Buffer.from('zip-bytes') },
+  { name: `EnvHarbor-Community-${VERSION}-mac-arm64.dmg`, format: 'mac-arm64-dmg', bytes: Buffer.from('mac-arm64-dmg') },
+  { name: `EnvHarbor-Community-${VERSION}-mac-arm64.zip`, format: 'mac-arm64-zip', bytes: Buffer.from('mac-arm64-zip') },
+  { name: `EnvHarbor-Community-${VERSION}-mac-x64.dmg`, format: 'mac-x64-dmg', bytes: Buffer.from('mac-x64-dmg') },
+  { name: `EnvHarbor-Community-${VERSION}-mac-x64.zip`, format: 'mac-x64-zip', bytes: Buffer.from('mac-x64-zip') },
+  { name: `EnvHarbor-Community-${VERSION}-linux-x64.deb`, format: 'linux-x64-deb', bytes: Buffer.from('deb-bytes') },
+  { name: `EnvHarbor-Community-${VERSION}-linux-x64.rpm`, format: 'linux-x64-rpm', bytes: Buffer.from('rpm-bytes') },
   { name: 'EnvHarbor-Community-libvips-8.18.7-source.tar.gz', format: 'source-archive', bytes: Buffer.from('libvips') },
   { name: 'EnvHarbor-Community-native-source-8.18.7.tar.gz', format: 'source-archive', bytes: Buffer.from('native') },
   { name: 'SHA256SUMS.txt', format: 'evidence', bytes: Buffer.from('sums') },
@@ -39,8 +46,7 @@ const baseFiles = (): Array<{ name: string; format: string; bytes: Buffer }> => 
   { name: 'license-inventory.md', format: 'evidence', bytes: Buffer.from('inventory') },
   { name: 'sbom.spdx.json', format: 'evidence', bytes: Buffer.from('{}') },
   { name: 'release-evidence.txt', format: 'evidence', bytes: Buffer.from('evidence') },
-  { name: 'known-issues.md', format: 'evidence', bytes: Buffer.from('issues') },
-  { name: 'RELEASE-NOTES.md', format: 'evidence', bytes: Buffer.from('notes') }
+  { name: 'known-issues.md', format: 'evidence', bytes: Buffer.from('issues') }
 ]
 
 const approval = (extra: Record<string, unknown> = {}) => ({
@@ -63,7 +69,14 @@ const makeManifest = () => {
     assets: files.map((file) => ({ name: file.name, format: file.format, size: file.bytes.length, sha256: sha256(file.bytes) })),
     approvals: {
       formats: {
-        installer: approval(),
+        'win-setup': approval(),
+        'win-portable-zip': approval(),
+        'mac-arm64-dmg': approval(),
+        'mac-arm64-zip': approval(),
+        'mac-x64-dmg': approval(),
+        'mac-x64-zip': approval(),
+        'linux-x64-deb': approval(),
+        'linux-x64-rpm': approval(),
         'source-archive': approval(),
         evidence: approval()
       },
@@ -131,20 +144,32 @@ test('accepts a fully approved candidate and reports the exact bytes to promote'
     assert.equal(plan.candidateManifestSha256, fixture.manifestSha256)
     assert.match(result.planDigest ?? '', /^[0-9a-f]{64}$/)
     assert.deepEqual(plan.held, [])
-    // The extractable ZIP has no release-qualified assembly path, so it is not part of the
-    // approved set and is not required to exist. Only retained, publishable formats travel.
+    // The extractable ZIPs are qualified standalone forms under the current policy, so they
+    // travel with the approved set. The held self-extracting portable never does.
     for (const name of [
       `EnvHarbor-Community-Setup-${VERSION}.exe`,
+      `EnvHarbor-Community-${VERSION}-win64-portable.zip`,
+      `EnvHarbor-Community-${VERSION}-mac-arm64.dmg`,
+      `EnvHarbor-Community-${VERSION}-linux-x64.deb`,
       'EnvHarbor-Community-libvips-8.18.7-source.tar.gz',
       'EnvHarbor-Community-native-source-8.18.7.tar.gz'
     ]) {
       assert.ok(plan.publishable.includes(name), `${name} must be publishable`)
     }
-    assert.equal(plan.publishable.some((name: string) => name.endsWith('.zip')), false)
     assert.equal(plan.publishable.some((name: string) => name.includes('Portable')), false)
+    assert.equal(plan.publishable.some((name: string) => name.endsWith('.AppImage')), false)
+    const evidenceNames = [
+      'SHA256SUMS.txt',
+      'LICENSE',
+      'THIRD_PARTY_NOTICES.md',
+      'license-inventory.md',
+      'sbom.spdx.json',
+      'release-evidence.txt',
+      'known-issues.md'
+    ]
     assert.deepEqual(
       plan.assets.map((asset: any) => asset.name).sort(),
-      [...requiredAssetNames(VERSION)].sort()
+      [...requiredAssetNames(VERSION), ...evidenceNames].sort()
     )
   } finally {
     fixture.cleanup()
@@ -275,7 +300,7 @@ test('refuses a duplicate asset name', () => {
 
 test('refuses an asset name that could escape the artifact directory', () => {
   const fixture = makeFixture((manifest, files) => {
-    manifest.assets = [...manifest.assets, { name: '../escape.exe', format: 'installer', size: 1, sha256: 'a'.repeat(64) }]
+    manifest.assets = [...manifest.assets, { name: '../escape.exe', format: 'win-setup', size: 1, sha256: 'a'.repeat(64) }]
     files.push({ name: 'placeholder', bytes: Buffer.from('x') })
   })
   try {
@@ -302,12 +327,12 @@ test('refuses a distribution format that is not on the allowlist', () => {
 
 test('refuses a format whose approval record is incomplete', () => {
   const fixture = makeFixture((manifest) => {
-    manifest.approvals.formats.installer = { approved: true, by: '', at: 'not-a-date', reference: '' }
+    manifest.approvals.formats['win-setup'] = { approved: true, by: '', at: 'not-a-date', reference: '' }
   })
   try {
     const reasons = verify(fixture).reasons
-    assert.ok(reasons.includes('format_approval_incomplete:installer'))
-    assert.ok(reasons.includes('format_not_approved:installer'))
+    assert.ok(reasons.includes('format_approval_incomplete:win-setup'))
+    assert.ok(reasons.includes('format_not_approved:win-setup'))
   } finally {
     fixture.cleanup()
   }
@@ -316,28 +341,24 @@ test('refuses a format whose approval record is incomplete', () => {
 test('holds the self-extracting portable until its replacement obligation is demonstrated', () => {
   const fixture = makeFixture((manifest, files) => {
     const bytes = Buffer.from('portable')
-    manifest.assets = [...manifest.assets, { name: `EnvHarbor-Community-Portable-${VERSION}.exe`, format: 'portable-exe', size: bytes.length, sha256: sha256(bytes) }]
-    manifest.approvals.formats['portable-exe'] = approval()
+    manifest.assets = [...manifest.assets, { name: `EnvHarbor-Community-Portable-${VERSION}.exe`, format: 'win-portable-exe', size: bytes.length, sha256: sha256(bytes) }]
+    manifest.approvals.formats['win-portable-exe'] = approval()
     files.push({ name: `EnvHarbor-Community-Portable-${VERSION}.exe`, bytes })
   })
   try {
-    assert.ok(verify(fixture).reasons.includes('format_held_pending_obligation:portable-exe'))
+    assert.ok(verify(fixture).reasons.includes('format_held_pending_obligation:win-portable-exe'))
   } finally {
     fixture.cleanup()
   }
 })
 
-test('refuses the canonical extractable ZIP name while its format stays blocked', () => {
-  const fixture = makeFixture((manifest, files) => {
-    const name = `EnvHarbor-Community-${VERSION}-win64-portable.zip`
-    const bytes = Buffer.from('zip-bytes')
-    manifest.assets = [...manifest.assets, { name, format: 'zip', size: bytes.length, sha256: sha256(bytes) }]
-    manifest.approvals.formats.zip = approval()
-    files.push({ name, bytes })
+test('refuses the extractable ZIP while its format approval is missing', () => {
+  const fixture = makeFixture((manifest) => {
+    delete manifest.approvals.formats['win-portable-zip']
   })
   try {
     const result = verify(fixture)
-    assert.ok(result.reasons.includes('format_blocked:zip'))
+    assert.ok(result.reasons.includes('format_not_approved:win-portable-zip'))
     assert.equal(result.plan, null)
   } finally {
     fixture.cleanup()
@@ -350,8 +371,8 @@ test('refuses an approved ZIP under a renamed asset, which is not the same forma
     // asset is not allowlisted and the required required formats still have to be present.
     const name = `EnvHarbor-Community-${VERSION}-win64-extractable.zip`
     const bytes = Buffer.from('renamed-zip')
-    manifest.assets = [...manifest.assets, { name, format: 'zip', size: bytes.length, sha256: sha256(bytes) }]
-    manifest.approvals.formats.zip = approval()
+    manifest.assets = [...manifest.assets, { name, format: 'win-portable-zip', size: bytes.length, sha256: sha256(bytes) }]
+    manifest.approvals.formats['win-portable-zip'] = approval()
     files.push({ name, bytes })
   })
   try {
@@ -429,11 +450,11 @@ test('refuses a candidate without the required corresponding sources', () => {
 
 test('refuses a candidate without the installer', () => {
   const fixture = makeFixture((manifest) => {
-    manifest.assets = manifest.assets.filter((asset: any) => asset.format !== 'installer')
+    manifest.assets = manifest.assets.filter((asset: any) => asset.format !== 'win-setup')
   })
   try {
     const reasons = verify(fixture).reasons
-    assert.ok(reasons.includes('required_format_missing:installer'))
+    assert.ok(reasons.includes('required_format_missing:win-setup'))
     assert.ok(reasons.includes(`required_asset_missing:EnvHarbor-Community-Setup-${VERSION}.exe`))
   } finally {
     fixture.cleanup()
