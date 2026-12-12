@@ -8,6 +8,7 @@
 //   RELEASE_VERSION (fallback: package.json)   SOURCE_COMMIT   TAG (fallback: v<version>)
 //   RELEASE_BODY_OUT (fallback: release-body.md)
 //   RUN_URL, or GITHUB_SERVER_URL + GITHUB_REPOSITORY + GITHUB_RUN_ID
+//   REPLACEMENT_FROM_COMMIT  (replace mode only: the replaced publication's commit)
 import { writeFileSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 
@@ -24,6 +25,7 @@ const runUrl =
     ? `${process.env.GITHUB_SERVER_URL}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`
     : '')
 const out = process.env.RELEASE_BODY_OUT || 'release-body.md'
+const replacementFrom = process.env.REPLACEMENT_FROM_COMMIT || ''
 const blob = (path) => `https://github.com/${repo}/blob/${tag}/${path}`
 
 const downloads = []
@@ -95,6 +97,17 @@ const lines = [
   `- [SBOM (SPDX JSON)](${blob('docs/release/sbom.spdx.json')})`,
   `- [Known issues](${blob('docs/release/known-issues.md')})`,
   '',
+  ...(replacementFrom && replacementFrom !== commit
+    ? [
+        '## Replacement notice',
+        '',
+        `This release replaces an earlier publication of v${version} built from [${replacementFrom}](https://github.com/${repo}/commit/${replacementFrom}).`,
+        'Downloads obtained before the replacement have different hashes. Verify every file',
+        'against the attached `SHA256SUMS.txt`. The tag now resolves to the Source commit',
+        'listed under Notes; it does not claim byte identity with the replaced downloads.',
+        ''
+      ]
+    : []),
   '## Notes',
   '',
   `- Source commit: ${commit === 'unknown' ? commit : `[${commit}](https://github.com/${repo}/commit/${commit})`}`,

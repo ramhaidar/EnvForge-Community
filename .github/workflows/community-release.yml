@@ -4,6 +4,11 @@
 # Modes:
 #   validate  builds every platform, runs the tests and the per-platform asset checks, and
 #             stops. It never uploads an artifact, creates a tag, or touches a release.
+#   replace   one-time, narrowly scoped same-tag replacement of the published v4.21.2 release
+#             only (see the replace_* inputs). Like publish it requires legal_clearance and the
+#             protected approval, plus exact expected release id, old tag object/commit and old
+#             SHA256SUMS.txt digest; guard and writer re-verify the live release before any
+#             mutation. Not a general overwrite: normal publish still refuses an existing release.
 #   publish   requires legal_clearance=true (default false, per-run). The protected `release`
 #             environment approval (job `approve`) gates the builds; each platform job uploads
 #             one short-lived (1 day), uniquely named run artifact; the single writer job
@@ -33,12 +38,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'validate builds and stops; publish releases after protected approval'
+        description: 'validate builds and stops; publish releases after protected approval; replace is the one-time v4.21.2 same-tag replacement'
         required: true
         type: choice
         options:
           - validate
           - publish
+          - replace
         default: validate
       legal_clearance:
         description: 'publish only: the owner confirms rights/storage clearance for this dispatch (never defaulted on)'
@@ -50,6 +56,31 @@ on:
         required: true
         type: boolean
         default: true
+      replace_release_id:
+        description: 'replace only: exact numeric ID of the published v4.21.2 release to retire'
+        required: true
+        type: string
+        default: ''
+      replace_expected_tag_sha:
+        description: 'replace only: full 40-hex object SHA the v4.21.2 tag must currently point at'
+        required: true
+        type: string
+        default: ''
+      replace_expected_tag_commit:
+        description: 'replace only: full 40-hex commit the v4.21.2 tag must currently resolve to'
+        required: true
+        type: string
+        default: ''
+      replace_expected_sums_sha256:
+        description: 'replace only: sha256 digest of the currently published SHA256SUMS.txt asset'
+        required: true
+        type: string
+        default: ''
+      replace_approval:
+        description: 'replace only: explicit one-time same-tag replacement approval for v4.21.2'
+        required: true
+        type: boolean
+        default: false
 
 env:
   EXPECTED_ELECTRON: '45.7.0'
@@ -90,6 +121,7 @@ jobs:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_LEGAL: ${{ inputs.legal_clearance }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_REPLACE_APPROVAL: ${{ inputs.replace_approval }}
           EXPECTED_SHA: ${{ github.sha }}
           EXPECTED_REF: ${{ github.ref }}
         run: |
@@ -100,7 +132,7 @@ jobs:
                 exit 1
               fi
               ;;
-            publish)
+            publish|replace)
               if [ "${INPUT_LEGAL}" != "true" ]; then
                 echo "::error::legal_clearance must be true before a public release"
                 exit 1
@@ -111,7 +143,7 @@ jobs:
               exit 1
               ;;
           esac
-          if [ "${INPUT_MODE}" = "publish" ] && [ "${EXPECTED_REF}" != "refs/heads/master" ]; then
+          if [ "${INPUT_MODE}" != "validate" ] && [ "${EXPECTED_REF}" != "refs/heads/master" ]; then
             echo "::error::a release is published from master only"
             exit 1
           fi
@@ -148,10 +180,97 @@ jobs:
             echo "tag ${RELEASE_TAG} already points at the dispatched commit; publication may resume, but this pipeline never moves or reuses a release tag for different bytes"
           fi
 
+      - name: Verify the v4.21.2 replacement preconditions
+        if: ${{ steps.validate.outputs.mode == 'replace' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          EXPECTED_SHA: ${{ github.sha }}
+          INPUT_REPLACE_APPROVAL: ${{ inputs.replace_approval }}
+          INPUT_REPLACE_ID: ${{ inputs.replace_release_id }}
+          INPUT_EXPECTED_TAG_SHA: ${{ inputs.replace_expected_tag_sha }}
+          INPUT_EXPECTED_TAG_COMMIT: ${{ inputs.replace_expected_tag_commit }}
+          INPUT_EXPECTED_SUMS: ${{ inputs.replace_expected_sums_sha256 }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          if [ "${RELEASE_TAG}" != "v4.21.2" ]; then
+            echo "::error::replace mode is scoped to tag v4.21.2 only; refusing ${RELEASE_TAG}"
+            exit 1
+          fi
+          repo_id="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.id')"
+          if [ "${repo_id}" != "1485756000" ]; then
+            echo "::error::replace mode is scoped to repository 1485756000; refusing ${repo_id}"
+            exit 1
+          fi
+          if [ "${INPUT_REPLACE_APPROVAL}" != "true" ]; then
+            echo "::error::replace requires replace_approval=true"
+            exit 1
+          fi
+          case "${INPUT_REPLACE_ID}" in
+            ''|*[!0-9]*) echo "::error::replace_release_id must be the exact numeric release id"; exit 1 ;;
+          esac
+          for value in "${INPUT_EXPECTED_TAG_SHA}" "${INPUT_EXPECTED_TAG_COMMIT}"; do
+            case "${value}" in
+              ''|*[!0-9a-f]*) echo "::error::expected tag values must be full 40-hex SHAs"; exit 1 ;;
+            esac
+            if [ "${#value}" != "40" ]; then
+              echo "::error::expected tag values must be full 40-hex SHAs"
+              exit 1
+            fi
+          done
+          case "${INPUT_EXPECTED_SUMS}" in
+            ''|*[!0-9a-f]*) echo "::error::replace_expected_sums_sha256 must be a 64-hex sha256"; exit 1 ;;
+          esac
+          if [ "${#INPUT_EXPECTED_SUMS}" != "64" ]; then
+            echo "::error::replace_expected_sums_sha256 must be a 64-hex sha256"
+            exit 1
+          fi
+          if [ "${EXPECTED_SHA}" = "${INPUT_EXPECTED_TAG_COMMIT}" ]; then
+            echo "::error::the replacement commit must differ from the published commit"
+            exit 1
+          fi
+          release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}")"
+          if [ "$(printf '%s' "${release_json}" | jq -r '.tag_name')" != "${RELEASE_TAG}" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} is not the ${RELEASE_TAG} release"
+            exit 1
+          fi
+          if [ "$(printf '%s' "${release_json}" | jq -r '.immutable')" = "true" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} is immutable; same-tag replacement is refused"
+            exit 1
+          fi
+          if [ "$(printf '%s' "${release_json}" | jq -r '.draft')" != "false" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} is not currently published; refusing to replace a draft"
+            exit 1
+          fi
+          sums_digest="$(printf '%s' "${release_json}" | jq -r '.assets[] | select(.name == "SHA256SUMS.txt") | .digest')"
+          if [ "${sums_digest}" != "sha256:${INPUT_EXPECTED_SUMS}" ]; then
+            echo "::error::published SHA256SUMS.txt digest ${sums_digest} does not match the expected digest; refusing"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          ref_object="$(printf '%s' "${ref_json}" | jq -r '.object.sha')"
+          peeled_sha="${ref_object}"
+          next_type="$(printf '%s' "${ref_json}" | jq -r '.object.type')"
+          while [ "${next_type}" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${peeled_sha}")"
+            peeled_sha="$(printf '%s' "${tag_json}" | jq -r '.object.sha')"
+            next_type="$(printf '%s' "${tag_json}" | jq -r '.object.type')"
+          done
+          if [ "${ref_object}" != "${INPUT_EXPECTED_TAG_SHA}" ]; then
+            echo "::error::tag ${RELEASE_TAG} object ${ref_object} does not match expected ${INPUT_EXPECTED_TAG_SHA}; refusing"
+            exit 1
+          fi
+          if [ "${peeled_sha}" != "${INPUT_EXPECTED_TAG_COMMIT}" ]; then
+            echo "::error::tag ${RELEASE_TAG} resolves to ${peeled_sha}, not expected ${INPUT_EXPECTED_TAG_COMMIT}; refusing"
+            exit 1
+          fi
+          echo "replacement preconditions verified for release ${INPUT_REPLACE_ID}"
+
   approve:
     name: Protected release approval
     needs: guard
-    if: ${{ needs.guard.result == 'success' && needs.guard.outputs.mode == 'publish' }}
+    if: ${{ needs.guard.result == 'success' && (needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -329,7 +448,7 @@ jobs:
           cat artifact-windows/windows-assets.sha256
 
       - name: Upload the Windows run artifact
-        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        if: ${{ needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace' }}
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: envharbor-${{ env.RELEASE_VERSION }}-windows
@@ -472,7 +591,7 @@ jobs:
           cat artifact-macos-arm64/macos-arm64-assets.sha256
 
       - name: Upload the macOS arm64 run artifact
-        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        if: ${{ needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace' }}
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: envharbor-${{ env.RELEASE_VERSION }}-macos-arm64
@@ -615,7 +734,7 @@ jobs:
           cat artifact-macos-x64/macos-x64-assets.sha256
 
       - name: Upload the macOS x64 run artifact
-        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        if: ${{ needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace' }}
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: envharbor-${{ env.RELEASE_VERSION }}-macos-x64
@@ -767,7 +886,7 @@ jobs:
           cat artifact-linux/linux-assets.sha256
 
       - name: Upload the Linux run artifact
-        if: ${{ needs.guard.outputs.mode == 'publish' }}
+        if: ${{ needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace' }}
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: envharbor-${{ env.RELEASE_VERSION }}-linux
@@ -778,7 +897,7 @@ jobs:
   publish:
     name: Publish the verified stage
     needs: [guard, approve, build-windows, build-macos-arm64, build-macos-x64, build-linux-x64]
-    if: ${{ !cancelled() && needs.guard.outputs.mode == 'publish' && needs.build-windows.result == 'success' && needs.build-macos-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-linux-x64.result == 'success' }}
+    if: ${{ !cancelled() && (needs.guard.outputs.mode == 'publish' || needs.guard.outputs.mode == 'replace') && needs.build-windows.result == 'success' && needs.build-macos-arm64.result == 'success' && needs.build-macos-x64.result == 'success' && needs.build-linux-x64.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -858,9 +977,11 @@ jobs:
           SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
           TAG: ${{ needs.guard.outputs.tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPLACEMENT_FROM_COMMIT: ${{ inputs.mode == 'replace' && inputs.replace_expected_tag_commit || '' }}
         run: node scripts/render-release-notes.mjs
 
       - name: Refuse an existing release
+        if: ${{ inputs.mode == 'publish' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -871,7 +992,90 @@ jobs:
             exit 1
           fi
 
+      - name: Recheck the live release immediately before cutover
+        if: ${{ inputs.mode == 'replace' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REPLACE_ID: ${{ inputs.replace_release_id }}
+          INPUT_EXPECTED_TAG_SHA: ${{ inputs.replace_expected_tag_sha }}
+          INPUT_EXPECTED_TAG_COMMIT: ${{ inputs.replace_expected_tag_commit }}
+          INPUT_EXPECTED_SUMS: ${{ inputs.replace_expected_sums_sha256 }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}")"
+          if [ "$(printf '%s' "${release_json}" | jq -r '.tag_name')" != "${RELEASE_TAG}" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} is no longer the ${RELEASE_TAG} release; refusing cutover"
+            exit 1
+          fi
+          if [ "$(printf '%s' "${release_json}" | jq -r '.immutable')" = "true" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} became immutable; refusing cutover"
+            exit 1
+          fi
+          if [ "$(printf '%s' "${release_json}" | jq -r '.draft')" != "false" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} is no longer published; refusing cutover"
+            exit 1
+          fi
+          sums_digest="$(printf '%s' "${release_json}" | jq -r '.assets[] | select(.name == "SHA256SUMS.txt") | .digest')"
+          if [ "${sums_digest}" != "sha256:${INPUT_EXPECTED_SUMS}" ]; then
+            echo "::error::published SHA256SUMS.txt changed since the guard verified it; refusing cutover"
+            exit 1
+          fi
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}")"
+          ref_object="$(printf '%s' "${ref_json}" | jq -r '.object.sha')"
+          peeled_sha="${ref_object}"
+          next_type="$(printf '%s' "${ref_json}" | jq -r '.object.type')"
+          while [ "${next_type}" = "tag" ]; do
+            tag_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${peeled_sha}")"
+            peeled_sha="$(printf '%s' "${tag_json}" | jq -r '.object.sha')"
+            next_type="$(printf '%s' "${tag_json}" | jq -r '.object.type')"
+          done
+          if [ "${ref_object}" != "${INPUT_EXPECTED_TAG_SHA}" ] || [ "${peeled_sha}" != "${INPUT_EXPECTED_TAG_COMMIT}" ]; then
+            echo "::error::tag ${RELEASE_TAG} changed since the guard verified it (object ${ref_object}, commit ${peeled_sha}); refusing cutover"
+            exit 1
+          fi
+          echo "live release ${INPUT_REPLACE_ID} and tag ${RELEASE_TAG} still match the approved state"
+
+      - name: Retire the published release to a draft
+        if: ${{ inputs.mode == 'replace' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REPLACE_ID: ${{ inputs.replace_release_id }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}" -F draft=true
+          is_draft="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}" --jq '.draft')"
+          if [ "${is_draft}" != "true" ]; then
+            echo "::error::release ${INPUT_REPLACE_ID} did not convert to draft; refusing to continue with the tag or assets untouched"
+            exit 1
+          fi
+          echo "release ${INPUT_REPLACE_ID} retired to draft; assets untouched so far"
+
+      - name: Move the exact tag to the built commit
+        if: ${{ inputs.mode == 'replace' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ steps.identity.outputs.source_commit }}
+          INPUT_EXPECTED_TAG_COMMIT: ${{ inputs.replace_expected_tag_commit }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          current="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
+          if [ "${current}" != "${INPUT_EXPECTED_TAG_COMMIT}" ]; then
+            echo "::error::tag ${RELEASE_TAG} now points at ${current}, not the approved ${INPUT_EXPECTED_TAG_COMMIT}; refusing to move it"
+            exit 1
+          fi
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" -f sha="${SOURCE_COMMIT}" -F force=true
+          moved="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
+          if [ "${moved}" != "${SOURCE_COMMIT}" ]; then
+            echo "::error::tag ${RELEASE_TAG} resolves to ${moved} after the move, expected ${SOURCE_COMMIT}; the retired draft must be recovered per the rollback plan"
+            exit 1
+          fi
+          echo "tag ${RELEASE_TAG} moved to the built commit ${SOURCE_COMMIT}"
+
       - name: Create the tag at the built commit
+        if: ${{ inputs.mode == 'publish' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -908,6 +1112,8 @@ jobs:
           done < upload-list.txt
 
       - name: Publish the built bytes as a draft
+        id: create-draft
+        if: ${{ inputs.mode == 'publish' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -923,27 +1129,37 @@ jobs:
             args+=("release-stage/${name}")
           done < upload-list.txt
           gh release create "${RELEASE_TAG}" "${args[@]}"
+          echo "release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq '.id')" >> "${GITHUB_OUTPUT}"
+
+      - name: Stage the replacement assets in the retired draft
+        if: ${{ inputs.mode == 'replace' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REPLACE_ID: ${{ inputs.replace_release_id }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          export GH_REPO="${GITHUB_REPOSITORY}"
+          for asset_id in $(gh api "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}/assets" --paginate --jq '.[].id'); do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}/assets/${asset_id}"
+            echo "removed old asset ${asset_id} from the retired draft"
+          done
+          while IFS= read -r name; do
+            gh release upload "${RELEASE_TAG}" "release-stage/${name}"
+          done < upload-list.txt
+          gh release edit "${RELEASE_TAG}" --title "EnvHarbor Community ${RELEASE_VERSION}" --notes-file release-body.md
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${INPUT_REPLACE_ID}" -F prerelease="${PRERELEASE}"
+          echo "replacement assets staged in the retired draft"
 
       - name: Verify the remote asset set and digests
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.mode == 'replace' && inputs.replace_release_id || steps.create-draft.outputs.release_id }}
         run: |
           export GH_REPO="${GITHUB_REPOSITORY}"
-          gh release view "${RELEASE_TAG}" --json assets --jq '.assets[] | "\(.name) \(.digest)"' | sort > remote-assets.txt
-          cut -d' ' -f1 remote-assets.txt > remote-names.txt
-          sort upload-list.txt > expected-assets.txt
-          diff expected-assets.txt remote-names.txt || { echo "::error::the draft's asset set differs from the verified stage"; exit 1; }
-          while IFS= read -r line; do
-            name="${line%% *}"
-            remote_digest="${line#* }"
-            expected_digest="$(awk -v n="${name}" '{sum=$2; sub(/^\*/, "", sum); if (sum == n) print $1}' release-stage/SHA256SUMS.txt)"
-            if [ -z "${expected_digest}" ] || [ "sha256:${expected_digest}" != "${remote_digest}" ]; then
-              echo "::error::remote digest for ${name} does not match SHA256SUMS.txt"
-              exit 1
-            fi
-          done < remote-assets.txt
-          echo "remote asset set and digests match the verified stage"
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" --jq '[.assets[] | {name, size, digest}]' > remote-assets.json
+          node scripts/release-remote-verify.mjs --stage release-stage --version "${RELEASE_VERSION}" --remote-assets remote-assets.json
 
       - name: Publish the verified draft
         shell: bash

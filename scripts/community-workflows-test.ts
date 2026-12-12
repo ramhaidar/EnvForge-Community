@@ -250,7 +250,7 @@ test('release workflow is manual-only with a protected environment gate before a
 test('validate mode exists and cannot tag or publish', () => {
   const { doc } = load('community-release.yml')
   const modes = triggers(doc).workflow_dispatch.inputs.mode.options
-  assert.deepEqual(modes, ['validate', 'publish'])
+  assert.deepEqual(modes, ['validate', 'publish', 'replace'])
   // Every remote-writing step lives in the publish job, whose job-level if is publish-only;
   // validate still builds on every platform and uploads nothing.
   assert.match(String(doc.jobs.publish.if), /needs\.guard\.outputs\.mode == 'publish'/)
