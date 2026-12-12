@@ -216,3 +216,14 @@ Recovery, in this order and each step owner-authorized: the orphan tag was delet
 | Linux x64 | build step reached electron-builder, constructed FPM targets, then the held AppImage target started (`building target=AppImage ... file=release-community/EnvHarbor-Community-4.21.2-linux-x64.AppImage`) and threw `Error: Please specify executable name as linux.executableName instead of linux.desktop.Exec`; the builder aborted before any FPM target ran, so the first downstream symptom was `missing release-community/EnvHarbor-Community-4.21.2-linux-x64.deb` in `Verify the package architectures` |
 
 State after the run: validate mode created nothing — no tag, no release, no artifact upload. Read-only recheck confirmed the published v4.21.2 release unchanged (id 478483766, 11 assets, tag at `1ac542c2dca9366badcf6eeaee1f95f0cba1815e`). No automatic re-dispatch was made; the fixes are diagnosed in the 2026-12-12 four-job remediation pass.
+
+## Run 48977925689 (validate after the four-job remediation) — macOS green, Windows/Linux new first errors
+
+| Fact | Value |
+|---|---|
+| Run | 48977925689, `master` at `e2f3e36f84a91c30c2d6265b7cc92f4478059848`, `mode=validate`, `legal_clearance=false`; approve/publish skipped |
+| macOS arm64 / x64 | both **success** — heap-sized child + sequenced phases fixed the Vite OOM; bundle verify (captured ZIP listing), staging all pass |
+| Windows x64 | build/tests pass; `Assemble the extractable portable ZIP` fails at payload identity: the captured manifest came from 7-Zip extraction of the Portable EXE, whose NSIS outer archive does not expose the inner packed payload to 7-Zip, so win-unpacked files (resources.pak, snapshot blobs, notices) are unlisted. Established qualification (acceptance matrix 4.14) extracts the **Setup** EXE instead; capture source must switch to Setup |
+| Linux x64 | identical throw persists: `Please specify executable name as linux.executableName instead of linux.desktop.Exec` at LinuxTargetHelper — in electron-builder 26 the mere presence of `desktop.entry.Exec` triggers it (verified in app-builder-lib source); adding `linux.executableName` is insufficient, the `Exec` entry must be removed so it is derived. Builder still aborts before deb/rpm |
+
+State after the run: validate mode mutated nothing. Read-only recheck: release 478483766 unchanged (11 assets, sums digest `56f42565…`), backup at `E:\EnvHarbor-builds\published-v4.21.2-original-1ac542c2dca9\` re-verified OK. No re-dispatch was made; the two fixes above need a separately authorized validate pass.
