@@ -72,7 +72,18 @@ test('community Linux build config uses an EnvHarbor identity and names packages
   assert.equal(communityConfig.executableName, 'EnvHarbor')
   assert.equal(communityConfig.appId, 'org.envharbor.community')
   assert.equal(communityConfig.directories?.output, 'release-community')
-  assert.deepEqual(communityConfig.publish, [])
+  // In the installed builder, absent publish and [] both fall through to GitHub
+  // inference and write app-update.yml into the packages; only explicit null
+  // opts out (PublishManager.getPublishConfigs). The linux-level key must also
+  // stay unset so resolution reaches the top-level null.
+  assert.equal(communityConfig.publish, null)
+  assert.equal(communityConfig.linux?.publish ?? null, null)
+  const { excludePublish } = await import('../configs/electron-builder.linux.community')
+  assert.deepEqual(
+    excludePublish({ publish: { provider: 'github' }, name: 'fixture' }),
+    { name: 'fixture' },
+    'an inherited publish setting is excluded, never carried into the community config'
+  )
   const expectedArch = process.arch === 'arm64' ? 'arm64' : 'x64'
   assert.equal(communityConfig.artifactName, `EnvHarbor-Community-\${version}-linux-${expectedArch}.\${ext}`)
   assert.equal(communityConfig.deb?.packageName, 'envharbor-community')

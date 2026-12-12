@@ -6,8 +6,17 @@ import productionConfig from './electron-builder.linux'
 // extension names its artifacts correctly instead of silently claiming x64.
 const archName = process.arch === 'arm64' ? 'arm64' : 'x64'
 
+/** Drop any inherited publish setting so a future upstream change cannot restore one. */
+export const excludePublish = <T extends object>(value: T): Omit<T, 'publish'> => {
+  const { publish: _excludedPublish, ...rest } = value as T & { publish?: unknown }
+  return rest as Omit<T, 'publish'>
+}
+
+const productionWithoutPublish = excludePublish(productionConfig)
+const productionLinuxWithoutPublish = excludePublish(productionConfig.linux ?? {})
+
 const config: Configuration = {
-  ...productionConfig,
+  ...productionWithoutPublish,
   productName: 'EnvHarbor Community',
   executableName: 'EnvHarbor',
   appId: 'org.envharbor.community',
@@ -27,7 +36,7 @@ const config: Configuration = {
     packageName: 'envharbor-community'
   },
   linux: {
-    ...productionConfig.linux,
+    ...productionLinuxWithoutPublish,
     // electron-builder's AppImage target requires linux.executableName (the top-level
     // field does not satisfy it); without it the build aborts before the FPM targets run.
     executableName: 'EnvHarbor',
@@ -57,8 +66,12 @@ const config: Configuration = {
     { from: 'docs/release/license-inventory.md', to: 'legal/license-inventory.md' },
     { from: 'build/legal', to: 'legal/licenses' }
   ],
-  // Community builds never poll the official FlyEnv update feed.
-  publish: []
+  // No updater descriptor in community packages. In the installed builder
+  // (PublishManager.getPublishConfigs), an absent publish or an empty array
+  // falls through to GitHub inference from the repository and writes
+  // app-update.yml into the packaged resources; only an explicit null
+  // returns null before inference. The entrypoint also passes publish:'never'.
+  publish: null
   // afterPack is inherited from the official Linux config: it copies the Go helper and the
   // launcher scripts into resources/helper/. The helper keeps its internal binary name
   // (flyenv-helper); it is an internal identifier, not the product identity.
