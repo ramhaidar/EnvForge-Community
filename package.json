@@ -97,7 +97,7 @@
     "test:community-host-store": "tsx --test scripts/community-host-store-test.ts",
     "test:archive-tool": "tsx --test scripts/archive-tool-test.ts",
     "test:native-compliance": "tsx --test scripts/native-compliance-test.ts scripts/native-source-bundle-test.ts scripts/native-source-validation-test.ts scripts/native-source-provision-test.ts scripts/rust-vendor-test.ts",
-    "test:community-zip": "tsx --test scripts/community-zip-distribution-test.ts scripts/community-zip-cli-test.ts",
+    "test:community-zip": "tsx --test scripts/community-zip-distribution-test.ts scripts/community-zip-cli-test.ts scripts/capture-payload-manifest-test.ts",
     "test:native-source-bundle": "tsx --test scripts/native-source-bundle-test.ts",
     "validate:native-compliance": "tsx scripts/native-compliance.ts check",
     "assemble:native-compliance": "tsx scripts/native-compliance.ts assemble",

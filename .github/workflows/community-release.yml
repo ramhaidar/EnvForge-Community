@@ -415,21 +415,32 @@ jobs:
       - name: Assemble the extractable portable ZIP
         shell: bash
         run: |
-          cat > tmp-make-payload-manifest.ts <<'TS'
-          import { writeFileSync } from 'node:fs'
-          import { renderTreeManifest } from './scripts/lib/payload-identity'
-          writeFileSync('payload-manifest.txt', renderTreeManifest('release-community/win-unpacked'))
-          TS
-          yarn tsx tmp-make-payload-manifest.ts
-          rm -f tmp-make-payload-manifest.ts
-          mkdir -p zip-assemble
+          rm -rf zip-assemble zip-out
+          mkdir -p zip-out
+          sevenzip=""
+          if command -v 7z >/dev/null 2>&1; then
+            sevenzip="$(command -v 7z)"
+          fi
+          if [ -z "${sevenzip}" ] && [ -f "/c/Program Files/7-Zip/7z.exe" ]; then
+            sevenzip="/c/Program Files/7-Zip/7z.exe"
+          fi
+          if [ -z "${sevenzip}" ]; then
+            echo "::error::7-Zip is required to capture independent payload identity"
+            exit 1
+          fi
+          yarn tsx scripts/capture-payload-manifest.ts \
+            --installer "release-community/EnvHarbor-Community-Portable-${RELEASE_VERSION}.exe" \
+            --out-dir zip-assemble/installer-payload \
+            --manifest zip-assemble/payload-manifest.txt \
+            --build-manifest release-community/SHA256SUMS.txt \
+            --sevenzip "${sevenzip}"
           yarn tsx scripts/assemble-community-zip.ts \
             --from release-community/win-unpacked \
-            --out release-community \
+            --out zip-out \
             --version "${RELEASE_VERSION}" \
             --stage zip-assemble/stage \
             --extract zip-assemble/extract \
-            --payload-manifest payload-manifest.txt
+            --payload-manifest zip-assemble/payload-manifest.txt
 
       - name: Stage the Windows artifact and manifest its digests
         shell: bash
@@ -438,10 +449,16 @@ jobs:
           node scripts/release-format-policy.mjs --platform-assets windows --version "${RELEASE_VERSION}" > platform-assets.txt
           : > artifact-windows/windows-assets.sha256
           while IFS= read -r name; do
-            test -s "release-community/${name}" || { echo "::error::missing Windows asset ${name}"; exit 1; }
-            (cd release-community && sha256sum "${name}") >> artifact-windows/windows-assets.sha256
-            cp "release-community/${name}" artifact-windows/
+            case "${name}" in
+              *-win64-portable.zip) srcdir="zip-out" ;;
+              *) srcdir="release-community" ;;
+            esac
+            test -s "${srcdir}/${name}" || { echo "::error::missing Windows asset ${name} in ${srcdir}"; exit 1; }
+            test ! -e "artifact-windows/${name}" || { echo "::error::refusing to overwrite staged asset ${name}"; exit 1; }
+            (cd "${srcdir}" && sha256sum "${name}") >> artifact-windows/windows-assets.sha256
+            cp "${srcdir}/${name}" "artifact-windows/${name}"
           done < platform-assets.txt
+          (cd artifact-windows && sha256sum -c windows-assets.sha256 --quiet) || { echo "::error::staged Windows bytes differ from their sources"; exit 1; }
           for text in LICENSE THIRD_PARTY_NOTICES.md license-inventory.md sbom.spdx.json known-issues.md release-evidence.txt; do
             cp "release-community/${text}" artifact-windows/
           done
@@ -564,11 +581,17 @@ jobs:
         run: |
           zip="release-community/EnvHarbor-Community-${RELEASE_VERSION}-mac-arm64.zip"
           test -s "${zip}" || { echo "::error::missing ${zip}"; exit 1; }
-          unzip -l "${zip}" | grep -q '\.app/Contents/Resources/helper/flyenv-helper' || { echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1; }
-          if unzip -l "${zip}" | grep -q 'app-update\.yml'; then
-            echo "::error::the bundle carries a foreign app-update.yml"
-            exit 1
-          fi
+          listing="$(unzip -l "${zip}")"
+          case "${listing}" in
+            *".app/Contents/Resources/helper/flyenv-helper"*) ;;
+            *) echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1 ;;
+          esac
+          case "${listing}" in
+            *"app-update.yml"*)
+              echo "::error::the bundle carries a foreign app-update.yml"
+              exit 1
+              ;;
+          esac
 
       - name: Stage the macOS arm64 artifact and manifest its digests
         shell: bash
@@ -707,11 +730,17 @@ jobs:
         run: |
           zip="release-community/EnvHarbor-Community-${RELEASE_VERSION}-mac-x64.zip"
           test -s "${zip}" || { echo "::error::missing ${zip}"; exit 1; }
-          unzip -l "${zip}" | grep -q '\.app/Contents/Resources/helper/flyenv-helper' || { echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1; }
-          if unzip -l "${zip}" | grep -q 'app-update\.yml'; then
-            echo "::error::the bundle carries a foreign app-update.yml"
-            exit 1
-          fi
+          listing="$(unzip -l "${zip}")"
+          case "${listing}" in
+            *".app/Contents/Resources/helper/flyenv-helper"*) ;;
+            *) echo "::error::the .app in the ZIP does not carry the Go helper"; exit 1 ;;
+          esac
+          case "${listing}" in
+            *"app-update.yml"*)
+              echo "::error::the bundle carries a foreign app-update.yml"
+              exit 1
+              ;;
+          esac
 
       - name: Stage the macOS x64 artifact and manifest its digests
         shell: bash
@@ -853,16 +882,45 @@ jobs:
       - name: Verify the package architectures
         shell: bash
         run: |
+          if [ -d release-community ]; then
+            ls -la release-community
+          else
+            echo "::error::release-community directory is missing"
+            exit 1
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq rpm
           deb="release-community/EnvHarbor-Community-${RELEASE_VERSION}-linux-x64.deb"
           rpm="release-community/EnvHarbor-Community-${RELEASE_VERSION}-linux-x64.rpm"
           test -s "${deb}" || { echo "::error::missing ${deb}"; exit 1; }
           test -s "${rpm}" || { echo "::error::missing ${rpm}"; exit 1; }
+          deb_package="$(dpkg-deb -f "${deb}" Package)"
+          deb_version="$(dpkg-deb -f "${deb}" Version)"
           deb_arch="$(dpkg-deb -f "${deb}" Architecture)"
-          if [ "${deb_arch}" != "amd64" ]; then
-            echo "::error::the .deb declares Architecture=${deb_arch}, expected amd64"
+          if [ "${deb_package}" != "envharbor-community" ] || [ "${deb_version}" != "${RELEASE_VERSION}" ] || [ "${deb_arch}" != "amd64" ]; then
+            echo "::error::the .deb declares ${deb_package} ${deb_version} ${deb_arch}, expected envharbor-community ${RELEASE_VERSION} amd64"
             exit 1
           fi
-          rpm -qip "${rpm}" >/dev/null || { echo "::error::the .rpm is not a readable RPM package"; exit 1; }
+          rpm_info="$(rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}' "${rpm}")"
+          if [ "${rpm_info}" != "envharbor-community ${RELEASE_VERSION} x86_64" ]; then
+            echo "::error::the .rpm declares ${rpm_info}, expected envharbor-community ${RELEASE_VERSION} x86_64"
+            exit 1
+          fi
+          deb_contents="$(dpkg-deb -c "${deb}")"
+          case "${deb_contents}" in
+            *"legal/LICENSE"*) ;;
+            *) echo "::error::the .deb does not carry the licence notices"; exit 1 ;;
+          esac
+          case "${deb_contents}" in
+            *"app-update.yml"*) echo "::error::the .deb carries a foreign app-update.yml"; exit 1 ;;
+          esac
+          rpm_contents="$(rpm -qlp "${rpm}")"
+          case "${rpm_contents}" in
+            *"legal/LICENSE"*) ;;
+            *) echo "::error::the .rpm does not carry the licence notices"; exit 1 ;;
+          esac
+          case "${rpm_contents}" in
+            *"app-update.yml"*) echo "::error::the .rpm carries a foreign app-update.yml"; exit 1 ;;
+          esac
 
       - name: Stage the Linux artifact and manifest its digests
         shell: bash
@@ -872,9 +930,11 @@ jobs:
           : > artifact-linux/linux-assets.sha256
           while IFS= read -r name; do
             test -s "release-community/${name}" || { echo "::error::missing Linux asset ${name}"; exit 1; }
+            test ! -e "artifact-linux/${name}" || { echo "::error::refusing to overwrite staged asset ${name}"; exit 1; }
             (cd release-community && sha256sum "${name}") >> artifact-linux/linux-assets.sha256
             cp "release-community/${name}" artifact-linux/
           done < platform-assets.txt
+          (cd artifact-linux && sha256sum -c linux-assets.sha256 --quiet) || { echo "::error::staged Linux bytes differ from their sources"; exit 1; }
           cp docs/release/sbom.spdx.json artifact-linux/sbom-linux-x64.spdx.json
           {
             echo "EnvHarbor Community ${RELEASE_VERSION} (Linux x64)"

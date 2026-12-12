@@ -203,3 +203,16 @@ Correction in `3357985ea`: the parser accepts a valueless flag, so both document
 State after the failure: a tag existed for a release that did not. No release, asset or repository setting was changed, and the tag was not moved or force-pushed.
 
 Recovery, in this order and each step owner-authorized: the orphan tag was deleted at 2026-12-11T16:02Z (it carried no release and no assets, so nothing published was destroyed), and publication was re-dispatched as run 48820757666 from `1ac542c2d`, the commit that carries the fix, with `mode=publish`, `legal_clearance=true`, `prerelease=true`. That run's guard job passed and its build job waited on the `release` environment approval; its outcome is appended here when it completes. The rebuilt tag will be created by that run at the commit it builds, which is why the tag was recreated rather than moved.
+
+## Run 48974907801 (validate, four-platform workflow) — all four build jobs failed
+
+| Fact | Value |
+|---|---|
+| Run | 48974907801, `community-release.yml`, `master` at `71a230732ff9b9960c3234fb2e29d96077895589` (rebuilt by a later session as `2e382aafd`, identical tree), `workflow_dispatch` |
+| Inputs | `mode=validate`, `legal_clearance=false`, `prerelease=true`, replacement inputs empty; guard job success in 18s; approve/publish skipped by design |
+| Windows x64 | build, tests and SBOM passed; first failure `Assemble the extractable portable ZIP`: `FAIL refusing to use archive destination: output path ...\release-community overlaps a frozen candidate ...\release-community\win-unpacked` — the caller passed `--out release-community` over the frozen build tree; the assemble guard is correct, the caller is not. The payload-manifest step also fed `renderTreeManifest('release-community/win-unpacked')` as its own evidence (provenance defect; the manifest must come from an independent extraction of the produced installer) |
+| macOS arm64 | first failure `Build the macOS arm64 community release` during `vite v6.4.6 building for production`: `Mark-Compact ... 2035.4 (2068.9) MB ... allocation failure` then `FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory` in `electron/app-builder-mac-community.mjs` — the default ~2 GB V8 heap; `scripts/run-community-build-mac.mjs` sets no `NODE_OPTIONS` (legacy `build:mac` uses `--max-old-space-size=8192`) |
+| macOS x64 | identical heap exhaustion in the same Vite phase |
+| Linux x64 | build step reached electron-builder, constructed FPM targets, then the held AppImage target started (`building target=AppImage ... file=release-community/EnvHarbor-Community-4.21.2-linux-x64.AppImage`) and threw `Error: Please specify executable name as linux.executableName instead of linux.desktop.Exec`; the builder aborted before any FPM target ran, so the first downstream symptom was `missing release-community/EnvHarbor-Community-4.21.2-linux-x64.deb` in `Verify the package architectures` |
+
+State after the run: validate mode created nothing — no tag, no release, no artifact upload. Read-only recheck confirmed the published v4.21.2 release unchanged (id 478483766, 11 assets, tag at `1ac542c2dca9366badcf6eeaee1f95f0cba1815e`). No automatic re-dispatch was made; the fixes are diagnosed in the 2026-12-12 four-job remediation pass.

@@ -351,6 +351,32 @@ test('same-run artifacts only carry the bytes and the stage is the only distribu
   assert.doesNotMatch(yaml, /\*\*\.exe|release-stage\/\*/, 'no wildcard may widen the published set')
 })
 
+test('the Windows ZIP assembles into a disjoint sibling output from an independently captured manifest', () => {
+  const { doc, text } = load('community-release.yml')
+  const steps = jobSteps(doc, 'build-windows')
+  const assemble = steps.find((s) => typeof s.run === 'string' && s.run.includes('assemble-community-zip'))
+  assert.ok(assemble && assemble.run, 'the ZIP assembly step must exist')
+  assert.match(String(assemble.run), /--from release-community\/win-unpacked/)
+  assert.match(String(assemble.run), /--out zip-out/, 'the archive destination is a disposable sibling, never the frozen build tree')
+  assert.doesNotMatch(String(assemble.run), /--out release-community/)
+  assert.match(String(assemble.run), /capture-payload-manifest\.ts/, 'payload identity comes from extracting the produced portable')
+  assert.match(String(assemble.run), /--build-manifest release-community\/SHA256SUMS\.txt/)
+  assert.doesNotMatch(text, /tmp-make-payload-manifest/, 'no throwaway manifest helper is generated in the workflow')
+  assert.doesNotMatch(text, /renderTreeManifest/, 'the payload manifest is never rendered from the tree it proves')
+
+  const stage = steps.find((s) => typeof s.run === 'string' && s.run.includes('windows-assets.sha256'))
+  assert.ok(stage && stage.run, 'the staging step must exist')
+  assert.match(String(stage.run), /srcdir="zip-out"/, 'the ZIP is staged from its sibling output')
+  assert.match(String(stage.run), /srcdir="release-community"/, 'the other assets are staged from the build tree')
+  assert.match(String(stage.run), /sha256sum -c windows-assets\.sha256/, 'staged bytes are verified against their sources')
+})
+
+test('macOS bundle verification captures the ZIP listing before testing it', () => {
+  const { text } = load('community-release.yml')
+  assert.doesNotMatch(text, /unzip -l[^\n]*\| grep/, 'an early-closing pipe under pipefail must not decide the result')
+  assert.equal((text.match(/listing="\$\(unzip -l/g) ?? []).length, 2, 'both macOS jobs capture the listing')
+})
+
 test('no upstream identity, signing service, or feed remains in automation', () => {
   for (const name of workflowFiles()) {
     const { text } = load(name)

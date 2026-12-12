@@ -85,6 +85,11 @@ test('community Linux build config uses an EnvHarbor identity and names packages
   )
   assert.equal(communityConfig.linux?.desktop?.entry?.Name, 'EnvHarbor Community')
   assert.equal(communityConfig.linux?.desktop?.entry?.Exec, 'EnvHarbor')
+  assert.equal(
+    communityConfig.linux?.executableName,
+    'EnvHarbor',
+    'the AppImage target requires linux.executableName; without it the build aborts before deb/rpm'
+  )
   assert.equal(communityConfig.linux?.desktop?.entry?.Icon, 'org.envharbor.community')
   assert.ok(
     (communityConfig.extraResources as any[]).some((entry) => entry.to === 'legal/LICENSE'),
@@ -97,4 +102,22 @@ test('community NSIS include script places /S before mode flag and supports sile
   assert.doesNotMatch(nsh, /^\s*RequestExecutionLevel\s+admin/im)
   assert.match(nsh, /QuietUninstallString\s+'"\$INSTDIR\\\$\{UNINSTALL_FILENAME\}"\s+\/S\s+\$0'/)
   assert.match(nsh, /!macro\s+customUnInit[\s\S]*SetSilent\s+silent/)
+})
+
+test('the macOS community build sizes the child heap from host RAM and sequences its phases', () => {
+  const wrapper = readFileSync('scripts/run-community-build-mac.mjs', 'utf8')
+  assert.match(wrapper, /hw\.memsize/, 'host RAM is measured, not guessed')
+  assert.match(wrapper, /--max-old-space-size=/, 'the build child gets a bounded heap')
+  assert.match(wrapper, /--max-old-space-size=/)
+  assert.match(wrapper, /existingNodeOptions/, 'caller NODE_OPTIONS are preserved')
+  assert.match(
+    wrapper,
+    /electron\/app-builder-mac-community\.mjs[\s\S]{0,120}childEnv/,
+    'the sized environment reaches the build child'
+  )
+  assert.match(wrapper, /getHeapStatistics\(\)\.heap_size_limit/, 'the effective limit is logged')
+
+  const builder = readFileSync('scripts/app-builder-mac-community.ts', 'utf8')
+  assert.doesNotMatch(builder, /Promise\.all\(\[packMain\(\), viteBuild/, 'phases are sequenced, not concurrent')
+  assert.match(builder, /await packMain\(\)[\s\S]*await viteBuild\(viteConfig\.buildConfig\)/)
 })

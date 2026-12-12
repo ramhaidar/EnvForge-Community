@@ -28,6 +28,9 @@ const config: Configuration = {
   },
   linux: {
     ...productionConfig.linux,
+    // electron-builder's AppImage target requires linux.executableName (the top-level
+    // field does not satisfy it); without it the build aborts before the FPM targets run.
+    executableName: 'EnvHarbor',
     // EnvHarbor's own PNG ladder, never the upstream icon set.
     icon: 'build/icons/envharbor',
     target: [{ target: 'deb' }, { target: 'rpm' }, { target: 'AppImage' }],
