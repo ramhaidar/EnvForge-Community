@@ -912,6 +912,24 @@ jobs:
           # The generated desktop launchers must resolve to the EnvHarbor executable the
           # package installs, never to the upstream identity (Exec is derived by the
           # builder from linux.executableName, not set explicitly).
+          deb_maintainer="$(dpkg-deb -f "${deb}" Maintainer)"
+          echo "deb maintainer: ${deb_maintainer}"
+          if [ "${deb_maintainer}" != "EnvHarbor Community contributors <49301219+ramhaidar@users.noreply.github.com>" ]; then
+            echo "::error::the .deb maintainer is not the community maintainer"; exit 1
+          fi
+          rpm_vendor="$(rpm -qp --queryformat '%{VENDOR}' "${rpm}")"
+          # %{MAINTAINER} may be absent from RPM headers; the vendor tag (which the
+          # builder defaults to the maintainer string) is asserted either way.
+          rpm_maintainer="$(rpm -qp --queryformat '%{MAINTAINER}' "${rpm}" 2>/dev/null || true)"
+          echo "rpm vendor/maintainer: ${rpm_vendor} / ${rpm_maintainer}"
+          case "${rpm_vendor} ${rpm_maintainer}" in
+            *"EnvHarbor Community contributors"*) ;;
+            *) echo "::error::the .rpm does not carry the community maintainer identity"; exit 1 ;;
+          esac
+          case "${rpm_vendor} ${rpm_maintainer}" in
+            *49301219+ramhaidar@users.noreply.github.com*) ;;
+            *) echo "::error::the .rpm does not carry the maintainer address"; exit 1 ;;
+          esac
           launcher_tmp="$(mktemp -d)"
           dpkg-deb -x "${deb}" "${launcher_tmp}/deb"
           deb_desktop="$(find "${launcher_tmp}/deb" -name '*.desktop' -print -quit)"
