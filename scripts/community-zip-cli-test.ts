@@ -6,7 +6,7 @@
  * whether `createZipArchive` can run at all.
  */
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
@@ -43,6 +44,7 @@ import {
   resolveArchiveTool
 } from './lib/archive-tool'
 import type { ArchiveTool } from './lib/archive-tool'
+import { capturePayloadManifest } from './capture-payload-manifest'
 import { zipRequirements } from './community-zip-distribution'
 import { validateNotices } from './community-release-artifacts'
 
@@ -380,6 +382,82 @@ test('payload identity refuses a changed file, an extra file and a bad manifest'
   const broken = payloadIdentity(unpacked, bad)
   assert.equal(broken.verified, false)
   assert.ok(broken.problems.some((p) => p.includes('unsafe name')))
+})
+
+test('workflow layout: sibling output assembles from an independently captured manifest', (t) => {
+  try {
+    resolveArchiveTool()
+  } catch {
+    t.skip('no usable tar on this host')
+    return
+  }
+  const programFiles = process.env.ProgramFiles
+  const sevenZipCandidates = ['7z', ...(programFiles ? [join(programFiles, '7-Zip', '7z.exe')] : [])]
+  const sevenZip = sevenZipCandidates.find(
+    (candidate) => spawnSync(candidate, ['i'], { encoding: 'utf8' }).status === 0
+  )
+  if (!sevenZip) {
+    t.skip('7-Zip unavailable on this host')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'zip-layout-'))
+  const unpacked = makeCandidate(root)
+  const buildOut = join(root, 'release-community')
+  const portable = join(buildOut, 'EnvHarbor-Community-Portable-4.21.1.exe')
+  const setup = join(buildOut, 'EnvHarbor-Community-Setup-4.21.1.exe')
+  rmSync(portable)
+  execFileSync(sevenZip, ['a', '-tzip', portable, '.'], { cwd: unpacked, stdio: 'pipe' })
+  const buildManifestText = `${sha256(setup)}  EnvHarbor-Community-Setup-4.21.1.exe\n${sha256(portable)}  EnvHarbor-Community-Portable-4.21.1.exe\n`
+  writeFileSync(join(buildOut, 'SHA256SUMS.txt'), buildManifestText)
+  const before = renderTreeManifest(unpacked)
+
+  const manifestPath = join(root, 'zip-assemble', 'payload-manifest.txt')
+  capturePayloadManifest({
+    installer: portable,
+    outDir: join(root, 'zip-assemble', 'installer-payload'),
+    manifestPath,
+    sevenZip,
+    buildManifest: join(buildOut, 'SHA256SUMS.txt')
+  })
+
+  const zipOut = join(root, 'zip-out')
+  mkdirSync(zipOut, { recursive: true })
+  const result = assembleExtractableZip({
+    from: unpacked,
+    out: zipOut,
+    version: '4.21.1',
+    stage: join(root, 'zip-assemble', 'stage'),
+    extract: join(root, 'zip-assemble', 'extract'),
+    payloadManifest: manifestPath
+  })
+  assert.equal(result.provenance.verified, true, result.provenance.problems.join(' | '))
+  assert.equal(existsSync(result.zipPath), true)
+  assert.ok(result.zipPath.startsWith(zipOut), result.zipPath)
+  // The fixture notices are not a real licence inventory, so compliance gaps are expected;
+  // what must not appear is an archive-level problem from the layout itself.
+  const archiveProblems = result.problems.filter(
+    (problem) =>
+      !problem.startsWith('notices:') &&
+      !problem.startsWith('native compliance:') &&
+      !problem.startsWith('updater:')
+  )
+  assert.deepEqual(archiveProblems, [])
+  assert.equal(renderTreeManifest(unpacked), before, 'the frozen source tree is untouched')
+  assert.equal(readFileSync(join(buildOut, 'SHA256SUMS.txt'), 'utf8'), buildManifestText)
+
+  // A payload that differs from the captured installer must be refused.
+  writeFileSync(join(unpacked, 'resources/app.asar'), 'tampered-after-capture')
+  assert.throws(
+    () =>
+      assembleExtractableZip({
+        from: unpacked,
+        out: zipOut,
+        version: '4.21.1',
+        stage: join(root, 'zip-assemble', 'stage-2'),
+        payloadManifest: manifestPath
+      }),
+    /payload identity/
+  )
 })
 
 test('an archive that fails member checks is never extracted', () => {

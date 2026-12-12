@@ -73,7 +73,10 @@ async function main() {
   }
 
   const buildStart = Date.now()
-  await Promise.all([packMain(), viteBuild(viteConfig.buildConfig)])
+  // Sequenced, not concurrent: the renderer build is the heap peak, and bundling the main
+  // process beside it is what exhausted the V8 heap on CI runners.
+  await packMain()
+  await viteBuild(viteConfig.buildConfig)
   await electronBuild({
     targets: Platform.MAC.createTarget(targets, arch === 'arm64' ? Arch.arm64 : Arch.x64),
     publish: 'never',
