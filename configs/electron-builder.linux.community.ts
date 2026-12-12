@@ -31,6 +31,10 @@ const config: Configuration = {
     // electron-builder's AppImage target requires linux.executableName (the top-level
     // field does not satisfy it); without it the build aborts before the FPM targets run.
     executableName: 'EnvHarbor',
+    // FPM (deb/rpm) requires a maintainer; root package.json author has no email.
+    // GitHub no-reply address for the account that owns this repository: not a
+    // monitored mailbox — support belongs on the project Issues page.
+    maintainer: 'EnvHarbor Community contributors <49301219+ramhaidar@users.noreply.github.com>',
     // EnvHarbor's own PNG ladder, never the upstream icon set.
     icon: 'build/icons/envharbor',
     target: [{ target: 'deb' }, { target: 'rpm' }, { target: 'AppImage' }],

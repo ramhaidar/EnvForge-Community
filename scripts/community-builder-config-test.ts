@@ -85,6 +85,16 @@ test('community Linux build config uses an EnvHarbor identity and names packages
   )
   assert.equal(communityConfig.linux?.desktop?.entry?.Name, 'EnvHarbor Community')
   assert.equal(
+    communityConfig.linux?.maintainer,
+    'EnvHarbor Community contributors <49301219+ramhaidar@users.noreply.github.com>',
+    'FPM deb/rpm targets require a maintainer; the installed builder prefers linux.maintainer over an author email'
+  )
+  assert.match(
+    communityConfig.linux?.maintainer ?? '',
+    /^[^<>\s][^<>]* <[^@<>\s]+@[^@<>\s]+>$/,
+    'maintainer must be a nonempty Name <email> value'
+  )
+  assert.equal(
     'Exec' in (communityConfig.linux?.desktop?.entry ?? {}),
     false,
     'electron-builder 26 rejects desktop.entry.Exec; the launcher command is derived from executableName'
