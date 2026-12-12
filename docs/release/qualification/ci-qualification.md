@@ -248,3 +248,16 @@ Pre-CI evidence for the Windows capture: exercised against the hash-verified bac
 | Linux x64 | build step **success** — `linux.maintainer` accepted by the installed FpmTarget (maintainer string present in build log), DEB and RPM now created. Verify step fails at the pre-existing contents gate: `##[error]the .deb carries a foreign app-update.yml`. Mechanism: the community Linux config sets `publish: []`, which electron-builder still treats as publish-configured and writes `app-update.yml` into the packaged resources; the builder entrypoint already passes `publish: 'never'` programmatically, so the config key should be removed entirely (absence, not an empty value) in a follow-up pass. Maintainer/launcher assertions added this pass were not reached |
 
 State after the run: release 478483766 unchanged (11 assets, tag `1ac542c2…`, sums `56f42565…`), backup re-verified OK. No re-dispatch. All four platform jobs passing remains unachieved; no replace inputs are frozen.
+
+## Run 48992975210 (validate after the publish opt-out fix) — ALL FOUR PLATFORM JOBS PASS
+
+| Fact | Value |
+|---|---|
+| Run | 48992975210, `master` at `73fc657deb295f54b4912de32f809575d26483a3`, `mode=validate`, `legal_clearance=false`, `replace_approval=false`; approve/publish skipped; conclusion **success** |
+| Windows x64 / macOS arm64 / macOS x64 / Linux x64 | all **success**, including Linux package verification and per-platform staging/checksum manifests |
+| Linux evidence in log | deb maintainer exact (`EnvHarbor Community contributors <49301219+ramhaidar@users.noreply.github.com>`); rpm vendor carries the maintainer string (MAINTAINER tag empty); deb launcher `Exec="/opt/EnvHarbor Community/EnvHarbor" %U`; no `app-update.yml` in deb or rpm; arch/name/version/licence checks pass |
+| Fix mechanism | `publish: null` is the installed builder's only opt-out: absent publish and `[]` both fall through to GitHub inference and write the descriptor. Inherited publish is excluded at both levels via `excludePublish` |
+
+Validate uploads no run artifacts by design, so staged-asset evidence is the in-job staging + checksum verification, not downloadable artifacts. Validate did not exercise cross-job artifact transfer or the live cutover (publish job skipped), is not runtime/installation qualification, and grants no legal clearance. State after the run: release 478483766 unchanged (11 assets, tag object/commit `1ac542c2dca9366badcf6eeaee1f95f0cba1815e`, sums `56f42565d12cabb84aa8fac819d35710c0376a21f5f8b90882cb0ae3f3e34b2e`), backup re-verified OK.
+
+Exact replace inputs for a separately authorized dispatch (from the workflow definition, against the live state above): `mode=replace`, `legal_clearance=true` (owner decision, not given), `prerelease=true`, `replace_release_id=478483766`, `replace_expected_tag_sha=1ac542c2dca9366badcf6eeaee1f95f0cba1815e`, `replace_expected_tag_commit=1ac542c2dca9366badcf6eeaee1f95f0cba1815e`, `replace_expected_sums_sha256=56f42565d12cabb84aa8fac819d35710c0376a21f5f8b90882cb0ae3f3e34b2e`, `replace_approval=true` (separate one-time grant). The eventual replacement release body must identify both the original commit (`1ac542c2…`) and the replacement commit, and warn that old hashes differ.
